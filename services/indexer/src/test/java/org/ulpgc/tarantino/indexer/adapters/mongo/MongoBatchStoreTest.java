@@ -20,6 +20,7 @@ import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
 import org.ulpgc.tarantino.common.mongo.UpdatePipelines;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -42,6 +43,7 @@ class MongoBatchStoreTest {
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final List<Integer> BOOKS = IntStream.rangeClosed(1, 20).boxed().toList();
     private static final String UNIQUE = "unique";
+    private static final BatchCounts COUNTS = new BatchCounts(2_809, 18_204);
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -56,6 +58,8 @@ class MongoBatchStoreTest {
         assertEquals("indexer-test", document.getString(MongoFields.OWNER));
         assertEquals(List.of(), document.getList(MongoFields.BOOK_IDS, Integer.class));
         assertTrue(document.getDate(MongoFields.LEASE_UNTIL).after(new Date()));
+        assertFalse(document.containsKey(MongoFields.TERM_COUNT));
+        assertFalse(document.containsKey(MongoFields.POSTING_COUNT));
         assertTrue(database().getCollection(MongoCollections.postings(1)).listIndexes().into(new ArrayList<>()).size() > 1);
     }
 
@@ -137,20 +141,22 @@ class MongoBatchStoreTest {
     }
 
     @Test
-    void onlyOneOfTwoPublicationsAtOnceMatchesAndBothMarkTheSameBooks() throws Exception {
+    void onlyOneOfTwoPublicationsAtOnceMatchesWithItsCountsAndBothMarkTheSameBooks() throws Exception {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         downloaded(84);
         Batch batch = store.open(1);
         List<Integer> claimed = store.claim(batch, List.of(1342, 84));
 
-        List<Optional<Instant>> published = TwoAtOnce.call(() -> store.publish(batch, claimed));
+        List<Optional<Instant>> published = TwoAtOnce.call(() -> store.publish(batch, claimed, COUNTS));
         claimed.forEach(bookId -> store.markPublished(batch, bookId));
 
         assertEquals(1, published.stream().filter(Optional::isPresent).count());
         Document document = batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
         assertEquals(BatchStatus.PUBLISHED.name(), document.getString(MongoFields.STATUS));
         assertEquals(List.of(84, 1342), document.getList(MongoFields.BOOK_IDS, Integer.class));
+        assertEquals(COUNTS.termCount(), document.getInteger(MongoFields.TERM_COUNT));
+        assertEquals(COUNTS.postingCount(), document.getInteger(MongoFields.POSTING_COUNT));
         assertFalse(document.containsKey(MongoFields.LEASE_UNTIL));
         assertEquals(BookStatus.PUBLISHED.name(), state(1342).getString(MongoFields.STATUS));
         assertEquals(BookStatus.PUBLISHED.name(), state(84).getString(MongoFields.STATUS));
@@ -161,7 +167,7 @@ class MongoBatchStoreTest {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         Batch batch = store.open(1);
-        store.publish(batch, store.claim(batch, List.of(1342)));
+        store.publish(batch, store.claim(batch, List.of(1342)), COUNTS);
         states().updateOne(Filters.eq(MongoFields.ID, 1342),
                 UpdatePipelines.set(new Document(MongoFields.STATUS, BookStatus.PUBLISHED.name())));
 
@@ -176,7 +182,7 @@ class MongoBatchStoreTest {
         store.claim(batch, List.of(1342));
         Thread.sleep(50);
 
-        assertEquals(Optional.empty(), store.publish(batch, List.of(1342)));
+        assertEquals(Optional.empty(), store.publish(batch, List.of(1342), COUNTS));
     }
 
     @Test
@@ -216,7 +222,7 @@ class MongoBatchStoreTest {
         AtomicInteger claimants = new AtomicInteger();
 
         List<BatchStatus> winners = TwoAtOnce.call(() -> claimants.getAndIncrement() == 0
-                        ? matched(store.publish(batch, List.of(1342)).isPresent(), BatchStatus.PUBLISHED)
+                        ? matched(store.publish(batch, List.of(1342), COUNTS).isPresent(), BatchStatus.PUBLISHED)
                         : matched(abandonAsControlDoes(batch), BatchStatus.ABANDONED))
                 .stream().flatMap(Optional::stream).toList();
 
