@@ -31,7 +31,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,32 +73,6 @@ class MongoBatchStoreTest {
     }
 
     @Test
-    void twoPollingBatchesAtOnceClaimEveryDownloadedBookOnceInOrderOfArrival() throws Exception {
-        MongoBatchStore store = store(LEASE);
-        BOOKS.forEach(this::downloaded);
-        Batch first = store.open(1);
-        Batch second = store.open(1);
-
-        List<List<Integer>> claimed = TwoAtOnce.call(() -> claimAll(store, first), () -> claimAll(store, second));
-
-        assertEquals(BOOKS, Stream.concat(claimed.get(0).stream(), claimed.get(1).stream()).sorted().toList());
-        assertFalse(store.anyDownloaded());
-        claimed.get(0).forEach(bookId -> assertEquals(first.batchId(), state(bookId).getObjectId(MongoFields.BATCH_ID).toHexString()));
-    }
-
-    @Test
-    void findsDownloadedBooksOnlyWhenOneWaits() {
-        MongoBatchStore store = store(LEASE);
-        assertFalse(store.anyDownloaded());
-
-        downloaded(1342);
-
-        assertTrue(store.anyDownloaded());
-        assertEquals(1342, store.claimNext(store.open(1)).orElseThrow().bookId());
-        assertEquals(Optional.empty(), store.claimNext(store.open(1)));
-    }
-
-    @Test
     void twoIndexersClaimingTheSameBooksAtOnceNeverShareOne() throws Exception {
         MongoBatchStore store = store(LEASE);
         BOOKS.forEach(this::downloaded);
@@ -127,6 +100,40 @@ class MongoBatchStoreTest {
         assertEquals(BookErrorCode.NOT_IN_DATALAKE.name(), state.getString(MongoFields.LAST_ERROR));
         assertFalse(state.containsKey(MongoFields.BATCH_ID));
         assertEquals(1, state.getInteger(MongoFields.GENERATION));
+    }
+
+    @Test
+    void releasingAnUnreadableBookAndControlReleasingTheAbandonedBatchAtOnceNeverBothMatch() throws Exception {
+        MongoBatchStore store = store(LEASE);
+        downloaded(1342);
+        Batch batch = store.open(1);
+        store.claim(batch, List.of(1342));
+
+        List<Boolean> released = TwoAtOnce.call(() -> store.releaseUnreadable(batch, 1342), () -> releaseAsControlDoes(batch, 1342));
+
+        assertEquals(1, released.stream().filter(Boolean::booleanValue).count());
+        Document state = state(1342);
+        assertEquals(BookStatus.DOWNLOADED.name(), state.getString(MongoFields.STATUS));
+        assertFalse(state.containsKey(MongoFields.BATCH_ID));
+        assertEquals(1, state.getInteger(MongoFields.GENERATION));
+    }
+
+    @Test
+    void releasesAnUnreadableBookAsUnavailableAndOnlyWhileItIsInTheBatch() throws InterruptedException {
+        MongoBatchStore store = store(LEASE);
+        downloaded(1342);
+        Batch batch = store.open(1);
+        store.claim(batch, List.of(1342));
+
+        Date enqueuedBefore = state(1342).getDate(MongoFields.ENQUEUED_AT);
+        Thread.sleep(Duration.ofMillis(5));
+
+        assertTrue(store.releaseUnreadable(batch, 1342));
+        assertFalse(store.releaseUnreadable(batch, 1342));
+
+        assertEquals(BookErrorCode.DOCUMENT_UNAVAILABLE.name(), state(1342).getString(MongoFields.LAST_ERROR));
+        assertEquals(BookStatus.DOWNLOADED.name(), state(1342).getString(MongoFields.STATUS));
+        assertTrue(state(1342).getDate(MongoFields.ENQUEUED_AT).after(enqueuedBefore));
     }
 
     @Test
@@ -231,12 +238,17 @@ class MongoBatchStoreTest {
                 .getMatchedCount() == 1;
     }
 
-    private Document batchDocument(Batch batch) {
-        return batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
+    private boolean releaseAsControlDoes(Batch batch, int bookId) {
+        Bson inTheBatch = Filters.and(Filters.eq(MongoFields.ID, bookId), Filters.eq(MongoFields.STATUS, BookStatus.INDEXING.name()),
+                Filters.eq(MongoFields.BATCH_ID, new ObjectId(batch.batchId())));
+        Document change = new Document(MongoFields.STATUS, BookStatus.DOWNLOADED.name())
+                .append(MongoFields.ENQUEUED_AT, UpdatePipelines.NOW)
+                .append(MongoFields.UPDATED_AT, UpdatePipelines.NOW);
+        return states().updateOne(inTheBatch, UpdatePipelines.setThenUnset(change, MongoFields.BATCH_ID)).getMatchedCount() == 1;
     }
 
-    private static List<Integer> claimAll(MongoBatchStore store, Batch batch) {
-        return Stream.generate(() -> store.claimNext(batch)).takeWhile(Optional::isPresent).map(claimed -> claimed.orElseThrow().bookId()).toList();
+    private Document batchDocument(Batch batch) {
+        return batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
     }
 
     private MongoBatchStore store(Duration lease) {

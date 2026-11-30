@@ -1,6 +1,8 @@
 package org.ulpgc.tarantino.common.config;
 
 import org.ulpgc.tarantino.common.hazelcast.HazelcastContracts;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.common.roles.RoleNames;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,17 +40,16 @@ public record TarantinoConfig(
         Duration snapshot,
         String corsOrigin,
         Optional<CrashPoint> crashAt,
-        Coordination coordination,
-        boolean snapshotOnPublish,
-        String activeMq,
-        boolean activeMqPersistent,
-        Duration poll,
-        Duration orchestratorTick,
-        int orchestratorDownloadWindow,
-        int orchestratorIndexWindow,
-        String orchestratorTarget,
-        int localDownloadCapacity,
-        int localIndexCapacity) {
+        IndexDesign indexDesign,
+        String node,
+        String workerId,
+        Optional<String> advertiseHost,
+        List<String> roles,
+        int hazelcastPort,
+        Duration hazelcastFailure,
+        Duration workerHeartbeat,
+        Duration workerTimeout,
+        Duration peerTimeout) {
 
     /** The {@code TARANTINO_CANDIDATES} value that seeds every book of the local mirror. */
     public static final String MIRROR_CANDIDATES = "mirror";
@@ -59,8 +60,9 @@ public record TarantinoConfig(
     public static final String SNAPSHOT_SECONDS = "TARANTINO_SNAPSHOT_SECONDS";
     public static final int DEFAULT_SNAPSHOT_SECONDS = 5;
 
+    private static final String FIRST_WORKER_OF_NODE = "-w1";
     private static final int MIN_LEASES_BEFORE_DELETING = 10;
-    private static final int MIN_HEARTBEATS_PER_LEASE = 3;
+    private static final int MIN_HEARTBEATS_BEFORE_EXPIRY = 3;
 
     public static TarantinoConfig fromEnvironment(TarantinoService service) {
         return from(System.getenv(), service);
@@ -68,6 +70,7 @@ public record TarantinoConfig(
 
     public static TarantinoConfig from(Map<String, String> environment, TarantinoService service) {
         Variables variables = new Variables(environment);
+        String node = variables.optionalText("TARANTINO_NODE").orElseGet(() -> LocalHost.name(environment));
         TarantinoConfig config = new TarantinoConfig(
                 variables.positive("TARANTINO_PORT", service.defaultPort()),
                 variables.optionalPositive("TARANTINO_HTTP_THREADS"),
@@ -92,24 +95,37 @@ public record TarantinoConfig(
                 variables.seconds(SNAPSHOT_SECONDS, DEFAULT_SNAPSHOT_SECONDS),
                 variables.text("TARANTINO_CORS_ORIGIN", "*"),
                 variables.optionalText("TARANTINO_CRASH_AT").map(point -> crashPoint(service, point)),
-                coordination(variables.text("TARANTINO_COORDINATION", Coordination.HAZELCAST.variableValue())),
-                variables.bool("TARANTINO_SNAPSHOT_ON_PUBLISH", true),
-                variables.text("TARANTINO_ACTIVEMQ", "failover:(tcp://localhost:61616)?timeout=1000"),
-                variables.bool("TARANTINO_ACTIVEMQ_PERSISTENT", false),
-                variables.millis("TARANTINO_POLL_MILLIS", 200),
-                variables.millis("TARANTINO_ORCHESTRATOR_TICK_MILLIS", 200),
-                variables.positive("TARANTINO_ORCHESTRATOR_DOWNLOAD_WINDOW", 512),
-                variables.positive("TARANTINO_ORCHESTRATOR_INDEX_WINDOW", 400),
-                variables.text("TARANTINO_ORCHESTRATOR_TARGET", "http://nginx:8082"),
-                variables.positive("TARANTINO_LOCAL_DOWNLOAD_CAPACITY", 256),
-                variables.positive("TARANTINO_LOCAL_INDEX_CAPACITY", 200));
+                indexDesign(variables.text("TARANTINO_INDEX_DESIGN", IndexDesign.LOCAL.variableValue())),
+                node,
+                variables.text("TARANTINO_WORKER_ID", node + FIRST_WORKER_OF_NODE),
+                variables.optionalText("TARANTINO_ADVERTISE_HOST"),
+                variables.listOrEmpty("TARANTINO_ROLES", String.join(",", RoleNames.ALL)),
+                variables.positive("TARANTINO_HAZELCAST_PORT", 5701),
+                variables.seconds("TARANTINO_HAZELCAST_FAILURE_SECONDS", 10),
+                variables.seconds("TARANTINO_WORKER_HEARTBEAT_SECONDS", 2),
+                variables.seconds("TARANTINO_WORKER_TIMEOUT_SECONDS", 10),
+                variables.seconds("TARANTINO_PEER_TIMEOUT_SECONDS", 5));
         config.checkInvariants();
         return config;
     }
 
+    /** Who this worker is in the registry and in every log line (SPEC §13.1). */
+    public WorkerIdentity identity() {
+        return new WorkerIdentity(workerId, node);
+    }
+
+    /** {@code TARANTINO_ADVERTISE_HOST}, or else the IPv4 address of this process's host name (SPEC §4.7). */
+    public String advertisedHost() {
+        return advertiseHost.orElseGet(LocalHost::address);
+    }
+
     private void checkInvariants() {
-        require(heartbeat.multipliedBy(MIN_HEARTBEATS_PER_LEASE).compareTo(lease) <= 0,
+        require(heartbeat.multipliedBy(MIN_HEARTBEATS_BEFORE_EXPIRY).compareTo(lease) <= 0,
                 "TARANTINO_HEARTBEAT_SECONDS", "must be at most TARANTINO_LEASE_SECONDS / 3");
+        require(workerHeartbeat.multipliedBy(MIN_HEARTBEATS_BEFORE_EXPIRY).compareTo(workerTimeout) <= 0,
+                "TARANTINO_WORKER_HEARTBEAT_SECONDS", "must be at most TARANTINO_WORKER_TIMEOUT_SECONDS / 3");
+        require(RoleNames.ALL.containsAll(roles) && roles.stream().distinct().count() == roles.size(),
+                "TARANTINO_ROLES", "must hold only crawler, indexer and query, without repeats");
         require(gc.compareTo(lease.multipliedBy(MIN_LEASES_BEFORE_DELETING)) >= 0,
                 "TARANTINO_GC_SECONDS", "must be at least 10 × TARANTINO_LEASE_SECONDS");
         require(tmpMaxAge.compareTo(lease.multipliedBy(MIN_LEASES_BEFORE_DELETING)) >= 0,
@@ -126,9 +142,9 @@ public record TarantinoConfig(
         }
     }
 
-    private static Coordination coordination(String value) {
-        return Coordination.of(value).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_COORDINATION",
-                "must be hazelcast, activemq, polling or orchestrator, not " + value));
+    private static IndexDesign indexDesign(String value) {
+        return IndexDesign.of(value).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_INDEX_DESIGN",
+                "must be local or grid, not " + value));
     }
 
     private static CrashPoint crashPoint(TarantinoService service, String point) {

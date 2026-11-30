@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.common.config;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -12,27 +13,26 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TarantinoConfigTest {
 
     @Test
     void takesTheDefaultsOfTheSpec() {
-        TarantinoConfig config = TarantinoConfig.from(Map.of(), TarantinoService.CRAWLER);
+        TarantinoConfig config = TarantinoConfig.from(Map.of("HOSTNAME", "n3"), TarantinoService.WORKER);
 
-        assertEquals(new TarantinoConfig(7001, OptionalInt.empty(), "mongodb://localhost:27017", List.of("localhost:5701"),
+        assertEquals(new TarantinoConfig(7000, OptionalInt.empty(), "mongodb://localhost:27017", List.of("localhost:5701"),
                 "tarantino", Path.of("datalake"), Path.of("workload"), Optional.empty(), "sample_ids.txt", 8, 3, 100,
                 Duration.ofSeconds(30), Duration.ofSeconds(60), Duration.ofSeconds(20), Duration.ofSeconds(30),
                 Duration.ofSeconds(120), Duration.ofSeconds(600), Duration.ofSeconds(600), Duration.ofSeconds(3600),
-                Duration.ofSeconds(5), "*", Optional.empty(), Coordination.HAZELCAST, true,
-                "failover:(tcp://localhost:61616)?timeout=1000", false, Duration.ofMillis(200), Duration.ofMillis(200), 512, 400,
-                "http://nginx:8082", 256, 200), config);
+                Duration.ofSeconds(5), "*", Optional.empty(), IndexDesign.LOCAL, "n3", "n3-w1", Optional.empty(),
+                List.of("crawler", "indexer", "query"), 5701, Duration.ofSeconds(10), Duration.ofSeconds(2), Duration.ofSeconds(10),
+                Duration.ofSeconds(5)), config);
     }
 
     @Test
     void givesEachServiceItsOwnDefaultPort() {
+        assertEquals(7001, TarantinoConfig.from(Map.of(), TarantinoService.CRAWLER).port());
         assertEquals(7002, TarantinoConfig.from(Map.of(), TarantinoService.INDEXER).port());
         assertEquals(7003, TarantinoConfig.from(Map.of(), TarantinoService.QUERY).port());
         assertEquals(7004, TarantinoConfig.from(Map.of(), TarantinoService.CONTROL).port());
@@ -58,9 +58,9 @@ class TarantinoConfigTest {
     @ValueSource(strings = {"TARANTINO_PORT", "TARANTINO_HTTP_THREADS", "TARANTINO_PARALLEL_DOWNLOADS",
             "TARANTINO_MAX_ATTEMPTS", "TARANTINO_INDEX_BATCH", "TARANTINO_BATCH_TIMEOUT_SECONDS", "TARANTINO_LEASE_SECONDS",
             "TARANTINO_HEARTBEAT_SECONDS", "TARANTINO_RECONCILE_SECONDS", "TARANTINO_REQUEUE_SECONDS", "TARANTINO_GC_SECONDS",
-            "TARANTINO_TMP_MAX_AGE_SECONDS", "TARANTINO_CLEANUP_SECONDS", "TARANTINO_SNAPSHOT_SECONDS",
-            "TARANTINO_POLL_MILLIS", "TARANTINO_ORCHESTRATOR_TICK_MILLIS", "TARANTINO_ORCHESTRATOR_DOWNLOAD_WINDOW",
-            "TARANTINO_ORCHESTRATOR_INDEX_WINDOW", "TARANTINO_LOCAL_DOWNLOAD_CAPACITY", "TARANTINO_LOCAL_INDEX_CAPACITY"})
+            "TARANTINO_TMP_MAX_AGE_SECONDS", "TARANTINO_CLEANUP_SECONDS", "TARANTINO_SNAPSHOT_SECONDS", "TARANTINO_HAZELCAST_PORT",
+            "TARANTINO_HAZELCAST_FAILURE_SECONDS", "TARANTINO_WORKER_HEARTBEAT_SECONDS", "TARANTINO_WORKER_TIMEOUT_SECONDS",
+            "TARANTINO_PEER_TIMEOUT_SECONDS"})
     void rejectsAnyNumberThatIsNotAPositiveIntegerNamingItsVariable(String variable) {
         for (String value : List.of("0", "-5", "many", "1.5", "99999999999")) {
             assertInvalid(variable, Map.of(variable, value), TarantinoService.CRAWLER);
@@ -106,37 +106,43 @@ class TarantinoConfigTest {
     }
 
     @Test
-    void readsTheCoordinationModeInLowerCase() {
-        assertEquals(Coordination.POLLING,
-                TarantinoConfig.from(Map.of("TARANTINO_COORDINATION", "polling"), TarantinoService.CRAWLER).coordination());
-        assertEquals(Coordination.ORCHESTRATOR,
-                TarantinoConfig.from(Map.of("TARANTINO_COORDINATION", " orchestrator "), TarantinoService.CONTROL).coordination());
-        assertInvalid("TARANTINO_COORDINATION", Map.of("TARANTINO_COORDINATION", "ActiveMQ"), TarantinoService.QUERY);
-        assertInvalid("TARANTINO_COORDINATION", Map.of("TARANTINO_COORDINATION", "kafka"), TarantinoService.QUERY);
+    void namesTheFirstWorkerOfItsNodeAndAdvertisesTheGivenHost() {
+        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_NODE", "n2", "TARANTINO_ADVERTISE_HOST", "10.0.0.12"),
+                TarantinoService.WORKER);
+
+        assertEquals(new WorkerIdentity("n2-w1", "n2"), config.identity());
+        assertEquals("10.0.0.12", config.advertisedHost());
     }
 
     @Test
-    void usesABrokerOnlyInTheChoreographyModes() {
-        assertEquals(List.of(Coordination.HAZELCAST, Coordination.ACTIVEMQ),
-                List.of(Coordination.values()).stream().filter(Coordination::usesBroker).toList());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"TARANTINO_SNAPSHOT_ON_PUBLISH", "TARANTINO_ACTIVEMQ_PERSISTENT"})
-    void acceptsOnlyTrueOrFalseInTheFlags(String variable) {
-        for (String value : List.of("yes", "1", "TRUE")) {
-            assertInvalid(variable, Map.of(variable, value), TarantinoService.QUERY);
-        }
+    void takesAnyRolesWithoutRepeatsAndAnEmptyListWhenTheVariableIsBlank() {
+        assertEquals(List.of("query", "crawler"),
+                TarantinoConfig.from(Map.of("TARANTINO_ROLES", " query , crawler "), TarantinoService.WORKER).roles());
+        assertEquals(List.of(), TarantinoConfig.from(Map.of("TARANTINO_ROLES", " "), TarantinoService.WORKER).roles());
+        assertInvalid("TARANTINO_ROLES", Map.of("TARANTINO_ROLES", "indexer,indexer"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_ROLES", Map.of("TARANTINO_ROLES", "crawler,control"), TarantinoService.WORKER);
     }
 
     @Test
-    void readsTheFlagsOfTheModes() {
-        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_SNAPSHOT_ON_PUBLISH", "false",
-                "TARANTINO_ACTIVEMQ_PERSISTENT", "true", "TARANTINO_POLL_MILLIS", "50"), TarantinoService.QUERY);
+    void readsTheIndexDesignInLowerCase() {
+        assertEquals(IndexDesign.GRID,
+                TarantinoConfig.from(Map.of("TARANTINO_INDEX_DESIGN", " grid "), TarantinoService.WORKER).indexDesign());
+        assertInvalid("TARANTINO_INDEX_DESIGN", Map.of("TARANTINO_INDEX_DESIGN", "GRID"), TarantinoService.WORKER);
+    }
 
-        assertFalse(config.snapshotOnPublish());
-        assertTrue(config.activeMqPersistent());
-        assertEquals(Duration.ofMillis(50), config.poll());
+    @Test
+    void beatsAsAWorkerAtLeastThreeTimesBeforeItCountsAsDead() {
+        TarantinoConfig.from(Map.of("TARANTINO_WORKER_HEARTBEAT_SECONDS", "3", "TARANTINO_WORKER_TIMEOUT_SECONDS", "9"),
+                TarantinoService.WORKER);
+        assertInvalid("TARANTINO_WORKER_HEARTBEAT_SECONDS", Map.of("TARANTINO_WORKER_HEARTBEAT_SECONDS", "4"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void ignoresLeftoverVariablesOfTheCoordinationModes() {
+        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_COORDINATION", "kafka", "TARANTINO_POLL_MILLIS", "0",
+                "TARANTINO_SNAPSHOT_ON_PUBLISH", "maybe"), TarantinoService.QUERY);
+
+        assertEquals(TarantinoConfig.from(Map.of(), TarantinoService.QUERY), config);
     }
 
     private static void assertInvalid(String variable, Map<String, String> environment, TarantinoService service) {
