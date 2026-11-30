@@ -28,6 +28,8 @@ public final class MongoFields {
     public static final String OWNER = "owner";
     public static final String OPENED_AT = "opened_at";
     public static final String ABANDONED_AT = "abandoned_at";
+    public static final String TERM_COUNT = "term_count";
+    public static final String POSTING_COUNT = "posting_count";
     public static final String SWITCHED_AT = "switched_at";
     public static final String TARGET_GENERATION = "target_generation";
     public static final String REQUESTED_AT = "requested_at";
