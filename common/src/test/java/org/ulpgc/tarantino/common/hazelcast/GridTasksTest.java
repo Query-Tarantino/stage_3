@@ -6,6 +6,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.IndexMemoryResult;
+import org.ulpgc.tarantino.common.grid.IndexMemoryTask;
 import org.ulpgc.tarantino.common.grid.MemberIdentity;
 import org.ulpgc.tarantino.common.grid.PostingKey;
 import org.ulpgc.tarantino.common.grid.PostingSegment;
@@ -14,13 +16,16 @@ import org.ulpgc.tarantino.common.grid.TermPostingsTask;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GridTasksTest {
 
@@ -31,7 +36,7 @@ class GridTasksTest {
 
     @BeforeAll
     static void startMembers() throws IOException {
-        members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"));
+        members = TwoMembers.onTwoHosts(Map.of("TARANTINO_INDEX_DESIGN", "grid"));
         IMap<PostingKey, PostingSegment> postings = members.first().getMap(GridContracts.postings(GENERATION));
         postings.putAll(Map.of(
                 new PostingKey(TERM, "a"), new PostingSegment(new int[]{11, 84}, new int[]{2, 5}),
@@ -63,6 +68,21 @@ class GridTasksTest {
         assertEquals(TERM, result.term());
         assertArrayEquals(new int[]{1342, 11, 84}, result.bookIds());
         assertArrayEquals(new int[]{17, 2, 5}, result.tfs());
+    }
+
+    @Test
+    void measuresTheOwnedAndBackupMemoryOfTheIndexOnEveryMember() throws Exception {
+        List<IndexMemoryResult> results = new ArrayList<>();
+        for (Future<IndexMemoryResult> result : members.first().getExecutorService(GridContracts.EXECUTOR)
+                .submitToAllMembers(new IndexMemoryTask(GENERATION)).values()) {
+            results.add(result.get());
+        }
+
+        assertEquals(Set.of(new WorkerIdentity("n1-w1", "n1"), new WorkerIdentity("n2-w1", "n2")),
+                results.stream().map(IndexMemoryResult::ranOn).collect(Collectors.toSet()));
+        assertTrue(results.stream().mapToLong(IndexMemoryResult::ownedBytes).sum() > 0);
+        assertEquals(results.stream().mapToLong(IndexMemoryResult::ownedBytes).sum(),
+                results.stream().mapToLong(IndexMemoryResult::backupBytes).sum());
     }
 
     private static TermPostingsResult run(HazelcastInstance submitter, List<String> batchIds) {
