@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.net.ServerSocket;
 import java.net.SocketException;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +42,7 @@ class HostAwareBackupsTest {
     void keepsEveryEntryWhenBothWorkersOfOneNodeStopAtOnce() throws Exception {
         Optional<String> otherHost = nonLoopbackAddress();
         assumeTrue(otherHost.isPresent(), "this machine has no address besides the loopback");
-        List<Integer> ports = List.of(freePort(), freePort(), freePort());
+        List<Integer> ports = List.of(TwoMembers.freePort(), TwoMembers.freePort(), TwoMembers.freePort());
         List<String> hosts = List.of(TwoMembers.LOOPBACK, TwoMembers.LOOPBACK, otherHost.get());
         List<String> addresses = IntStream.range(0, ports.size()).mapToObj(i -> hosts.get(i) + ":" + ports.get(i)).toList();
         String cluster = "test-" + UUID.randomUUID();
@@ -82,12 +81,6 @@ class HostAwareBackupsTest {
             return networkInterface.isUp() && !networkInterface.isLoopback();
         } catch (SocketException e) {
             return false;
-        }
-    }
-
-    private static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
         }
     }
 }

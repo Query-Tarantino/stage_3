@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.common.hazelcast;
 
 import com.hazelcast.client.HazelcastClient;
+import com.hazelcast.client.config.ClientConfig;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 import org.junit.jupiter.api.AfterAll;
@@ -43,7 +44,9 @@ class GridTypesTest {
     void carriesEachTypeToAnotherMemberAndToAClientThroughItsSerializer() {
         postings(members.first(), 1).put(new PostingKey("love", FIRST_BATCH), SEGMENT);
         metadata(members.first(), 1).put(1342, PRIDE);
-        HazelcastInstance client = HazelcastClient.newHazelcastClient(HazelcastClients.config(members.addresses(), members.cluster()));
+        ClientConfig connectedAtStart = HazelcastClients.config(members.addresses(), members.cluster());
+        connectedAtStart.getConnectionStrategyConfig().setAsyncStart(false);
+        HazelcastInstance client = HazelcastClient.newHazelcastClient(connectedAtStart);
         try {
             for (HazelcastInstance reader : List.of(members.second(), client)) {
                 assertEquals(SEGMENT, postings(reader, 1).get(new PostingKey("love", FIRST_BATCH)));
