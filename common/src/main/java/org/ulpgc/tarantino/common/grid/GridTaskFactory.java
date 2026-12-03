@@ -7,11 +7,13 @@ import com.hazelcast.nio.serialization.IdentifiedDataSerializable;
 final class GridTaskFactory implements DataSerializableFactory {
 
     static final int FACTORY_ID = 1;
+    static final int TERM_POSTINGS_TASK = 1;
     static final int TERM_POSTINGS_RESULT = 2;
 
     @Override
     public IdentifiedDataSerializable create(int classId) {
         return switch (classId) {
+            case TERM_POSTINGS_TASK -> new TermPostingsTask();
             case TERM_POSTINGS_RESULT -> new TermPostingsResult();
             default -> throw new IllegalArgumentException("No grid type has class id " + classId);
         };
