@@ -159,7 +159,7 @@ class DownloadBookCommandTest {
         assertTrue(Files.exists(datalake.resolve("1/1342.body.txt")));
         assertEquals(Set.of(), claims.finished);
         assertEquals(List.of(), indexQueue);
-        assertEquals(List.of(CrashPoint.AFTER_CLAIM, CrashPoint.AFTER_DATALAKE_WRITE), reachedPoints);
+        assertEquals(List.of(CrashPoint.CRAWLER_AFTER_CLAIM, CrashPoint.CRAWLER_AFTER_DATALAKE_WRITE), reachedPoints);
     }
 
     @Test
@@ -179,14 +179,14 @@ class DownloadBookCommandTest {
 
         command(bookId -> RAW).execute(TASK);
 
-        assertEquals(List.of(CrashPoint.AFTER_CLAIM, CrashPoint.AFTER_DATALAKE_WRITE, CrashPoint.AFTER_DOWNLOADED), reachedPoints);
+        assertEquals(List.of(CrashPoint.CRAWLER_AFTER_CLAIM, CrashPoint.CRAWLER_AFTER_DATALAKE_WRITE, CrashPoint.CRAWLER_AFTER_DOWNLOADED), reachedPoints);
     }
 
     @Test
     void stopsAfterTheClaimBeforeWritingTheDatalake() {
         claims.queued.add(1342);
 
-        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.AFTER_CLAIM)).execute(TASK));
+        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.CRAWLER_AFTER_CLAIM)).execute(TASK));
 
         assertFalse(Files.exists(datalake.resolve("1/1342.header.txt")));
         assertEquals(Set.of(), claims.finished);
@@ -196,7 +196,7 @@ class DownloadBookCommandTest {
     void stopsAfterTheDatalakeWriteBeforeFinishingTheDownload() {
         claims.queued.add(1342);
 
-        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.AFTER_DATALAKE_WRITE)).execute(TASK));
+        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.CRAWLER_AFTER_DATALAKE_WRITE)).execute(TASK));
 
         assertTrue(Files.exists(datalake.resolve("1/1342.body.txt")));
         assertEquals(Set.of(), claims.finished);
@@ -206,7 +206,7 @@ class DownloadBookCommandTest {
     void stopsAfterTheFinishedDownloadBeforeEnqueuingItForIndexing() {
         claims.queued.add(1342);
 
-        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.AFTER_DOWNLOADED)).execute(TASK));
+        assertThrows(Halted.class, () -> command(bookId -> RAW, haltAt(CrashPoint.CRAWLER_AFTER_DOWNLOADED)).execute(TASK));
 
         assertEquals(Set.of(1342), claims.finished);
         assertEquals(List.of(), indexQueue);

@@ -59,7 +59,7 @@ public class DownloadBookCommand {
     /** The job once the book of a message is claimed with “Claim a book” (SPEC §5.1). */
     private void executeClaimed(ClaimedBook book) {
         log.write(Transition.book(book.bookId(), BookStatus.QUEUED, BookStatus.DOWNLOADING).fromMessageEnqueuedAt(book.enqueuedAt()));
-        crashPoints.accept(CrashPoint.AFTER_CLAIM);
+        crashPoints.accept(CrashPoint.CRAWLER_AFTER_CLAIM);
         try (Lease lease = heartbeats.apply(() -> claims.renew(book.bookId(), book.claimId()))) {
             download(book.bookId(), book.claimId(), lease);
         }
@@ -76,7 +76,7 @@ public class DownloadBookCommand {
             fail(bookId, claimId, result.failure(), lease);
             return;
         }
-        crashPoints.accept(CrashPoint.AFTER_DATALAKE_WRITE);
+        crashPoints.accept(CrashPoint.CRAWLER_AFTER_DATALAKE_WRITE);
         finish(bookId, claimId, lease);
     }
 
@@ -85,7 +85,7 @@ public class DownloadBookCommand {
             return;
         }
         log.write(Transition.book(bookId, BookStatus.DOWNLOADING, BookStatus.DOWNLOADED));
-        crashPoints.accept(CrashPoint.AFTER_DOWNLOADED);
+        crashPoints.accept(CrashPoint.CRAWLER_AFTER_DOWNLOADED);
         indexQueue.enqueue(new BookTask(bookId, clock.instant()));
     }
 
