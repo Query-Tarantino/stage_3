@@ -7,6 +7,7 @@ import io.javalin.util.ConcurrencyUtil;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -27,6 +28,7 @@ public final class TarantinoServer {
         Javalin app = Javalin.create(javalin -> configure(javalin, config));
         ProblemDetails.register(app);
         Health.register(app, () -> down(dependencies));
+        ProcessTime.register(app, Clock.systemUTC());
         routes.accept(app);
         return app.start(config.port());
     }
