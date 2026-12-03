@@ -16,6 +16,7 @@ public final class GridSerialization {
                 .addSerializer(new PostingKeySerializer())
                 .addSerializer(new PostingSegmentSerializer())
                 .addSerializer(new GridBookMetadataSerializer());
+        serialization.addDataSerializableFactory(GridTaskFactory.FACTORY_ID, new GridTaskFactory());
         return serialization;
     }
 }
