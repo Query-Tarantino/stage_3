@@ -49,7 +49,18 @@ public record TarantinoConfig(
         Duration hazelcastFailure,
         Duration workerHeartbeat,
         Duration workerTimeout,
-        Duration peerTimeout) {
+        Duration peerTimeout,
+        Optional<String> consul,
+        Duration check,
+        Duration readyMaxLag,
+        int documentReplicas,
+        Duration repair,
+        QueueTake queueTake,
+        Duration takeTimeout,
+        Duration leaderLease,
+        Duration leaderHeartbeat,
+        int gridBackups,
+        int gridExecutorThreads) {
 
     /** The {@code TARANTINO_CANDIDATES} value that seeds every book of the local mirror. */
     public static final String MIRROR_CANDIDATES = "mirror";
@@ -63,6 +74,8 @@ public record TarantinoConfig(
     private static final String FIRST_WORKER_OF_NODE = "-w1";
     private static final int MIN_LEASES_BEFORE_DELETING = 10;
     private static final int MIN_HEARTBEATS_BEFORE_EXPIRY = 3;
+    private static final int MIN_SNAPSHOTS_BEFORE_NOT_READY = 2;
+    private static final int MAX_GRID_BACKUPS = 6;
 
     public static TarantinoConfig fromEnvironment(TarantinoService service) {
         return from(System.getenv(), service);
@@ -83,7 +96,7 @@ public record TarantinoConfig(
                 variables.text("TARANTINO_CANDIDATES", "sample_ids.txt"),
                 variables.positive("TARANTINO_PARALLEL_DOWNLOADS", 8),
                 variables.positive("TARANTINO_MAX_ATTEMPTS", 3),
-                variables.positive("TARANTINO_INDEX_BATCH", 100),
+                variables.positive("TARANTINO_INDEX_BATCH", 250),
                 variables.seconds("TARANTINO_BATCH_TIMEOUT_SECONDS", 30),
                 variables.seconds("TARANTINO_LEASE_SECONDS", 60),
                 variables.seconds("TARANTINO_HEARTBEAT_SECONDS", 20),
@@ -104,7 +117,18 @@ public record TarantinoConfig(
                 variables.seconds("TARANTINO_HAZELCAST_FAILURE_SECONDS", 10),
                 variables.seconds("TARANTINO_WORKER_HEARTBEAT_SECONDS", 2),
                 variables.seconds("TARANTINO_WORKER_TIMEOUT_SECONDS", 10),
-                variables.seconds("TARANTINO_PEER_TIMEOUT_SECONDS", 5));
+                variables.seconds("TARANTINO_PEER_TIMEOUT_SECONDS", 5),
+                variables.optionalText("TARANTINO_CONSUL"),
+                variables.seconds("TARANTINO_CHECK_SECONDS", 2),
+                variables.seconds("TARANTINO_READY_MAX_LAG_SECONDS", 10),
+                variables.positive("TARANTINO_DOCUMENT_REPLICAS", 2),
+                variables.seconds("TARANTINO_REPAIR_SECONDS", 60),
+                queueTake(variables.text("TARANTINO_QUEUE_TAKE", QueueTake.TRANSACTIONAL.variableValue())),
+                variables.seconds("TARANTINO_TAKE_TIMEOUT_SECONDS", 120),
+                variables.seconds("TARANTINO_LEADER_LEASE_SECONDS", 6),
+                variables.seconds("TARANTINO_LEADER_HEARTBEAT_SECONDS", 2),
+                variables.positiveOrZero("TARANTINO_GRID_BACKUPS", 1),
+                variables.positive("TARANTINO_GRID_EXECUTOR_THREADS", 8));
         config.checkInvariants();
         return config;
     }
@@ -124,6 +148,8 @@ public record TarantinoConfig(
                 "TARANTINO_HEARTBEAT_SECONDS", "must be at most TARANTINO_LEASE_SECONDS / 3");
         require(workerHeartbeat.multipliedBy(MIN_HEARTBEATS_BEFORE_EXPIRY).compareTo(workerTimeout) <= 0,
                 "TARANTINO_WORKER_HEARTBEAT_SECONDS", "must be at most TARANTINO_WORKER_TIMEOUT_SECONDS / 3");
+        require(leaderHeartbeat.multipliedBy(MIN_HEARTBEATS_BEFORE_EXPIRY).compareTo(leaderLease) <= 0,
+                "TARANTINO_LEADER_HEARTBEAT_SECONDS", "must be at most TARANTINO_LEADER_LEASE_SECONDS / 3");
         require(RoleNames.ALL.containsAll(roles) && roles.stream().distinct().count() == roles.size(),
                 "TARANTINO_ROLES", "must hold only crawler, indexer and query, without repeats");
         require(gc.compareTo(lease.multipliedBy(MIN_LEASES_BEFORE_DELETING)) >= 0,
@@ -132,6 +158,11 @@ public record TarantinoConfig(
                 "TARANTINO_TMP_MAX_AGE_SECONDS", "must be at least 10 × TARANTINO_LEASE_SECONDS");
         require(requeue.compareTo(batchTimeout) > 0,
                 "TARANTINO_REQUEUE_SECONDS", "must be greater than TARANTINO_BATCH_TIMEOUT_SECONDS");
+        require(takeTimeout.compareTo(batchTimeout) > 0,
+                "TARANTINO_TAKE_TIMEOUT_SECONDS", "must be greater than TARANTINO_BATCH_TIMEOUT_SECONDS");
+        require(readyMaxLag.compareTo(snapshot.multipliedBy(MIN_SNAPSHOTS_BEFORE_NOT_READY)) >= 0,
+                "TARANTINO_READY_MAX_LAG_SECONDS", "must be at least 2 × TARANTINO_SNAPSHOT_SECONDS");
+        require(gridBackups <= MAX_GRID_BACKUPS, "TARANTINO_GRID_BACKUPS", "must go from 0 to 6");
         require(!MIRROR_CANDIDATES.equals(candidates) || mirror.isPresent(),
                 "TARANTINO_CANDIDATES", "can only be mirror with TARANTINO_MIRROR set");
     }
@@ -145,6 +176,11 @@ public record TarantinoConfig(
     private static IndexDesign indexDesign(String value) {
         return IndexDesign.of(value).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_INDEX_DESIGN",
                 "must be local or grid, not " + value));
+    }
+
+    private static QueueTake queueTake(String value) {
+        return QueueTake.of(value).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_QUEUE_TAKE",
+                "must be transactional or plain, not " + value));
     }
 
     private static CrashPoint crashPoint(TarantinoService service, String point) {

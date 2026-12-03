@@ -22,12 +22,13 @@ class TarantinoConfigTest {
         TarantinoConfig config = TarantinoConfig.from(Map.of("HOSTNAME", "n3"), TarantinoService.WORKER);
 
         assertEquals(new TarantinoConfig(7000, OptionalInt.empty(), "mongodb://localhost:27017", List.of("localhost:5701"),
-                "tarantino", Path.of("datalake"), Path.of("workload"), Optional.empty(), "sample_ids.txt", 8, 3, 100,
+                "tarantino", Path.of("datalake"), Path.of("workload"), Optional.empty(), "sample_ids.txt", 8, 3, 250,
                 Duration.ofSeconds(30), Duration.ofSeconds(60), Duration.ofSeconds(20), Duration.ofSeconds(30),
                 Duration.ofSeconds(120), Duration.ofSeconds(600), Duration.ofSeconds(600), Duration.ofSeconds(3600),
                 Duration.ofSeconds(5), "*", Optional.empty(), IndexDesign.LOCAL, "n3", "n3-w1", Optional.empty(),
                 List.of("crawler", "indexer", "query"), 5701, Duration.ofSeconds(10), Duration.ofSeconds(2), Duration.ofSeconds(10),
-                Duration.ofSeconds(5)), config);
+                Duration.ofSeconds(5), Optional.empty(), Duration.ofSeconds(2), Duration.ofSeconds(10), 2, Duration.ofSeconds(60),
+                QueueTake.TRANSACTIONAL, Duration.ofSeconds(120), Duration.ofSeconds(6), Duration.ofSeconds(2), 1, 8), config);
     }
 
     @Test
@@ -60,7 +61,9 @@ class TarantinoConfigTest {
             "TARANTINO_HEARTBEAT_SECONDS", "TARANTINO_RECONCILE_SECONDS", "TARANTINO_REQUEUE_SECONDS", "TARANTINO_GC_SECONDS",
             "TARANTINO_TMP_MAX_AGE_SECONDS", "TARANTINO_CLEANUP_SECONDS", "TARANTINO_SNAPSHOT_SECONDS", "TARANTINO_HAZELCAST_PORT",
             "TARANTINO_HAZELCAST_FAILURE_SECONDS", "TARANTINO_WORKER_HEARTBEAT_SECONDS", "TARANTINO_WORKER_TIMEOUT_SECONDS",
-            "TARANTINO_PEER_TIMEOUT_SECONDS"})
+            "TARANTINO_PEER_TIMEOUT_SECONDS", "TARANTINO_CHECK_SECONDS", "TARANTINO_READY_MAX_LAG_SECONDS",
+            "TARANTINO_DOCUMENT_REPLICAS", "TARANTINO_REPAIR_SECONDS", "TARANTINO_TAKE_TIMEOUT_SECONDS",
+            "TARANTINO_LEADER_LEASE_SECONDS", "TARANTINO_LEADER_HEARTBEAT_SECONDS", "TARANTINO_GRID_EXECUTOR_THREADS"})
     void rejectsAnyNumberThatIsNotAPositiveIntegerNamingItsVariable(String variable) {
         for (String value : List.of("0", "-5", "many", "1.5", "99999999999")) {
             assertInvalid(variable, Map.of(variable, value), TarantinoService.CRAWLER);
@@ -87,6 +90,41 @@ class TarantinoConfigTest {
     @Test
     void requeuesOnlyAfterABatchCouldHaveClosed() {
         assertInvalid("TARANTINO_REQUEUE_SECONDS", Map.of("TARANTINO_REQUEUE_SECONDS", "30"), TarantinoService.CONTROL);
+    }
+
+    @Test
+    void rollsBackATakeOnlyAfterABatchCouldHaveClosed() {
+        TarantinoConfig.from(Map.of("TARANTINO_TAKE_TIMEOUT_SECONDS", "31"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_TAKE_TIMEOUT_SECONDS", Map.of("TARANTINO_TAKE_TIMEOUT_SECONDS", "30"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void renewsTheLeadershipAtLeastThreeTimes() {
+        TarantinoConfig.from(Map.of("TARANTINO_LEADER_HEARTBEAT_SECONDS", "2"), TarantinoService.CONTROL);
+        assertInvalid("TARANTINO_LEADER_HEARTBEAT_SECONDS", Map.of("TARANTINO_LEADER_HEARTBEAT_SECONDS", "3"), TarantinoService.CONTROL);
+    }
+
+    @Test
+    void allowsAtLeastTwoRefreshesBeforeASearchInstanceLags() {
+        TarantinoConfig.from(Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "4", "TARANTINO_SNAPSHOT_SECONDS", "2"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "9"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void takesFromZeroToSixGridBackups() {
+        assertEquals(0, TarantinoConfig.from(Map.of("TARANTINO_GRID_BACKUPS", "0"), TarantinoService.WORKER).gridBackups());
+        assertEquals(6, TarantinoConfig.from(Map.of("TARANTINO_GRID_BACKUPS", "6"), TarantinoService.WORKER).gridBackups());
+        for (String value : List.of("7", "-1", "one", "00")) {
+            assertInvalid("TARANTINO_GRID_BACKUPS", Map.of("TARANTINO_GRID_BACKUPS", value), TarantinoService.WORKER);
+        }
+    }
+
+    @Test
+    void readsTheQueueTakeInLowerCase() {
+        assertEquals(QueueTake.PLAIN,
+                TarantinoConfig.from(Map.of("TARANTINO_QUEUE_TAKE", " plain "), TarantinoService.WORKER).queueTake());
+        assertInvalid("TARANTINO_QUEUE_TAKE", Map.of("TARANTINO_QUEUE_TAKE", "PLAIN"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_QUEUE_TAKE", Map.of("TARANTINO_QUEUE_TAKE", "broker"), TarantinoService.WORKER);
     }
 
     @Test
