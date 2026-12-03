@@ -6,6 +6,7 @@ import com.hazelcast.config.PartitionGroupConfig;
 import com.hazelcast.config.QueueConfig;
 import com.hazelcast.spi.properties.ClusterProperty;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.common.grid.GridSerialization;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ public final class HazelcastMembers {
         join.getTcpIpConfig().setEnabled(true).setMembers(new ArrayList<>(tarantino.hazelcastMembers()));
         config.getPartitionGroupConfig().setEnabled(true).setGroupType(PartitionGroupConfig.MemberGroupType.HOST_AWARE);
         QUEUES.forEach(queue -> config.addQueueConfig(new QueueConfig(queue).setBackupCount(QUEUE_BACKUPS)));
+        GridSerialization.register(config.getSerializationConfig());
         return config;
     }
 }
