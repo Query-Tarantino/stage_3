@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.common.model.WorkerIdentity;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -133,14 +134,22 @@ class TarantinoConfigTest {
     }
 
     @Test
-    void crashesOnlyAtAPointOfTheServiceBeingStarted() {
-        assertEquals(Optional.of(CrashPoint.AFTER_CLAIM),
-                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "after-claim"), TarantinoService.CRAWLER).crashAt());
+    void crashesOnlyAtAPointNamedWithItsRole() {
+        assertEquals(Optional.of(CrashPoint.CRAWLER_AFTER_DEQUEUE),
+                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "crawler:after-dequeue"), TarantinoService.WORKER).crashAt());
         assertEquals(Optional.of(CrashPoint.INDEXER_AFTER_DEQUEUE),
-                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.INDEXER).crashAt());
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-publish"), TarantinoService.CRAWLER);
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.CONTROL);
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "nowhere"), TarantinoService.INDEXER);
+                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "indexer:after-dequeue"), TarantinoService.WORKER).crashAt());
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "crawler:after-publish"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "query:after-dequeue"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void namesTheNinePointsOfTheSpec() {
+        assertEquals(List.of("crawler:after-dequeue", "crawler:after-claim", "crawler:after-datalake-write",
+                        "crawler:after-replication", "crawler:after-downloaded", "indexer:after-dequeue",
+                        "indexer:during-batch-write", "indexer:after-publish", "indexer:after-mark"),
+                Arrays.stream(CrashPoint.values()).map(CrashPoint::variableValue).toList());
     }
 
     @Test

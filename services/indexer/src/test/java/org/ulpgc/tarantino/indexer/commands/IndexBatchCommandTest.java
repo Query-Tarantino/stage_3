@@ -44,7 +44,7 @@ class IndexBatchCommandTest {
     private final CrashPoints crashPoints = new CrashPoints(Optional.empty()) {
         @Override
         public void hit(CrashPoint point) {
-            steps.add(point.point());
+            steps.add(point.variableValue());
         }
     };
     private final Lease lease = new Lease() {
@@ -151,8 +151,8 @@ class IndexBatchCommandTest {
 
         command().execute(books(1342));
 
-        assertEquals(List.of("after-dequeue", "open", "metadata", "postings", "during-batch-write", "publish",
-                "after-publish", "mark", "after-mark", "announce"), steps);
+        assertEquals(List.of("indexer:after-dequeue", "open", "metadata", "postings", "indexer:during-batch-write", "publish",
+                "indexer:after-publish", "mark", "indexer:after-mark", "announce"), steps);
     }
 
     @Test

@@ -7,7 +7,6 @@ import org.ulpgc.tarantino.common.roles.RoleNames;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -107,7 +106,7 @@ public record TarantinoConfig(
                 variables.seconds("TARANTINO_CLEANUP_SECONDS", 3600),
                 variables.seconds(SNAPSHOT_SECONDS, DEFAULT_SNAPSHOT_SECONDS),
                 variables.text("TARANTINO_CORS_ORIGIN", "*"),
-                variables.optionalText("TARANTINO_CRASH_AT").map(point -> crashPoint(service, point)),
+                variables.optionalText("TARANTINO_CRASH_AT").map(TarantinoConfig::crashPoint),
                 indexDesign(variables.text("TARANTINO_INDEX_DESIGN", IndexDesign.LOCAL.variableValue())),
                 node,
                 variables.text("TARANTINO_WORKER_ID", node + FIRST_WORKER_OF_NODE),
@@ -183,8 +182,8 @@ public record TarantinoConfig(
                 "must be transactional or plain, not " + value));
     }
 
-    private static CrashPoint crashPoint(TarantinoService service, String point) {
-        return CrashPoint.of(service, point).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_CRASH_AT",
-                "must be a point of " + service.name().toLowerCase(Locale.ROOT) + " in SPEC §8, not " + point));
+    private static CrashPoint crashPoint(String point) {
+        return CrashPoint.of(point).orElseThrow(() -> new InvalidConfigurationException("TARANTINO_CRASH_AT",
+                "must be a <role>:<point> of SPEC §8.2, not " + point));
     }
 }
