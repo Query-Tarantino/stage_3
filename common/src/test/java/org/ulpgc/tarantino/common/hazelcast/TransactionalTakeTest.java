@@ -137,6 +137,22 @@ class TransactionalTakeTest {
     }
 
     @Test
+    void removesAMessageThatIsNotABookTaskWithTheJobInsteadOfBlockingTheQueue() throws Exception {
+        String queue = queueOwnedBy(members.first());
+        members.first().<String>getQueue(queue).offer("not a book task");
+        on(firstWorker, () -> {
+            BookTasks taking = take(members.first(), queue, TAKE_TIMEOUT);
+            taking.offer(PRIDE);
+            assertEquals(Optional.empty(), taking.poll(WAIT));
+            assertEquals(Optional.of(PRIDE), taking.poll(WAIT));
+            taking.acknowledge();
+            return taking;
+        });
+
+        assertEquals(0, members.second().getQueue(queue).size());
+    }
+
+    @Test
     void startsTheTimeoutOfATakeAtItsFirstMessageNotAtAPollThatFoundNothing() throws Exception {
         String queue = queueOwnedBy(members.first());
         on(firstWorker, () -> {
