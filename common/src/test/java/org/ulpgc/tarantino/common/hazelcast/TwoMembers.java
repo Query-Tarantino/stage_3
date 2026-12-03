@@ -27,12 +27,15 @@ final class TwoMembers implements AutoCloseable {
     private final HazelcastInstance second;
     private final List<String> addresses;
     private final String cluster;
+    private final Map<String, String> environment;
 
-    private TwoMembers(HazelcastInstance first, HazelcastInstance second, List<String> addresses, String cluster) {
+    private TwoMembers(HazelcastInstance first, HazelcastInstance second, List<String> addresses, String cluster,
+                       Map<String, String> environment) {
         this.first = first;
         this.second = second;
         this.addresses = addresses;
         this.cluster = cluster;
+        this.environment = environment;
     }
 
     static TwoMembers start(Map<String, String> environment) throws IOException {
@@ -42,7 +45,7 @@ final class TwoMembers implements AutoCloseable {
         HazelcastInstance first = Hazelcast.newHazelcastInstance(config(environment, cluster, addresses, ports.get(0), "n1"));
         HazelcastInstance second = Hazelcast.newHazelcastInstance(config(environment, cluster, addresses, ports.get(1), "n2"));
         assignPartitions(first);
-        return new TwoMembers(first, second, addresses, cluster);
+        return new TwoMembers(first, second, addresses, cluster, environment);
     }
 
     HazelcastInstance first() {
@@ -51,6 +54,11 @@ final class TwoMembers implements AutoCloseable {
 
     HazelcastInstance second() {
         return second;
+    }
+
+    /** A third worker, {@code n3-w1}, that joins the two. */
+    HazelcastInstance joinThird() throws IOException {
+        return Hazelcast.newHazelcastInstance(config(environment, cluster, addresses, freePort(), "n3"));
     }
 
     List<String> addresses() {
