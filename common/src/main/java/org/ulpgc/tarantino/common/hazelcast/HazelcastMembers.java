@@ -46,6 +46,11 @@ public final class HazelcastMembers {
     }
 
     static Config config(TarantinoConfig tarantino) {
+        return config(tarantino, new GridLog(tarantino.identity()));
+    }
+
+    /** The configuration whose grid events go to {@code gridLog}. */
+    static Config config(TarantinoConfig tarantino, GridLog gridLog) {
         Config config = new Config().setClusterName(tarantino.hazelcastCluster())
                 .setProperty(HazelcastContracts.LOGGING_TYPE, HazelcastContracts.SLF4J)
                 .setProperty(ClusterProperty.SHUTDOWNHOOK_ENABLED.getName(), Boolean.FALSE.toString())
@@ -64,13 +69,13 @@ public final class HazelcastMembers {
                 .setAttribute(MemberIdentity.NODE, tarantino.node());
         GridSerialization.register(config.getSerializationConfig());
         if (tarantino.indexDesign() == IndexDesign.GRID) {
-            addGrid(config, tarantino);
+            addGrid(config, tarantino, gridLog);
         }
         return config;
     }
 
-    private static void addGrid(Config config, TarantinoConfig tarantino) {
-        GridEventLog events = new GridEventLog(new GridLog(tarantino.identity()));
+    private static void addGrid(Config config, TarantinoConfig tarantino, GridLog gridLog) {
+        GridEventLog events = new GridEventLog(gridLog);
         List.of(GridContracts.everyPostingsMap(), GridContracts.everyMetadataMap()).forEach(map -> config.addMapConfig(
                 new MapConfig(map).setBackupCount(tarantino.gridBackups()).setAsyncBackupCount(0)
                         .addMapPartitionLostListenerConfig(new MapPartitionLostListenerConfig(events))));

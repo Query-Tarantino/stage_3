@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class GridEventLogTest {
 
     private final List<String> lines = new ArrayList<>();
-    private final GridEventLog events = new GridEventLog(new GridLog(new WorkerIdentity("n1-w1", "n1")) {
+    private final GridLog recording = new GridLog(new WorkerIdentity("n1-w1", "n1")) {
         @Override
         public void migrationFinished(int planned, int completed, long tookMillis) {
             lines.add("migration " + planned + " " + completed + " " + tookMillis);
@@ -24,18 +24,25 @@ class GridEventLogTest {
         public void partitionLost(String map, int partition) {
             lines.add("partition-lost " + map + " " + partition);
         }
-    });
+    };
 
     @Test
-    void writesTheCountsAndDurationOfAFinishedRoundOfMoves() {
-        events.migrationFinished(new FinishedState(90, 90, 1840));
+    void writesTheCountsAndDurationOfAFinishedRoundOfMovesOnTheMaster() {
+        new GridEventLog(recording, () -> true).migrationFinished(new FinishedState(90, 90, 1840));
 
         assertEquals(List.of("migration 90 90 1840"), lines);
     }
 
     @Test
-    void writesTheMapAndPartitionThatWereLost() {
-        events.partitionLost(new MapPartitionLostEvent("postings-g1", null, 0, 113));
+    void leavesTheRoundToTheMasterOnAnyOtherMember() {
+        new GridEventLog(recording, () -> false).migrationFinished(new FinishedState(90, 90, 1840));
+
+        assertEquals(List.of(), lines);
+    }
+
+    @Test
+    void writesTheMapAndPartitionThatWereLostOnEveryMember() {
+        new GridEventLog(recording, () -> false).partitionLost(new MapPartitionLostEvent("postings-g1", null, 0, 113));
 
         assertEquals(List.of("partition-lost postings-g1 113"), lines);
     }
