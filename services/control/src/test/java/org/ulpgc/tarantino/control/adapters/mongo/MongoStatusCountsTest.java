@@ -5,6 +5,7 @@ import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
 import org.ulpgc.tarantino.common.mongo.IndexState;
@@ -37,7 +38,7 @@ class MongoStatusCountsTest {
 
     @Test
     void readsTheCurrentGeneration() {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
 
         assertEquals(1, counts().currentGeneration());
     }
