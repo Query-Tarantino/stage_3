@@ -157,7 +157,11 @@ class TransactionalTakeTest {
         String queue = queueOwnedBy(members.first());
         members.first().<String>getQueue(queue).offer("not a book task");
 
-        assertEquals(Optional.empty(), on(firstWorker, () -> take(members.first(), queue, TAKE_TIMEOUT).poll(WAIT)));
+        assertEquals(Optional.empty(), on(firstWorker, () -> {
+            try (BookTasks taking = take(members.first(), queue, TAKE_TIMEOUT)) {
+                return taking.poll(WAIT);
+            }
+        }));
 
         assertEquals(0, members.second().getQueue(queue).size());
     }
