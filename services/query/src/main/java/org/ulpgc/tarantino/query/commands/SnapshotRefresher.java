@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.query.commands;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.common.model.IndexVersion;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.query.model.Snapshot;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
@@ -11,6 +12,7 @@ import org.ulpgc.tarantino.query.ports.PublishedBatches;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -34,10 +36,6 @@ public class SnapshotRefresher {
         this.log = log;
     }
 
-    public SnapshotRefresher(PublishedBatches batches, MetadataReader metadata) {
-        this(batches, metadata, new SnapshotLog());
-    }
-
     /** Empty until the first refresh succeeds; until then {@code query} answers {@code 503}. */
     public Optional<Snapshot> current() {
         return Optional.ofNullable(current.get());
@@ -53,11 +51,15 @@ public class SnapshotRefresher {
         if (newBatches.isEmpty() && current().filter(base::equals).isPresent()) {
             return;
         }
+        long loadStarted = System.nanoTime();
         Map<String, List<Integer>> newBooks = newBatches.isEmpty() ? Map.of() : batches.bookIds(generation, newBatches);
         List<Integer> allNewBookIds = newBooks.values().stream().flatMap(List::stream).distinct().toList();
         Map<Integer, BookFilter> newFilters = allNewBookIds.isEmpty() ? Map.of() : metadata.filters(generation, allNewBookIds);
-        current.set(base.with(newBooks, newFilters));
-        newBatches.forEach(batchId -> log.write(batchId, generation));
+        Snapshot next = base.with(newBooks, newFilters);
+        current.set(next);
+        long loadMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
+        String indexVersion = IndexVersion.of(generation, next.batchIds());
+        newBatches.forEach(batchId -> log.write(batchId, generation, indexVersion, loadMillis));
     }
 
     /** A refresh that keeps the previous snapshot if Mongo fails, for the refresh thread. */
