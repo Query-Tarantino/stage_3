@@ -37,7 +37,7 @@ public final class HazelcastMembers {
 
     /** Starts this worker's member in the background (SPEC §2.4). */
     public static EmbeddedMember start(TarantinoConfig tarantino) {
-        return EmbeddedMember.start(config(tarantino));
+        return EmbeddedMember.start(config(tarantino), tarantino.queueTake(), tarantino.takeTimeout());
     }
 
     static Config config(TarantinoConfig tarantino) {
