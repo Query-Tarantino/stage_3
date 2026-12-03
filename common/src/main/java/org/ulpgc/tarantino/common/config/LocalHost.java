@@ -14,7 +14,7 @@ final class LocalHost {
     private LocalHost() {
     }
 
-    /** {@code HOSTNAME}, which Docker sets to the container's name, or else the host name of this computer. */
+    /** {@code HOSTNAME}, which Docker sets to the short container id unless the container is given a host name, or else the host name of this computer. */
     static String name(Map<String, String> environment) {
         String hostname = environment.get(HOSTNAME);
         if (hostname != null && !hostname.isBlank()) {
