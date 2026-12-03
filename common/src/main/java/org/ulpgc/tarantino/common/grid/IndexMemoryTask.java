@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.common.grid;
 
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.core.HazelcastInstanceAware;
+import com.hazelcast.map.IMap;
 import com.hazelcast.map.LocalMapStats;
 import com.hazelcast.nio.ObjectDataInput;
 import com.hazelcast.nio.ObjectDataOutput;
@@ -9,6 +10,7 @@ import com.hazelcast.nio.serialization.IdentifiedDataSerializable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.ToLongFunction;
 
@@ -29,10 +31,14 @@ public final class IndexMemoryTask implements Callable<IndexMemoryResult>, Ident
         this.generation = generation;
     }
 
+    /** Reads only the maps that exist, so it never creates the maps of a generation that is gone or not yet written. */
     @Override
     public IndexMemoryResult call() {
-        List<LocalMapStats> stats = List.of(member.getMap(GridContracts.postings(generation)).getLocalMapStats(),
-                member.getMap(GridContracts.metadata(generation)).getLocalMapStats());
+        Set<String> maps = Set.of(GridContracts.postings(generation), GridContracts.metadata(generation));
+        List<LocalMapStats> stats = member.getDistributedObjects().stream()
+                .filter(object -> object instanceof IMap<?, ?> && maps.contains(object.getName()))
+                .map(object -> ((IMap<?, ?>) object).getLocalMapStats())
+                .toList();
         return new IndexMemoryResult(MemberIdentity.of(member.getCluster().getLocalMember()),
                 total(stats, LocalMapStats::getOwnedEntryMemoryCost), total(stats, LocalMapStats::getBackupEntryMemoryCost));
     }

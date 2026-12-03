@@ -17,6 +17,8 @@ import java.util.function.Supplier;
  */
 public final class HazelcastBroker implements Broker {
 
+    private static final Duration NO_TAKE_TIMEOUT = Duration.ZERO;
+
     private final Supplier<HazelcastInstance> instance;
     private final BooleanSupplier connected;
     private final QueueTake take;
@@ -32,7 +34,7 @@ public final class HazelcastBroker implements Broker {
 
     /** The broker of a client, {@code control} or {@code bench}, which offers and counts messages but takes none. */
     public static HazelcastBroker of(HazelcastConnection connection) {
-        return new HazelcastBroker(connection::client, connection::connected, QueueTake.PLAIN, Duration.ZERO);
+        return new HazelcastBroker(connection::client, connection::connected, QueueTake.PLAIN, NO_TAKE_TIMEOUT);
     }
 
     @Override

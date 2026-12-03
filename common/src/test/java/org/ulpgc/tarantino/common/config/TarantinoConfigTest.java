@@ -162,6 +162,13 @@ class TarantinoConfigTest {
     }
 
     @Test
+    void namesAControlInstanceAfterItsNode() {
+        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_NODE", "n2"), TarantinoService.CONTROL);
+
+        assertEquals(new WorkerIdentity("control-n2", "n2"), config.controlIdentity());
+    }
+
+    @Test
     void takesAnyRolesWithoutRepeatsAndAnEmptyListWhenTheVariableIsBlank() {
         assertEquals(List.of("query", "crawler"),
                 TarantinoConfig.from(Map.of("TARANTINO_ROLES", " query , crawler "), TarantinoService.WORKER).roles());

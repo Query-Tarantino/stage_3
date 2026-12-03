@@ -85,6 +85,17 @@ class GridTasksTest {
                 results.stream().mapToLong(IndexMemoryResult::backupBytes).sum());
     }
 
+    @Test
+    void measuresNothingWithoutCreatingTheMapsOfAGenerationThatDoesNotExist() throws Exception {
+        for (Future<IndexMemoryResult> result : members.first().getExecutorService(GridContracts.EXECUTOR)
+                .submitToAllMembers(new IndexMemoryTask(9)).values()) {
+            assertEquals(0, result.get().ownedBytes() + result.get().backupBytes());
+        }
+
+        assertTrue(members.second().getDistributedObjects().stream()
+                .noneMatch(object -> object.getName().equals(GridContracts.postings(9))));
+    }
+
     private static TermPostingsResult run(HazelcastInstance submitter, List<String> batchIds) {
         try {
             return submitter.getExecutorService(GridContracts.EXECUTOR)

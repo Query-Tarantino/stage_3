@@ -6,6 +6,8 @@ import org.ulpgc.tarantino.common.model.WorkerIdentity;
 
 import java.time.Clock;
 
+import static org.ulpgc.tarantino.common.operations.WorkLine.orNotApplicable;
+
 /**
  * Writes the {@code task} line of SPEC §4.8, only for requests that carry {@code X-Tarantino-Trace: 1}: one per
  * {@code TermPostingsTask} in design {@code grid}, by the member that ran it, and one per term in design {@code local}.
@@ -33,7 +35,7 @@ public class TaskLog {
     }
 
     String line(String name, String requestId, String term, int postings, long tookMicros) {
-        return "task name=%s request_id=%s term=%s postings=%d took_us=%d %s".formatted(name, requestId, term, postings,
-                tookMicros, workLine.end());
+        return "task name=%s request_id=%s term=%s postings=%d took_us=%d %s".formatted(name, orNotApplicable(requestId), term,
+                postings, tookMicros, workLine.end());
     }
 }

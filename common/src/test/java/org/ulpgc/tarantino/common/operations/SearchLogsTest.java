@@ -22,6 +22,12 @@ class SearchLogsTest {
     }
 
     @Test
+    void marksATaskWithoutRequestIdAsNotApplicable() {
+        assertEquals("task name=local-postings request_id=- term=love postings=0 took_us=9 at=2026-11-21T10:10:00.031Z worker=n3-w1 node=n3",
+                new TaskLog(N3, CLOCK).line(TaskLog.LOCAL_POSTINGS, null, "love", 0, 9));
+    }
+
+    @Test
     void writesAFinishedMigration() {
         assertEquals("migration event=finished planned=90 completed=90 took_ms=1840 at=2026-11-21T10:10:00.031Z worker=n3-w1 node=n3",
                 new GridLog(N3, CLOCK).migrationLine(90, 90, 1840));
