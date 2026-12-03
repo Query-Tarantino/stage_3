@@ -20,6 +20,7 @@ import java.util.UUID;
 final class TwoMembers implements AutoCloseable {
 
     static final String LOOPBACK = "127.0.0.1";
+    private static final String PARTITION_ASSIGNMENT = "partition-assignment";
 
     private final HazelcastInstance first;
     private final HazelcastInstance second;
@@ -48,6 +49,7 @@ final class TwoMembers implements AutoCloseable {
         List<String> addresses = ports.stream().map(port -> LOOPBACK + ":" + port).toList();
         HazelcastInstance first = Hazelcast.newHazelcastInstance(config(environment, cluster, addresses, ports.get(0), "n1", twoHosts));
         HazelcastInstance second = Hazelcast.newHazelcastInstance(config(environment, cluster, addresses, ports.get(1), "n2", twoHosts));
+        assignPartitions(first);
         return new TwoMembers(first, second, addresses, cluster);
     }
 
@@ -81,6 +83,11 @@ final class TwoMembers implements AutoCloseable {
         Config config = HazelcastMembers.config(TarantinoConfig.from(worker, TarantinoService.WORKER));
         config.getPartitionGroupConfig().setEnabled(!twoHosts);
         return config;
+    }
+
+    /** Hazelcast assigns partitions at the first operation that needs them, so owners are known from here on. */
+    private static void assignPartitions(HazelcastInstance member) {
+        member.getMap(PARTITION_ASSIGNMENT).size();
     }
 
     private static int freePort() throws IOException {
