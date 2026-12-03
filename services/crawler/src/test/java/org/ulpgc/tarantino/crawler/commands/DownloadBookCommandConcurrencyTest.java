@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookState;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.mongo.BookStates;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
@@ -110,7 +111,7 @@ class DownloadBookCommandConcurrencyTest {
         new BookStates(database()).create(1342);
         BookClaims claims = new CountedClaims(new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS));
         IngestBookCommand ingest = new IngestBookCommand(downloader, new BatchBasedDatalakeAdapter(datalake));
-        return new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(), Clock.systemUTC(),
+        return new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(),
                 point -> {
                 }, renewal -> new RecordedLease().start(renewal));
     }

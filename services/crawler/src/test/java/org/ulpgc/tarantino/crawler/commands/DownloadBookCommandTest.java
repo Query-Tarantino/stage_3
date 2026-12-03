@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.common.config.CrashPoint;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
@@ -217,7 +218,7 @@ class DownloadBookCommandTest {
 
     private DownloadBookCommand command(BookDownloader downloader, Consumer<CrashPoint> crashPoints) {
         IngestBookCommand ingest = new IngestBookCommand(downloader, new BatchBasedDatalakeAdapter(datalake));
-        return new DownloadBookCommand(claims, ingest, downloadQueue::add, indexQueue::add, new TransitionLog(),
+        return new DownloadBookCommand(claims, ingest, downloadQueue::add, indexQueue::add, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
                 Clock.fixed(NOW, ZoneOffset.UTC), crashPoints, lease::start);
     }
 

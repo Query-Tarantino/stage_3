@@ -71,6 +71,7 @@ public record TarantinoConfig(
     public static final int DEFAULT_SNAPSHOT_SECONDS = 5;
 
     private static final String FIRST_WORKER_OF_NODE = "-w1";
+    private static final String CONTROL_PREFIX = "control-";
     private static final int MIN_LEASES_BEFORE_DELETING = 10;
     private static final int MIN_HEARTBEATS_BEFORE_EXPIRY = 3;
     private static final int MIN_SNAPSHOTS_BEFORE_NOT_READY = 2;
@@ -135,6 +136,11 @@ public record TarantinoConfig(
     /** Who this worker is in the registry and in every log line (SPEC §13.1). */
     public WorkerIdentity identity() {
         return new WorkerIdentity(workerId, node);
+    }
+
+    /** Who a {@code control} instance is in its log lines and as the leader's holder: {@code control-<node>} (SPEC §4.8). */
+    public WorkerIdentity controlIdentity() {
+        return new WorkerIdentity(CONTROL_PREFIX + node, node);
     }
 
     /** {@code TARANTINO_ADVERTISE_HOST}, or else the IPv4 address of this process's host name (SPEC §4.7). */
