@@ -21,7 +21,7 @@ public final class GridEventLog implements MigrationListener, MapPartitionLostLi
 
     private final GridLog log;
     private final BooleanSupplier onMaster;
-    private HazelcastInstance member;
+    private volatile HazelcastInstance member;
 
     public GridEventLog(GridLog log) {
         this.log = log;

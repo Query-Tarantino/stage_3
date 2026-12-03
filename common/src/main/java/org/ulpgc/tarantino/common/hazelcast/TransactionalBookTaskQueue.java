@@ -24,9 +24,9 @@ import java.util.concurrent.TimeUnit;
  * committed with a job that did not process it. Hazelcast rolls back the take of a member it removes, but does not
  * always give its messages back; step 4 of SPEC §5.3 enqueues those books again. A transactional queue has no
  * {@code drainTo}, so {@link #drain} polls without waiting; a poll that takes nothing ends a transaction that holds
- * nothing, and offers stay outside any transaction. A message that is not a {@link BookTask} is logged and taken with
- * the job, so the commit removes it instead of putting it back first in the queue. Hazelcast allows one transaction per
- * thread, and a handle belongs to one thread.
+ * nothing, and offers stay outside any transaction. A message that is not a {@link BookTask} is logged and removed: a
+ * take that holds only such messages commits at once, and one that also holds a job's commits with it, so a rollback
+ * never puts it back first in the queue. Hazelcast allows one transaction per thread, and a handle belongs to one thread.
  */
 public final class TransactionalBookTaskQueue implements BookTasks {
 
@@ -37,6 +37,7 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     private final TransactionOptions options;
     private TransactionContext transaction;
     private int taken;
+    private int decoded;
 
     public TransactionalBookTaskQueue(HazelcastInstance instance, String name, Duration takeTimeout) {
         this.instance = instance;
@@ -53,7 +54,7 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     public Optional<BookTask> poll(Duration wait) throws InterruptedException {
         try {
             Optional<BookTask> task = Optional.ofNullable(queue().poll(wait.toMillis(), TimeUnit.MILLISECONDS)).flatMap(this::taken);
-            endIfNothingTaken();
+            endIfNothingToProcess();
             return task;
         } catch (InterruptedException | RuntimeException e) {
             rollBack();
@@ -101,7 +102,7 @@ public final class TransactionalBookTaskQueue implements BookTasks {
         while (drained.size() < max && (message = queue.poll()) != null) {
             taken(message).ifPresent(drained::add);
         }
-        endIfNothingTaken();
+        endIfNothingToProcess();
         return drained;
     }
 
@@ -116,16 +117,20 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     private Optional<BookTask> taken(String message) {
         taken++;
         try {
-            return Optional.of(TarantinoJson.read(message, BookTask.class));
+            BookTask task = TarantinoJson.read(message, BookTask.class);
+            decoded++;
+            return Optional.of(task);
         } catch (UncheckedIOException e) {
             LOGGER.error("Dropped a message of {} that is not a BookTask: {}", name, message);
             return Optional.empty();
         }
     }
 
-    private void endIfNothingTaken() {
+    private void endIfNothingToProcess() {
         if (taken == 0) {
             rollBack();
+        } else if (decoded == 0) {
+            acknowledge();
         }
     }
 
@@ -145,5 +150,6 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     private void end() {
         transaction = null;
         taken = 0;
+        decoded = 0;
     }
 }
