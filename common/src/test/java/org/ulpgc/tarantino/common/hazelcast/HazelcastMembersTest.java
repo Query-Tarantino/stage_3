@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.GridEventLog;
 import org.ulpgc.tarantino.common.grid.MemberIdentity;
 import org.ulpgc.tarantino.common.messaging.Broker;
 import org.ulpgc.tarantino.common.messaging.BookTasks;
@@ -78,8 +79,12 @@ class HazelcastMembersTest {
             assertTrue(index.getIndexConfigs().isEmpty());
         }
         assertEquals(4, grid.getExecutorConfig(GridContracts.EXECUTOR).getPoolSize());
+        assertTrue(grid.getMapConfig(GridContracts.postings(1)).getPartitionLostListenerConfigs().getFirst()
+                .getImplementation() instanceof GridEventLog);
+        assertTrue(grid.getListenerConfigs().stream().anyMatch(listener -> listener.getImplementation() instanceof GridEventLog));
         assertTrue(local.getMapConfigs().isEmpty());
         assertTrue(local.getExecutorConfigs().isEmpty());
+        assertTrue(local.getListenerConfigs().isEmpty());
     }
 
     @Test
