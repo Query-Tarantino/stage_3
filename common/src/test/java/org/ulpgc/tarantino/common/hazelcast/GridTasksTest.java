@@ -36,7 +36,7 @@ class GridTasksTest {
 
     @BeforeAll
     static void startMembers() throws IOException {
-        members = TwoMembers.onTwoHosts(Map.of("TARANTINO_INDEX_DESIGN", "grid"));
+        members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"));
         IMap<PostingKey, PostingSegment> postings = members.first().getMap(GridContracts.postings(GENERATION));
         postings.putAll(Map.of(
                 new PostingKey(TERM, "a"), new PostingSegment(new int[]{11, 84}, new int[]{2, 5}),

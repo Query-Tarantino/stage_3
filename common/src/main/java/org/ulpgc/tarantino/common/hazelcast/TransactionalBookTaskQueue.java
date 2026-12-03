@@ -2,7 +2,6 @@ package org.ulpgc.tarantino.common.hazelcast;
 
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.transaction.TransactionContext;
-import com.hazelcast.transaction.TransactionException;
 import com.hazelcast.transaction.TransactionOptions;
 import com.hazelcast.transaction.TransactionalQueue;
 import org.slf4j.Logger;
@@ -20,9 +19,12 @@ import java.util.concurrent.TimeUnit;
 /**
  * The take of {@code TARANTINO_QUEUE_TAKE=transactional} (SPEC §4.2): the first poll of a job opens a Hazelcast
  * transaction with {@code TARANTINO_TAKE_TIMEOUT_SECONDS} as its timeout, every message of the job is taken inside it,
- * and {@link #acknowledge()} commits it after the job. If the worker dies first, Hazelcast rolls it back and the messages
- * are back in the queue. A transactional queue has no {@code drainTo}, so {@link #drain} polls without waiting; a poll
- * that takes nothing ends a transaction that holds nothing, and offers stay outside any transaction.
+ * and {@link #acknowledge()} commits it after the job. Anything that fails rolls the take back, so a message is never
+ * committed with a job that did not process it. Hazelcast rolls back the take of a member it removes, but does not
+ * always give its messages back; step 4 of SPEC §5.3 enqueues those books again. A transactional queue has no
+ * {@code drainTo}, so {@link #drain} polls without waiting; a poll that takes nothing ends a transaction that holds
+ * nothing, and offers stay outside any transaction. Hazelcast allows one transaction per thread, and a handle belongs
+ * to one thread.
  */
 public final class TransactionalBookTaskQueue implements BookTasks {
 
@@ -47,24 +49,30 @@ public final class TransactionalBookTaskQueue implements BookTasks {
 
     @Override
     public Optional<BookTask> poll(Duration wait) throws InterruptedException {
-        Optional<BookTask> task = Optional.ofNullable(queue().poll(wait.toMillis(), TimeUnit.MILLISECONDS)).map(this::taken);
-        endIfNothingTaken();
-        return task;
+        try {
+            Optional<BookTask> task = Optional.ofNullable(queue().poll(wait.toMillis(), TimeUnit.MILLISECONDS)).map(this::taken);
+            endIfNothingTaken();
+            return task;
+        } catch (InterruptedException | RuntimeException e) {
+            rollBack();
+            throw e;
+        }
     }
 
     @Override
     public List<BookTask> drain(int max) {
-        TransactionalQueue<String> queue = queue();
-        List<BookTask> drained = new ArrayList<>();
-        String message;
-        while (drained.size() < max && (message = queue.poll()) != null) {
-            drained.add(taken(message));
+        try {
+            return drained(queue(), max);
+        } catch (RuntimeException e) {
+            rollBack();
+            throw e;
         }
-        endIfNothingTaken();
-        return drained;
     }
 
-    /** Commits the take; a transaction that outlived its timeout cannot commit, and its messages are back in the queue. */
+    /**
+     * Commits the take. A take that cannot commit, because it outlived its timeout or its member left, is rolled back,
+     * and its messages are back in the queue if Hazelcast still holds them.
+     */
     @Override
     public void acknowledge() {
         if (transaction == null) {
@@ -73,7 +81,7 @@ public final class TransactionalBookTaskQueue implements BookTasks {
         try {
             transaction.commitTransaction();
             end();
-        } catch (TransactionException e) {
+        } catch (RuntimeException e) {
             LOGGER.warn("Could not commit the take of {} messages from {}: {}", taken, name, e.getMessage());
             rollBack();
         }
@@ -82,9 +90,17 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     /** Gives back what was taken and not acknowledged. */
     @Override
     public void close() {
-        if (transaction != null) {
-            rollBack();
+        rollBack();
+    }
+
+    private List<BookTask> drained(TransactionalQueue<String> queue, int max) {
+        List<BookTask> drained = new ArrayList<>();
+        String message;
+        while (drained.size() < max && (message = queue.poll()) != null) {
+            drained.add(taken(message));
         }
+        endIfNothingTaken();
+        return drained;
     }
 
     private TransactionalQueue<String> queue() {
@@ -107,6 +123,9 @@ public final class TransactionalBookTaskQueue implements BookTasks {
     }
 
     private void rollBack() {
+        if (transaction == null) {
+            return;
+        }
         try {
             transaction.rollbackTransaction();
         } catch (RuntimeException e) {
