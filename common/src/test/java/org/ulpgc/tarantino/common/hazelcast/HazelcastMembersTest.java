@@ -1,12 +1,15 @@
 package org.ulpgc.tarantino.common.hazelcast;
 
 import com.hazelcast.config.Config;
+import com.hazelcast.config.MapConfig;
 import com.hazelcast.config.PartitionGroupConfig;
 import com.hazelcast.spi.properties.ClusterProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.MemberIdentity;
 import org.ulpgc.tarantino.common.messaging.Broker;
 import org.ulpgc.tarantino.common.messaging.BookTasks;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
@@ -17,6 +20,7 @@ import java.net.ServerSocket;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,6 +66,33 @@ class HazelcastMembersTest {
     }
 
     @Test
+    void holdsTheIndexMapsAndTheExecutorOnlyInDesignGrid() throws IOException {
+        int port = freePort();
+        Config grid = HazelcastMembers.config(worker(port, List.of(LOOPBACK + ":" + port), "n1",
+                Map.of("TARANTINO_INDEX_DESIGN", "grid", "TARANTINO_GRID_BACKUPS", "2", "TARANTINO_GRID_EXECUTOR_THREADS", "4")));
+        Config local = HazelcastMembers.config(worker(port, List.of(LOOPBACK + ":" + port), "n1"));
+
+        for (String map : List.of(GridContracts.postings(1), GridContracts.metadata(3))) {
+            MapConfig index = grid.getMapConfig(map);
+            assertEquals(2, index.getBackupCount());
+            assertEquals(0, index.getAsyncBackupCount());
+            assertTrue(index.getIndexConfigs().isEmpty());
+        }
+        assertEquals(4, grid.getExecutorConfig(GridContracts.EXECUTOR).getPoolSize());
+        assertTrue(local.getMapConfigs().isEmpty());
+        assertTrue(local.getExecutorConfigs().isEmpty());
+    }
+
+    @Test
+    void carriesItsWorkerAndNodeAsMemberAttributes() throws IOException {
+        int port = freePort();
+        Config config = HazelcastMembers.config(worker(port, List.of(LOOPBACK + ":" + port), "n3"));
+
+        assertEquals("n3-w1", config.getMemberAttributeConfig().getAttribute(MemberIdentity.WORKER_ID));
+        assertEquals("n3", config.getMemberAttributeConfig().getAttribute(MemberIdentity.NODE));
+    }
+
+    @Test
     void twoWorkersStartInTheBackgroundJoinOneClusterAndShareItsQueues() throws Exception {
         int first = freePort();
         int second = freePort();
@@ -96,13 +127,19 @@ class HazelcastMembersTest {
     }
 
     private TarantinoConfig worker(int port, List<String> addresses, String node) {
-        return TarantinoConfig.from(Map.of(
+        return worker(port, addresses, node, Map.of());
+    }
+
+    private TarantinoConfig worker(int port, List<String> addresses, String node, Map<String, String> design) {
+        Map<String, String> environment = new HashMap<>(design);
+        environment.putAll(Map.of(
                 "TARANTINO_NODE", node,
                 "TARANTINO_ADVERTISE_HOST", LOOPBACK,
                 "TARANTINO_HAZELCAST_PORT", String.valueOf(port),
                 "TARANTINO_HAZELCAST", String.join(",", addresses),
                 "TARANTINO_HAZELCAST_CLUSTER", cluster,
-                "TARANTINO_HAZELCAST_FAILURE_SECONDS", "7"), TarantinoService.WORKER);
+                "TARANTINO_HAZELCAST_FAILURE_SECONDS", "7"));
+        return TarantinoConfig.from(environment, TarantinoService.WORKER);
     }
 
     private static int freePort() throws IOException {

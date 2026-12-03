@@ -1,11 +1,15 @@
 package org.ulpgc.tarantino.common.hazelcast;
 
 import com.hazelcast.config.Config;
+import com.hazelcast.config.ExecutorConfig;
 import com.hazelcast.config.JoinConfig;
+import com.hazelcast.config.MapConfig;
 import com.hazelcast.config.PartitionGroupConfig;
 import com.hazelcast.config.QueueConfig;
 import com.hazelcast.spi.properties.ClusterProperty;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.common.grid.GridContracts;
 import org.ulpgc.tarantino.common.grid.GridSerialization;
 import org.ulpgc.tarantino.common.grid.MemberIdentity;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
@@ -19,7 +23,8 @@ import java.util.List;
  * synchronous backup of each queue on another node, and is removed from the cluster after
  * {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat. Heartbeats go every second, so that many seconds are
  * that many missed heartbeats. Hazelcast's own shutdown hook is off: the worker's hook stops the roles first, so the
- * indexer can finish the batch it is writing.
+ * indexer can finish the batch it is writing. In design {@code grid} it also holds the index maps, with
+ * {@code TARANTINO_GRID_BACKUPS} synchronous backups and no indexes, and runs the executor {@code tarantino-query}.
  */
 public final class HazelcastMembers {
 
@@ -53,6 +58,15 @@ public final class HazelcastMembers {
         config.getMemberAttributeConfig().setAttribute(MemberIdentity.WORKER_ID, tarantino.workerId())
                 .setAttribute(MemberIdentity.NODE, tarantino.node());
         GridSerialization.register(config.getSerializationConfig());
+        if (tarantino.indexDesign() == IndexDesign.GRID) {
+            addGrid(config, tarantino);
+        }
         return config;
+    }
+
+    private static void addGrid(Config config, TarantinoConfig tarantino) {
+        List.of(GridContracts.everyPostingsMap(), GridContracts.everyMetadataMap()).forEach(map -> config.addMapConfig(
+                new MapConfig(map).setBackupCount(tarantino.gridBackups()).setAsyncBackupCount(0)));
+        config.addExecutorConfig(new ExecutorConfig(GridContracts.EXECUTOR, tarantino.gridExecutorThreads()));
     }
 }
