@@ -1,10 +1,8 @@
 package org.ulpgc.tarantino.indexer.adapters.mongo;
 
-import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.Indexes;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -35,7 +33,6 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoBatchStoreTest {
@@ -44,14 +41,13 @@ class MongoBatchStoreTest {
     /** Older than any {@code $$NOW}, whatever the skew between this clock and the Mongo container's. */
     private static final Date ENQUEUED_LONG_AGO = Date.from(Instant.parse("2026-01-01T00:00:00Z"));
     private static final List<Integer> BOOKS = IntStream.rangeClosed(1, 20).boxed().toList();
-    private static final String UNIQUE = "unique";
     private static final BatchCounts COUNTS = new BatchCounts(2_809, 18_204);
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
 
     @Test
-    void opensAWritingBatchWithALeaseAndTheIndexesOfItsGeneration() {
+    void opensAWritingBatchWithALeaseAndOnlyTheIndexOfItsGenerationsBatches() {
         Batch batch = store(LEASE).open(1);
 
         Document document = batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
@@ -62,20 +58,8 @@ class MongoBatchStoreTest {
         assertTrue(document.getDate(MongoFields.LEASE_UNTIL).after(new Date()));
         assertFalse(document.containsKey(MongoFields.TERM_COUNT));
         assertFalse(document.containsKey(MongoFields.POSTING_COUNT));
-        assertTrue(database().getCollection(MongoCollections.postings(1)).listIndexes().into(new ArrayList<>()).size() > 1);
-    }
-
-    @Test
-    void ensuresTheIndexesOfAGenerationAgainWhenTheFirstAttemptFailed() {
-        MongoCollection<Document> postings = database().getCollection(MongoCollections.postings(1));
-        postings.createIndex(Indexes.ascending(MongoFields.TERM, MongoFields.BATCH_ID));
-        MongoBatchStore store = store(LEASE);
-        assertThrows(MongoException.class, () -> store.open(1));
-        postings.dropIndexes();
-
-        store.open(1);
-
-        assertTrue(postings.listIndexes().into(new ArrayList<>()).stream().anyMatch(index -> index.getBoolean(UNIQUE, false)));
+        assertEquals(2, batches().listIndexes().into(new ArrayList<>()).size());
+        assertFalse(database().listCollectionNames().into(new ArrayList<>()).contains(MongoCollections.postings(1)));
     }
 
     @Test

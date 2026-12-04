@@ -14,7 +14,7 @@ public interface BatchStore {
     /** The target of a {@code RUNNING} rebuild, or the current generation (SPEC §5.4). */
     int writeGeneration();
 
-    /** “Open a batch”, after ensuring the indexes of its generation. */
+    /** “Open a batch”, after ensuring the index of its generation's batches (SPEC §4.4). */
     Batch open(int generation);
 
     /** “Claim its books”: the books that are now {@code INDEXING} in the batch, ascending. */
