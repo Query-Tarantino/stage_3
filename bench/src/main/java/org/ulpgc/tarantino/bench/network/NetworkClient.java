@@ -6,6 +6,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -13,7 +14,8 @@ import java.util.List;
 
 /**
  * The near end of one measure (SPEC §9): the round trips of a small message on one connection, then a bulk transfer on
- * another, whose throughput counts the bytes the server says it received, up to its answer.
+ * another, whose throughput counts the bytes the server says it received, up to its answer. A connection that is
+ * refused is tried again for a while, because the server on the other computer may still be starting.
  */
 public final class NetworkClient {
 
@@ -67,11 +69,36 @@ public final class NetworkClient {
     }
 
     private static Socket connect(String host, int port, int kind) throws IOException {
-        Socket socket = new Socket();
-        socket.connect(new InetSocketAddress(host, port), (int) NetworkProbe.SOCKET_TIMEOUT.toMillis());
+        Socket socket = connectOnceItListens(new InetSocketAddress(host, port));
         socket.setSoTimeout((int) NetworkProbe.SOCKET_TIMEOUT.toMillis());
         socket.setTcpNoDelay(true);
         socket.getOutputStream().write(kind);
         return socket;
+    }
+
+    private static Socket connectOnceItListens(InetSocketAddress server) throws IOException {
+        long deadline = System.nanoTime() + NetworkProbe.SERVER_START.toNanos();
+        while (true) {
+            Socket socket = new Socket();
+            try {
+                socket.connect(server, (int) NetworkProbe.SOCKET_TIMEOUT.toMillis());
+                return socket;
+            } catch (ConnectException refused) {
+                socket.close();
+                if (System.nanoTime() > deadline) {
+                    throw refused;
+                }
+                pause();
+            }
+        }
+    }
+
+    private static void pause() throws IOException {
+        try {
+            Thread.sleep(NetworkProbe.RECONNECT_PAUSE);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while waiting for the server", e);
+        }
     }
 }

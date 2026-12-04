@@ -14,4 +14,6 @@ public record NetworkProbe(int rounds, int messageBytes, Duration bulk) {
     static final int BULK = 'B';
     static final int BULK_CHUNK_BYTES = 64 * 1024;
     static final Duration SOCKET_TIMEOUT = Duration.ofSeconds(30);
+    static final Duration SERVER_START = Duration.ofSeconds(30);
+    static final Duration RECONNECT_PAUSE = Duration.ofMillis(200);
 }

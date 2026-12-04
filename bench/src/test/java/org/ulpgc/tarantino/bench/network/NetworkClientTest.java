@@ -21,6 +21,7 @@ class NetworkClientTest {
     private static final String LOOPBACK = "127.0.0.1";
     private static final NetworkProbe SHORT = new NetworkProbe(200, 64, Duration.ofMillis(300));
     private static final long SERVER_SECONDS = 20;
+    private static final Duration LATE_START = Duration.ofMillis(500);
 
     @Test
     void measuresTheRoundTripsAndTheThroughputOfALinkAndTheServerEndsWithItsClient() throws Exception {
@@ -34,6 +35,26 @@ class NetworkClientTest {
             assertTrue(link.throughputMibPerSecond() > 0, link.csvValues());
             assertDoesNotThrow(() -> server.get(SERVER_SECONDS, TimeUnit.SECONDS));
         }
+    }
+
+    @Test
+    void waitsForAServerThatStartsAfterIt() throws Exception {
+        int port;
+        try (ServerSocket probe = new ServerSocket(0, 0, InetAddress.getByName(LOOPBACK))) {
+            port = probe.getLocalPort();
+        }
+        CompletableFuture<Void> server = CompletableFuture.runAsync(() -> {
+            try (ServerSocket listening = new ServerSocket(port, 0, InetAddress.getByName(LOOPBACK))) {
+                new NetworkServer(SHORT).serveOneClient(listening);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }, CompletableFuture.delayedExecutor(LATE_START.toMillis(), TimeUnit.MILLISECONDS));
+
+        LinkMeasure link = new NetworkClient(SHORT).measure(LOOPBACK, port);
+
+        assertTrue(link.throughputMibPerSecond() > 0, link.csvValues());
+        assertDoesNotThrow(() -> server.get(SERVER_SECONDS, TimeUnit.SECONDS));
     }
 
     @Test
