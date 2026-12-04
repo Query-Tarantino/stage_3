@@ -83,6 +83,19 @@ class IndexerRoleTest {
     }
 
     @Test
+    void acknowledgesTheMessagesOfABatchWhoseJobFailed() {
+        IndexerRole role = role(books -> {
+            throw new IllegalStateException("MongoDB has no primary");
+        }, new BookTask(1342, ENQUEUED_AT));
+
+        role.start();
+
+        assertTrue(within(() -> queues.getFirst().acknowledged.get() == 1));
+        role.stop();
+        assertTrue(within(() -> role.state() == RoleState.STOPPED));
+    }
+
+    @Test
     void stopsEvenWhenItsQueueHandleFailsToClose() {
         failingClose = true;
         IndexerRole role = role(books -> {
