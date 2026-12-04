@@ -42,8 +42,8 @@ import java.util.function.Consumer;
 
 /**
  * Builds the index worker and the HTTP routes of {@code indexer} over its connections (SPEC §2.2). It is the only place
- * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer and how the index is measured
- * (SPEC §11.1).
+ * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer (SPEC §11.1) and what
+ * {@code index_size_mb} adds up (SPEC §6.5).
  */
 public final class IndexerFactory {
 

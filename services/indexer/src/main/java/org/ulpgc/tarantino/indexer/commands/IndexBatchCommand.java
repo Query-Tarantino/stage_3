@@ -41,7 +41,7 @@ import java.util.stream.Gatherers;
 public class IndexBatchCommand {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(IndexBatchCommand.class);
-    /** Terms per postings write, a {@code bulkWrite} or a {@code putAll}, which the batch-writing benchmark also uses. */
+    /** Terms per postings write, which the batch-writing benchmark also uses. */
     public static final int POSTINGS_PER_WRITE = 1_000;
 
     private final BatchStore batches;
