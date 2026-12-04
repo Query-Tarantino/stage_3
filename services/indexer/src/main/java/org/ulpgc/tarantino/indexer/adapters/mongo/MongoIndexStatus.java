@@ -10,8 +10,8 @@ import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.model.IndexVersion;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
+import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
-import org.ulpgc.tarantino.common.mongo.NoGenerationPointerException;
 import org.ulpgc.tarantino.indexer.model.rebuild.IndexStatus;
 import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
 import org.ulpgc.tarantino.indexer.ports.IndexFootprint;
@@ -23,8 +23,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.BOOK_IDS;
-import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
-import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.PUBLISHED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
@@ -45,20 +43,22 @@ public class MongoIndexStatus implements IndexStatusReader {
     private static final double TENTHS = 10;
 
     private final MongoDatabase database;
+    private final IndexState indexState;
     private final String design;
     private final IndexFootprint footprint;
 
     /** {@code design} is the value of {@code TARANTINO_INDEX_DESIGN} this deployment runs, and {@code footprint} its index's size. */
     public MongoIndexStatus(MongoDatabase database, String design, IndexFootprint footprint) {
         this.database = database;
+        this.indexState = new IndexState(database);
         this.design = design;
         this.footprint = footprint;
     }
 
     @Override
     public IndexStatus status() {
-        Document pointer = indexState(MongoCollections.CURRENT).orElseThrow(NoGenerationPointerException::new);
-        int generation = pointer.getInteger(GENERATION);
+        IndexState.CurrentPointer pointer = indexState.current();
+        int generation = pointer.generation();
         Optional<Document> published = publishedBatches(generation);
         return new IndexStatus(design, generation,
                 IndexVersion.of(generation, published.map(MongoIndexStatus::batchIds).orElse(List.of())),
@@ -66,7 +66,7 @@ public class MongoIndexStatus implements IndexStatusReader {
                 published.map(batches -> batches.get(BATCHES, Number.class).longValue()).orElse(0L),
                 published.map(batches -> batches.getDate(LAST_UPDATE)).map(Date::toInstant).orElse(null),
                 mebibytes(footprint.bytes(generation)),
-                pointer.get(DEGRADED_AT) != null,
+                pointer.degraded(),
                 runningRebuild().orElse(null));
     }
 
@@ -89,12 +89,9 @@ public class MongoIndexStatus implements IndexStatusReader {
         return published.getList(BATCH_IDS, ObjectId.class).stream().map(ObjectId::toHexString).toList();
     }
 
-    private Optional<Document> indexState(String id) {
-        return Optional.ofNullable(database.getCollection(MongoCollections.INDEX_STATE).find(Filters.eq(ID, id)).first());
-    }
-
     private Optional<RebuildProgress> runningRebuild() {
-        return indexState(MongoCollections.REBUILD)
+        Document rebuildState = database.getCollection(MongoCollections.INDEX_STATE).find(Filters.eq(ID, MongoCollections.REBUILD)).first();
+        return Optional.ofNullable(rebuildState)
                 .filter(rebuild -> RebuildStatus.RUNNING.name().equals(rebuild.getString(STATUS)))
                 .map(rebuild -> rebuild.getInteger(TARGET_GENERATION))
                 .map(target -> new RebuildProgress(target, RebuildStatus.RUNNING, database.getCollection(MongoCollections.BOOK_STATES)
