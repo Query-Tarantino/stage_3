@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * The size of design {@code grid}'s index (SPEC §6.5): the owned and backup entry memory of both maps of a generation
  * that every member reports to an {@link IndexMemoryTask} on {@code tarantino-query}, added up, plus what its batches
  * take in MongoDB. It waits at most {@code TARANTINO_PEER_TIMEOUT_SECONDS} for all of them, and is empty if a member has
- * not answered by then or the task could not be submitted.
+ * not answered by then, its task failed or the task could not be submitted.
  */
 public class GridFootprint implements IndexFootprint {
 
@@ -61,9 +61,8 @@ public class GridFootprint implements IndexFootprint {
         long deadline = System.nanoTime() + wait.toNanos();
         long total = 0;
         for (Map.Entry<Member, Future<IndexMemoryResult>> answer : answers.entrySet()) {
-            Optional<IndexMemoryResult> result = await(answer.getValue(), deadline);
+            Optional<IndexMemoryResult> result = await(answer.getKey(), answer.getValue(), generation, deadline);
             if (result.isEmpty()) {
-                LOGGER.warn("Member {} did not report the size of generation {} in time", answer.getKey().getAddress(), generation);
                 return OptionalLong.empty();
             }
             total += result.get().ownedBytes() + result.get().backupBytes();
@@ -71,13 +70,18 @@ public class GridFootprint implements IndexFootprint {
         return OptionalLong.of(total);
     }
 
-    private static Optional<IndexMemoryResult> await(Future<IndexMemoryResult> answer, long deadline) {
+    private static Optional<IndexMemoryResult> await(Member member, Future<IndexMemoryResult> answer, int generation, long deadline) {
         try {
             return Optional.of(answer.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();
-        } catch (ExecutionException | TimeoutException e) {
+        } catch (TimeoutException e) {
+            LOGGER.warn("Member {} did not report the size of generation {} in time", member.getAddress(), generation);
+            return Optional.empty();
+        } catch (ExecutionException e) {
+            LOGGER.warn("Member {} failed to report the size of generation {}: {}", member.getAddress(), generation,
+                    e.getCause().toString());
             return Optional.empty();
         }
     }
