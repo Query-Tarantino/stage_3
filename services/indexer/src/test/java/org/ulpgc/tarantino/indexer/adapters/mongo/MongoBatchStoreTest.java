@@ -1,8 +1,11 @@
 package org.ulpgc.tarantino.indexer.adapters.mongo;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.IndexOptions;
+import com.mongodb.client.model.Indexes;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -33,6 +36,7 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoBatchStoreTest {
@@ -42,6 +46,7 @@ class MongoBatchStoreTest {
     private static final Date ENQUEUED_LONG_AGO = Date.from(Instant.parse("2026-01-01T00:00:00Z"));
     private static final List<Integer> BOOKS = IntStream.rangeClosed(1, 20).boxed().toList();
     private static final BatchCounts COUNTS = new BatchCounts(2_809, 18_204);
+    private static final String UNIQUE = "unique";
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -60,6 +65,20 @@ class MongoBatchStoreTest {
         assertFalse(document.containsKey(MongoFields.POSTING_COUNT));
         assertEquals(2, batches().listIndexes().into(new ArrayList<>()).size());
         assertFalse(database().listCollectionNames().into(new ArrayList<>()).contains(MongoCollections.postings(1)));
+    }
+
+    @Test
+    void ensuresTheIndexOfAGenerationsBatchesAgainWhenTheFirstAttemptFailed() {
+        batches().createIndex(Indexes.ascending(MongoFields.STATUS, MongoFields.LEASE_UNTIL), new IndexOptions().unique(true));
+        MongoBatchStore store = store(LEASE);
+        assertThrows(MongoException.class, () -> store.open(1));
+        batches().dropIndexes();
+
+        store.open(1);
+
+        List<Document> indexes = batches().listIndexes().into(new ArrayList<>());
+        assertEquals(2, indexes.size());
+        assertTrue(indexes.stream().noneMatch(index -> index.getBoolean(UNIQUE, false)));
     }
 
     @Test
@@ -246,7 +265,8 @@ class MongoBatchStoreTest {
 
     private void downloaded(int bookId) {
         states().insertOne(new Document(MongoFields.ID, bookId).append(MongoFields.STATUS, BookStatus.DOWNLOADED.name())
-                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, ENQUEUED_LONG_AGO).append(MongoFields.UPDATED_AT, new Date()));
+                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, ENQUEUED_LONG_AGO)
+                .append(MongoFields.UPDATED_AT, new Date()));
     }
 
     private Document state(int bookId) {
