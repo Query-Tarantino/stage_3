@@ -90,7 +90,8 @@ public class MongoIndexStatus implements IndexStatusReader {
     }
 
     private Optional<RebuildProgress> runningRebuild() {
-        Document rebuildState = database.getCollection(MongoCollections.INDEX_STATE).find(Filters.eq(ID, MongoCollections.REBUILD)).first();
+        Document rebuildState = database.getCollection(MongoCollections.INDEX_STATE)
+                .find(Filters.eq(ID, MongoCollections.REBUILD)).first();
         return Optional.ofNullable(rebuildState)
                 .filter(rebuild -> RebuildStatus.RUNNING.name().equals(rebuild.getString(STATUS)))
                 .map(rebuild -> rebuild.getInteger(TARGET_GENERATION))
