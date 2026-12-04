@@ -30,12 +30,14 @@ class GridFootprintTest {
 
     private static final long BATCHES_BYTES = 4_096;
     private static final Duration WAIT = Duration.ofSeconds(2);
+    private static CountDownLatch started;
     private static CountDownLatch release;
 
     private TwoMembers members;
 
     @BeforeEach
     void start() throws IOException {
+        started = new CountDownLatch(1);
         release = new CountDownLatch(1);
         members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid", "TARANTINO_GRID_BACKUPS", "1",
                 "TARANTINO_GRID_EXECUTOR_THREADS", "1"));
@@ -66,9 +68,10 @@ class GridFootprintTest {
     }
 
     @Test
-    void isUnknownWhenAMemberDoesNotAnswerInTime() {
+    void isUnknownWhenAMemberDoesNotAnswerInTime() throws InterruptedException {
         members.first().getExecutorService(GridContracts.EXECUTOR)
                 .submitToMember(new BusyExecutorThread(), members.second().getCluster().getLocalMember());
+        assertTrue(started.await(WAIT.toMillis(), TimeUnit.MILLISECONDS));
 
         assertEquals(OptionalLong.empty(), footprint().bytes(1));
     }
@@ -91,6 +94,7 @@ class GridFootprintTest {
 
         @Override
         public Boolean call() throws InterruptedException {
+            started.countDown();
             return release.await(Duration.ofMinutes(1).toMillis(), TimeUnit.MILLISECONDS);
         }
     }
