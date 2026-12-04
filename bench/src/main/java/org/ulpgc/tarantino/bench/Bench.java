@@ -56,6 +56,7 @@ public final class Bench {
             Map.entry("recovery-compare", RecoveryTool::compare),
             Map.entry("recovery-chart", ChartsTool::recovery),
             Map.entry("recovery-delay", RecoveryDelayTool::run),
+            Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
             Map.entry("network-client", NetworkTool::measure)));
 

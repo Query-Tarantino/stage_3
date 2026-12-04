@@ -8,7 +8,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class NetworkToolTest {
 
+    private static final int FAILED = 1;
     private static final int WRONG_USAGE = 2;
+
+    @Test
+    void theSurveyTakesOnlyItsRunDirectory() {
+        assertEquals(WRONG_USAGE, NetworkTool.survey(List.of()));
+        assertEquals(WRONG_USAGE, NetworkTool.survey(List.of("run", "extra")));
+    }
+
+    @Test
+    void theSurveyFailsWithoutTheInventoryOfASession() {
+        assertEquals(FAILED, NetworkTool.survey(List.of("run")));
+    }
+
+    @Test
+    void findsTheAddressOfTheRouteToAComputer() throws Exception {
+        assertEquals("127.0.0.1", NetworkTool.addressOnTheRouteTo("127.0.0.1"));
+    }
 
     @Test
     void theServerTakesOnlyOnePortBetweenOneAnd65535() {
