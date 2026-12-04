@@ -81,7 +81,8 @@ public class MongoBatchStore implements BatchStore {
     @Override
     public Batch open(int generation) {
         if (!indexedGenerations.contains(generation)) {
-            MongoIndexes.ensureGenerationIndexes(database, generation);
+            MongoIndexes.ensureBatchIndexes(database, generation);
+            MongoIndexes.ensurePostingsIndexes(database, generation);
             indexedGenerations.add(generation);
         }
         Batch batch = new Batch(new ObjectId().toHexString(), UUID.randomUUID().toString(), generation);

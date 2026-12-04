@@ -79,7 +79,7 @@ public class BatchWriteBenchmark {
     public void emptyTheGeneration() {
         database.getCollection(MongoCollections.metadata(GENERATION)).drop();
         database.getCollection(MongoCollections.postings(GENERATION)).drop();
-        MongoIndexes.ensureGenerationIndexes(database, GENERATION);
+        MongoIndexes.ensurePostingsIndexes(database, GENERATION);
     }
 
     @Benchmark

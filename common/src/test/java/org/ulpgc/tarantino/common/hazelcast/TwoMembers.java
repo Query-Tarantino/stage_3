@@ -16,11 +16,11 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Two workers' members in the test JVM, {@code n1-w1} and {@code n2-w1}, configured as {@link HazelcastMembers} does. Both
- * run on this host, which is one {@code HOST_AWARE} group; Hazelcast then splits that group in two, so each member backs
- * up the other's partitions.
+ * Two workers' members in the test JVM, {@code n1-w1} and {@code n2-w1}, configured as {@link HazelcastMembers} does, for
+ * the grid tests of every module. Both run on this host, which is one {@code HOST_AWARE} group; Hazelcast then splits
+ * that group in two, so each member backs up the other's partitions.
  */
-final class TwoMembers implements AutoCloseable {
+public final class TwoMembers implements AutoCloseable {
 
     static final String LOOPBACK = "127.0.0.1";
     private static final String PARTITION_ASSIGNMENT = "partition-assignment";
@@ -42,7 +42,7 @@ final class TwoMembers implements AutoCloseable {
         this.gridLogs = gridLogs;
     }
 
-    static TwoMembers start(Map<String, String> environment) throws IOException {
+    public static TwoMembers start(Map<String, String> environment) throws IOException {
         return start(environment, worker -> new GridLog(worker.identity()));
     }
 
@@ -57,11 +57,11 @@ final class TwoMembers implements AutoCloseable {
         return new TwoMembers(first, second, addresses, cluster, environment, gridLogs);
     }
 
-    HazelcastInstance first() {
+    public HazelcastInstance first() {
         return first;
     }
 
-    HazelcastInstance second() {
+    public HazelcastInstance second() {
         return second;
     }
 
