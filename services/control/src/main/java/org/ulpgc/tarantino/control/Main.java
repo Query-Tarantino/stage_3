@@ -24,7 +24,7 @@ public class Main {
     public static void main(String[] args) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
         Connections connections = Connections.open(config);
-        ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections);
+        ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections, () -> true);
         Startup.start(config, connections, List.of(), ControlFactory.statusRoutes(connections, reconcile)::register);
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         List<Integer> candidates = ControlFactory.candidates(config);

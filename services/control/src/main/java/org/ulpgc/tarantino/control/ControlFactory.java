@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Builds the commands of {@code control}, the seeding, the reconciliation and the datalake cleanup, over its Mongo
@@ -56,8 +57,8 @@ public final class ControlFactory {
                 transitionLog(config), Clock.systemUTC());
     }
 
-    /** The steps of the reconciliation in the order of SPEC §5.3. */
-    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections) {
+    /** The steps of the reconciliation in the order of SPEC §5.3, each run only while {@code leading} holds. */
+    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections, BooleanSupplier leading) {
         List<Runnable> steps = List.of(releaseExpiredDownloads(config, connections)::execute,
                 abandonExpiredBatches(config, connections)::execute,
                 resolveIndexingBooks(config, connections)::execute,
@@ -66,7 +67,7 @@ public final class ControlFactory {
                 reindexOutdatedBooks(config, connections)::execute,
                 switchGeneration(connections)::execute,
                 dropOldGenerations(config, connections)::execute);
-        return new ReconcileCommand(steps, Clock.systemUTC());
+        return new ReconcileCommand(steps, leading, Clock.systemUTC());
     }
 
     /** The datalake cleanup of SPEC §4.6, with the clock of the container, which is the host's. */
