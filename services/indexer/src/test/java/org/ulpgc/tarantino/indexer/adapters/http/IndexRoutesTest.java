@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class IndexRoutesTest {
 
     private static final Rebuild REBUILD = new Rebuild(1, 2, RebuildStatus.RUNNING);
-    private static final IndexStatus STATUS = new IndexStatus(1, 2800, 28, Instant.parse("2026-10-21T10:06:00Z"), 512.4,
-            new RebuildProgress(2, RebuildStatus.RUNNING, 1200));
+    private static final IndexStatus STATUS = new IndexStatus("local", 1, "g1-b28-3f2a9c1e", 2800, 28,
+            Instant.parse("2026-10-21T10:06:00Z"), 512.4, false, new RebuildProgress(2, RebuildStatus.RUNNING, 1200));
 
     private final HttpClient client = HttpClient.newHttpClient();
     private Javalin app;
@@ -58,8 +58,8 @@ class IndexRoutesTest {
                 + "/index/status")).build(), HttpResponse.BodyHandlers.ofString());
 
         assertEquals(200, response.statusCode());
-        assertEquals("{\"generation\":1,\"books_indexed\":2800,\"batches_published\":28,"
-                + "\"last_update\":\"2026-10-21T10:06:00Z\",\"index_size_mb\":512.4,"
+        assertEquals("{\"design\":\"local\",\"generation\":1,\"index_version\":\"g1-b28-3f2a9c1e\",\"books_indexed\":2800,"
+                + "\"batches_published\":28,\"last_update\":\"2026-10-21T10:06:00Z\",\"index_size_mb\":512.4,\"degraded\":false,"
                 + "\"rebuild\":{\"target_generation\":2,\"status\":\"RUNNING\",\"books_pending\":1200}}", response.body());
     }
 

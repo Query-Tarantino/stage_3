@@ -78,8 +78,10 @@ public final class IndexerFactory {
         };
     }
 
-    public static Consumer<Javalin> routes(Connections connections) {
-        IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()), new MongoIndexStatus(connections.database()));
+    /** The routes of SPEC §6.5 that any worker answers, whatever roles it runs. */
+    public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
+        IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()),
+                new MongoIndexStatus(connections.database(), config.indexDesign().variableValue()));
         BookRoutes books = new BookRoutes(new BookStates(connections.database())::state, booksToIndex(connections), Clock.systemUTC());
         return app -> {
             index.register(app);

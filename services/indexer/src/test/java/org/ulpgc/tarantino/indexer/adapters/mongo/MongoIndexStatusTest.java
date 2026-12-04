@@ -1,6 +1,8 @@
 package org.ulpgc.tarantino.indexer.adapters.mongo;
 
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Updates;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,11 +11,13 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.common.model.IndexVersion;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoFields;
+import org.ulpgc.tarantino.common.mongo.NoGenerationPointerException;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.indexer.model.rebuild.IndexStatus;
 import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
@@ -24,6 +28,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoIndexStatusTest {
 
@@ -40,20 +46,21 @@ class MongoIndexStatusTest {
 
     @Test
     void startsEmptyBeforeTheFirstBatch() {
-        assertEquals(new IndexStatus(1, 0, 0, null, 0.0, null), new MongoIndexStatus(database()).status());
+        assertEquals(new IndexStatus("local", 1, "g1-b0-e3b0c442", 0, 0, null, 0.0, false, null), status());
     }
 
     @Test
     void countsOnlyThePublishedBatchesOfTheCurrentGeneration() {
-        batch(1, BatchStatus.PUBLISHED, List.of(84, 1342), FIRST_PUBLICATION);
-        batch(1, BatchStatus.PUBLISHED, List.of(2600), LAST_PUBLICATION);
+        List<String> publishedInGenerationOne = List.of(batch(1, BatchStatus.PUBLISHED, List.of(84, 1342), FIRST_PUBLICATION),
+                batch(1, BatchStatus.PUBLISHED, List.of(2600), LAST_PUBLICATION));
         batch(1, BatchStatus.WRITING, List.of(), null);
         batch(1, BatchStatus.ABANDONED, List.of(), null);
         batch(2, BatchStatus.PUBLISHED, List.of(11), LAST_PUBLICATION);
 
-        IndexStatus status = new MongoIndexStatus(database()).status();
+        IndexStatus status = status();
 
         assertEquals(1, status.generation());
+        assertEquals(IndexVersion.of(1, publishedInGenerationOne), status.indexVersion());
         assertEquals(3, status.booksIndexed());
         assertEquals(2, status.batchesPublished());
         assertEquals(LAST_PUBLICATION, status.lastUpdate());
@@ -68,7 +75,22 @@ class MongoIndexStatusTest {
         book(1342, BookStatus.FAILED, 1);
         book(2600, BookStatus.DOWNLOADED, 2);
 
-        assertEquals(new RebuildProgress(2, RebuildStatus.RUNNING, 2), new MongoIndexStatus(database()).status().rebuild());
+        assertEquals(new RebuildProgress(2, RebuildStatus.RUNNING, 2), status().rebuild());
+    }
+
+    @Test
+    void saysTheIndexIsDegradedWhileTheCurrentPointerCarriesADegradedAt() {
+        database().getCollection(MongoCollections.INDEX_STATE).updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT),
+                Updates.set(MongoFields.DEGRADED_AT, new Date()));
+
+        assertTrue(status().degraded());
+    }
+
+    @Test
+    void answersUnavailableUntilTheGenerationPointerExists() {
+        database().getCollection(MongoCollections.INDEX_STATE).deleteMany(new Document());
+
+        assertThrows(NoGenerationPointerException.class, this::status);
     }
 
     @Test
@@ -77,13 +99,20 @@ class MongoIndexStatusTest {
         assertEquals(512.4, MongoIndexStatus.mebibytes(537_291_571));
     }
 
-    private void batch(int generation, BatchStatus status, List<Integer> bookIds, Instant publishedAt) {
-        Document batch = new Document(MongoFields.ID, new ObjectId()).append(MongoFields.STATUS, status.name())
+    private IndexStatus status() {
+        return new MongoIndexStatus(database(), "local").status();
+    }
+
+    /** Inserts a batch and returns its {@code batch_id}. */
+    private String batch(int generation, BatchStatus status, List<Integer> bookIds, Instant publishedAt) {
+        ObjectId batchId = new ObjectId();
+        Document batch = new Document(MongoFields.ID, batchId).append(MongoFields.STATUS, status.name())
                 .append(MongoFields.BOOK_IDS, bookIds);
         if (publishedAt != null) {
             batch.append(MongoFields.PUBLISHED_AT, Date.from(publishedAt));
         }
         database().getCollection(MongoCollections.batches(generation)).insertOne(batch);
+        return batchId.toHexString();
     }
 
     private void book(int bookId, BookStatus status, int generation) {

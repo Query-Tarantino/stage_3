@@ -1,16 +1,17 @@
 package org.ulpgc.tarantino.indexer.adapters.mongo;
 
-import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Accumulators;
 import com.mongodb.client.model.Aggregates;
 import com.mongodb.client.model.Filters;
 import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.ulpgc.tarantino.common.model.BatchStatus;
+import org.ulpgc.tarantino.common.model.IndexVersion;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
-import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.common.mongo.NoGenerationPointerException;
 import org.ulpgc.tarantino.indexer.model.rebuild.IndexStatus;
 import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
 import org.ulpgc.tarantino.indexer.ports.IndexStatusReader;
@@ -23,19 +24,23 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.BOOK_IDS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.PUBLISHED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TARGET_GENERATION;
 
 /**
- * {@code GET /index/status} from Mongo (SPEC §6.5): the published batches of the current generation, the size of its
- * three collections from {@code $collStats} and, during a rebuild, the books that block its switch (SPEC §5.4).
+ * {@code GET /index/status} from Mongo (SPEC §6.5): the current pointer, read once for its generation and whether it is
+ * degraded; the published batches of that generation and their index version (SPEC §7); the size of its three
+ * collections from {@code $collStats}; and, during a rebuild, the books that block its switch (SPEC §5.4).
  */
 public class MongoIndexStatus implements IndexStatusReader {
 
     private static final String BOOKS = "books";
     private static final String BATCHES = "batches";
+    private static final String BATCH_IDS = "batch_ids";
     private static final String LAST_UPDATE = "last_update";
     private static final String STORAGE_STATS = "storageStats";
     private static final String STORAGE_SIZE = "storageSize";
@@ -44,22 +49,26 @@ public class MongoIndexStatus implements IndexStatusReader {
     private static final double TENTHS = 10;
 
     private final MongoDatabase database;
-    private final IndexState pointer;
+    private final String design;
 
-    public MongoIndexStatus(MongoDatabase database) {
+    /** {@code design} is the value of {@code TARANTINO_INDEX_DESIGN} this deployment runs. */
+    public MongoIndexStatus(MongoDatabase database, String design) {
         this.database = database;
-        this.pointer = new IndexState(database);
+        this.design = design;
     }
 
     @Override
     public IndexStatus status() {
-        int generation = pointer.currentGeneration();
+        Document pointer = indexState(MongoCollections.CURRENT).orElseThrow(NoGenerationPointerException::new);
+        int generation = pointer.getInteger(GENERATION);
         Optional<Document> published = publishedBatches(generation);
-        return new IndexStatus(generation,
+        return new IndexStatus(design, generation,
+                IndexVersion.of(generation, published.map(MongoIndexStatus::batchIds).orElse(List.of())),
                 published.map(batches -> batches.get(BOOKS, Number.class).longValue()).orElse(0L),
                 published.map(batches -> batches.get(BATCHES, Number.class).longValue()).orElse(0L),
                 published.map(batches -> batches.getDate(LAST_UPDATE)).map(Date::toInstant).orElse(null),
                 mebibytes(storageBytes(generation)),
+                pointer.get(DEGRADED_AT) != null,
                 runningRebuild().orElse(null));
     }
 
@@ -74,7 +83,12 @@ public class MongoIndexStatus implements IndexStatusReader {
                 Aggregates.group(null,
                         Accumulators.sum(BOOKS, new Document("$size", "$" + BOOK_IDS)),
                         Accumulators.sum(BATCHES, 1),
+                        Accumulators.push(BATCH_IDS, "$" + ID),
                         Accumulators.max(LAST_UPDATE, "$" + PUBLISHED_AT)))).first());
+    }
+
+    private static List<String> batchIds(Document published) {
+        return published.getList(BATCH_IDS, ObjectId.class).stream().map(ObjectId::toHexString).toList();
     }
 
     private long storageBytes(int generation) {
@@ -93,9 +107,12 @@ public class MongoIndexStatus implements IndexStatusReader {
         return stats.get(STORAGE_SIZE, Number.class).longValue() + stats.get(TOTAL_INDEX_SIZE, Number.class).longValue();
     }
 
+    private Optional<Document> indexState(String id) {
+        return Optional.ofNullable(database.getCollection(MongoCollections.INDEX_STATE).find(Filters.eq(ID, id)).first());
+    }
+
     private Optional<RebuildProgress> runningRebuild() {
-        MongoCollection<Document> indexState = database.getCollection(MongoCollections.INDEX_STATE);
-        return Optional.ofNullable(indexState.find(Filters.eq(ID, MongoCollections.REBUILD)).first())
+        return indexState(MongoCollections.REBUILD)
                 .filter(rebuild -> RebuildStatus.RUNNING.name().equals(rebuild.getString(STATUS)))
                 .map(rebuild -> rebuild.getInteger(TARGET_GENERATION))
                 .map(target -> new RebuildProgress(target, RebuildStatus.RUNNING, database.getCollection(MongoCollections.BOOK_STATES)
