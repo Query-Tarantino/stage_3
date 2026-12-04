@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookState;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.ports.IngestRequests;
 
@@ -51,7 +52,7 @@ class IngestRoutesTest {
     void start() throws IOException {
         TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.CRAWLER);
         IngestRoutes routes = new IngestRoutes(bookId -> Optional.ofNullable(states.get(bookId)), new FakeRequests(),
-                () -> List.of(5, 17, 1342), this::enqueue, new TransitionLog(), Clock.fixed(NOW, ZoneOffset.UTC));
+                () -> List.of(5, 17, 1342), this::enqueue, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.fixed(NOW, ZoneOffset.UTC));
         app = TarantinoServer.start(config, List.of(), routes::register);
     }
 

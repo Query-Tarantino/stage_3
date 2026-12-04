@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.common.startup;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 
 import java.time.Duration;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class StartupTest {
 
@@ -34,5 +36,12 @@ class StartupTest {
         main.join();
 
         assertEquals(List.of(1), exitCodes);
+    }
+
+    @Test
+    void refusesToRunAgainstAPointerOfAnotherDesign() {
+        Startup.requireDesign(IndexDesign.GRID, "grid");
+
+        assertThrows(IllegalStateException.class, () -> Startup.requireDesign(IndexDesign.LOCAL, "grid"));
     }
 }

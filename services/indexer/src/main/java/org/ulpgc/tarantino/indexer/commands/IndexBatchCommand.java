@@ -147,7 +147,7 @@ public class IndexBatchCommand {
                 return Optional.empty();
             }
             writer.writePostings(batch, chunk);
-            crashPoints.hit(CrashPoint.DURING_BATCH_WRITE);
+            crashPoints.hit(CrashPoint.INDEXER_DURING_BATCH_WRITE);
         }
         return Optional.of(BatchCounts.of(postings));
     }
@@ -159,9 +159,9 @@ public class IndexBatchCommand {
             return;
         }
         log.write(Transition.batch(batch.batchId(), BatchStatus.WRITING, BatchStatus.PUBLISHED, batch.generation()));
-        crashPoints.hit(CrashPoint.AFTER_PUBLISH);
+        crashPoints.hit(CrashPoint.INDEXER_AFTER_PUBLISH);
         markPublished(batch, bookIds);
-        crashPoints.hit(CrashPoint.AFTER_MARK);
+        crashPoints.hit(CrashPoint.INDEXER_AFTER_MARK);
         announcer.announce(new BatchPublished(batch.batchId(), batch.generation(), bookIds.size(), publishedAt.get()));
     }
 

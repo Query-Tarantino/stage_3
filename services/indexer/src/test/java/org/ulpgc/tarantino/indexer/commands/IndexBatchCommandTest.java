@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.CrashPoint;
 import org.ulpgc.tarantino.common.model.BatchPublished;
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.CrashPoints;
 import org.ulpgc.tarantino.common.operations.Lease;
 import org.ulpgc.tarantino.common.operations.Transition;
@@ -45,7 +46,7 @@ class IndexBatchCommandTest {
     private final CrashPoints crashPoints = new CrashPoints(Optional.empty()) {
         @Override
         public void hit(CrashPoint point) {
-            steps.add(point.point());
+            steps.add(point.variableValue());
         }
     };
     private final Lease lease = new Lease() {
@@ -66,7 +67,7 @@ class IndexBatchCommandTest {
     private final RecordingWriter writer = new RecordingWriter();
     private final List<BatchPublished> announced = new ArrayList<>();
     private final List<Transition> transitions = new ArrayList<>();
-    private final TransitionLog log = new TransitionLog() {
+    private final TransitionLog log = new TransitionLog(new WorkerIdentity("n1-w1", "n1")) {
         @Override
         public void write(Transition transition) {
             transitions.add(transition);
@@ -164,8 +165,8 @@ class IndexBatchCommandTest {
 
         command().execute(books(1342));
 
-        assertEquals(List.of("after-dequeue", "open", "metadata", "postings", "during-batch-write", "publish",
-                "after-publish", "mark", "after-mark", "announce"), steps);
+        assertEquals(List.of("indexer:after-dequeue", "open", "metadata", "postings", "indexer:during-batch-write", "publish",
+                "indexer:after-publish", "mark", "indexer:after-mark", "announce"), steps);
     }
 
     @Test

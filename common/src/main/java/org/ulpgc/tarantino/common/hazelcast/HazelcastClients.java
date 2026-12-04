@@ -5,6 +5,7 @@ import com.hazelcast.client.config.ClientConfig;
 import com.hazelcast.client.config.ClientConnectionStrategyConfig;
 import com.hazelcast.client.config.ClientConnectionStrategyConfig.ReconnectMode;
 import com.hazelcast.config.ListenerConfig;
+import org.ulpgc.tarantino.common.grid.GridSerialization;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public final class HazelcastClients {
                 .setAsyncStart(true)
                 .setReconnectMode(ReconnectMode.ASYNC);
         connection.getConnectionRetryConfig().setClusterConnectTimeoutMillis(RETRY_FOR_TEN_YEARS);
+        GridSerialization.register(config.getSerializationConfig());
         return config;
     }
 }

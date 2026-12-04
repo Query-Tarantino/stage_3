@@ -4,9 +4,11 @@ import com.hazelcast.client.HazelcastClientOfflineException;
 import com.hazelcast.config.Config;
 import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
+import org.ulpgc.tarantino.common.config.QueueTake;
 import org.ulpgc.tarantino.common.messaging.Broker;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
 
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -19,18 +21,22 @@ public final class EmbeddedMember {
     private static final String STARTING_THREAD = "hazelcast-member";
 
     private final CompletableFuture<HazelcastInstance> member = new CompletableFuture<>();
+    private final QueueTake take;
+    private final Duration takeTimeout;
 
-    private EmbeddedMember() {
+    private EmbeddedMember(QueueTake take, Duration takeTimeout) {
+        this.take = take;
+        this.takeTimeout = takeTimeout;
     }
 
-    static EmbeddedMember start(Config config) {
-        EmbeddedMember embedded = new EmbeddedMember();
+    static EmbeddedMember start(Config config, QueueTake take, Duration takeTimeout) {
+        EmbeddedMember embedded = new EmbeddedMember(take, takeTimeout);
         WorkerThreads.start(STARTING_THREAD, () -> embedded.member.complete(Hazelcast.newHazelcastInstance(config)));
         return embedded;
     }
 
     public Broker broker() {
-        return new HazelcastBroker(this::instance, this::running);
+        return new HazelcastBroker(this::instance, this::running, take, takeTimeout);
     }
 
     /** Leaves the cluster now if the member runs, or as soon as it has started. */

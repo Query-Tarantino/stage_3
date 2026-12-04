@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.common.config.CrashPoint;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
@@ -70,7 +71,7 @@ class DownloadWorkerTest {
         DownloadBookCommand download = new DownloadBookCommand(new RecordingClaims(),
                 new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), task -> {
         }, task -> {
-        }, new TransitionLog(), Clock.systemUTC(), crashPoints, new RecordedLease()::start);
+        }, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(), crashPoints, new RecordedLease()::start);
         return new DownloadWorker(oneMessageThenStop(), download, crashPoints);
     }
 

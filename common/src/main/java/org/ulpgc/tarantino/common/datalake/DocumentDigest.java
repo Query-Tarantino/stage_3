@@ -1,9 +1,6 @@
 package org.ulpgc.tarantino.common.datalake;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import org.ulpgc.tarantino.common.hashing.Sha256;
 
 /**
  * A document's {@code sha256} (SPEC §4.6): the SHA-256, in lowercase hexadecimal, of the UTF-8 bytes of its header
@@ -11,23 +8,10 @@ import java.util.HexFormat;
  */
 public final class DocumentDigest {
 
-    private static final String ALGORITHM = "SHA-256";
-
     private DocumentDigest() {
     }
 
     public static String of(String header, String body) {
-        MessageDigest digest = sha256();
-        digest.update(header.getBytes(StandardCharsets.UTF_8));
-        digest.update(body.getBytes(StandardCharsets.UTF_8));
-        return HexFormat.of().formatHex(digest.digest());
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance(ALGORITHM);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Every Java runtime has " + ALGORITHM, e);
-        }
+        return Sha256.hex(header, body);
     }
 }

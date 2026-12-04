@@ -64,7 +64,7 @@ public final class IndexerFactory {
     private static IndexBatchCommand indexCommand(TarantinoConfig config, Connections connections) {
         MongoBatchStore batches = new MongoBatchStore(connections.database(), config.lease(), config.workerId());
         return new IndexBatchCommand(batches, new BookReader(documentReader(config, connections), tokenizer(config)),
-                new MongoIndexWriter(connections.database()), connections.broker().announcements()::publish, new TransitionLog(),
+                new MongoIndexWriter(connections.database()), connections.broker().announcements()::publish, new TransitionLog(config.identity()),
                 new CrashPoints(config.crashAt()), renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal));
     }
 

@@ -3,12 +3,15 @@ package org.ulpgc.tarantino.common.mongo;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
 import org.bson.Document;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 
 import java.util.Optional;
 
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DESIGN;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
@@ -30,11 +33,16 @@ public class IndexState {
         this.collection = database.getCollection(MongoCollections.INDEX_STATE);
     }
 
-    /** “Create the pointer” (SPEC §5.1): every service runs it at startup, and only the first one creates it. */
-    public void createPointer() {
-        collection.updateOne(Filters.eq(ID, MongoCollections.CURRENT),
-                set(new Document(GENERATION, ifNull(GENERATION, FIRST_GENERATION)).append(SWITCHED_AT, ifNull(SWITCHED_AT, NOW))),
-                new UpdateOptions().upsert(true));
+    /**
+     * “Create the pointer” (SPEC §5.1): every process runs it at startup, and only the first one creates it, with its
+     * design. Returns the design the pointer holds, which a process of another design must not run against (SPEC §11.1).
+     */
+    public String createPointer(IndexDesign design) {
+        Document change = new Document(GENERATION, ifNull(GENERATION, FIRST_GENERATION))
+                .append(SWITCHED_AT, ifNull(SWITCHED_AT, NOW))
+                .append(DESIGN, ifNull(DESIGN, design.variableValue()));
+        return collection.findOneAndUpdate(Filters.eq(ID, MongoCollections.CURRENT), set(change),
+                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)).getString(DESIGN);
     }
 
     /** {@code current.generation}: the generation that {@code query} serves (SPEC §4.3). */

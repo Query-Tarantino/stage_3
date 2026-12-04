@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 final class Variables {
 
     private static final Pattern POSITIVE_INTEGER = Pattern.compile("[1-9][0-9]{0,8}");
+    private static final String ZERO = "0";
 
     private final Map<String, String> environment;
 
@@ -51,6 +52,11 @@ final class Variables {
 
     int positive(String name, int defaultValue) {
         return optionalText(name).map(value -> positive(name, value)).orElse(defaultValue);
+    }
+
+    /** Like {@link #positive(String, int)}, but 0 is also accepted, for the one number of SPEC §4.7 that may be 0. */
+    int positiveOrZero(String name, int defaultValue) {
+        return optionalText(name).map(value -> ZERO.equals(value) ? 0 : positive(name, value)).orElse(defaultValue);
     }
 
     OptionalInt optionalPositive(String name) {
