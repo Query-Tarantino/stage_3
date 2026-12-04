@@ -85,7 +85,11 @@ public final class IndexerFactory {
         };
     }
 
-    /** The routes of SPEC §6.5 that any worker answers, whatever roles it runs. */
+    /**
+     * The routes of {@code indexer} that any worker answers, whatever roles it runs (SPEC §6.1, §6.2 and §6.5). It takes the
+     * worker's configuration, as {@code CrawlerFactory.routes} does, because what {@code GET /index/status} reports depends
+     * on the design (SPEC §6.5).
+     */
     public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
         MongoIndexStatus status = new MongoIndexStatus(connections.database(), config.indexDesign().variableValue(),
                 footprint(config, connections));

@@ -82,6 +82,18 @@ class IndexStateTest {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
 
         assertThrows(NoGenerationPointerException.class, state::currentGeneration);
+        assertThrows(NoGenerationPointerException.class, state::current);
+    }
+
+    @Test
+    void readsTheCurrentGenerationAndWhetherItIsDegradedAtOnce() {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+        assertEquals(new IndexState.CurrentPointer(1, false), state.current());
+
+        pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT), Updates.set(MongoFields.DEGRADED_AT, new Date()));
+
+        assertEquals(new IndexState.CurrentPointer(1, true), state.current());
     }
 
     @Test
