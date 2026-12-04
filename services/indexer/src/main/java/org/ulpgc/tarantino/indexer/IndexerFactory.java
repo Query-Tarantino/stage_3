@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.adapters.broker.BrokerIndexQueue;
 import org.ulpgc.tarantino.indexer.adapters.datalake.batch.BatchBasedDatalakeReader;
+import org.ulpgc.tarantino.indexer.adapters.grid.GridIndexWriter;
 import org.ulpgc.tarantino.indexer.adapters.documents.HttpPeerDocuments;
 import org.ulpgc.tarantino.indexer.adapters.documents.NodeDocumentReader;
 import org.ulpgc.tarantino.indexer.adapters.http.BookRoutes;
@@ -30,6 +31,7 @@ import org.ulpgc.tarantino.indexer.commands.IndexBatchCommand;
 import org.ulpgc.tarantino.indexer.commands.IndexWorker;
 import org.ulpgc.tarantino.indexer.commands.IndexerRole;
 import org.ulpgc.tarantino.indexer.ports.BooksToIndex;
+import org.ulpgc.tarantino.indexer.ports.IndexWriter;
 import org.ulpgc.tarantino.indexer.ports.sources.DatalakeReader;
 
 import java.time.Clock;
@@ -64,8 +66,16 @@ public final class IndexerFactory {
     private static IndexBatchCommand indexCommand(TarantinoConfig config, Connections connections) {
         MongoBatchStore batches = new MongoBatchStore(connections.database(), config.lease(), config.workerId());
         return new IndexBatchCommand(batches, new BookReader(documentReader(config, connections), tokenizer(config)),
-                new MongoIndexWriter(connections.database()), connections.broker().announcements()::publish, new TransitionLog(config.identity()),
+                indexWriter(config, connections), connections.broker().announcements()::publish, new TransitionLog(config.identity()),
                 new CrashPoints(config.crashAt()), renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal));
+    }
+
+    /** The one place that reads {@code TARANTINO_INDEX_DESIGN} in this module: the design is the writer (SPEC §11.1). */
+    private static IndexWriter indexWriter(TarantinoConfig config, Connections connections) {
+        return switch (config.indexDesign()) {
+            case LOCAL -> new MongoIndexWriter(connections.database());
+            case GRID -> new GridIndexWriter(connections.hazelcast());
+        };
     }
 
     public static Consumer<Javalin> routes(Connections connections) {

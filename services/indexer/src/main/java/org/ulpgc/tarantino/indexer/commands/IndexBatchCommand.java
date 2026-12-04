@@ -32,16 +32,16 @@ import java.util.stream.Gatherers;
 
 /**
  * Indexes one batch (SPEC §5.1): opens it in the write generation, claims its books, writes their metadata and
- * postings and publishes it with the terms and postings it wrote. Until it is published nothing it wrote is visible; if its lease is lost first, it marks
- * no book and announces nothing, and {@code control} abandons it. The postings go in {@code bulkWrite}s of
- * {@value #POSTINGS_PER_WRITE} terms, so a crash between two of them leaves the batch half-written. It stops at the
- * indexer's crash points of SPEC §8. A heartbeat renews the batch's lease while it is open; once the lease is lost, it
- * writes nothing else and does not publish.
+ * postings through the design's {@link IndexWriter} and publishes it with the terms and postings it wrote. Until it is
+ * published nothing it wrote is visible; if its lease is lost first, it marks no book and announces nothing, and
+ * {@code control} abandons it. The postings go in chunks of {@value #POSTINGS_PER_WRITE} terms, so a crash between two of
+ * them leaves the batch half-written in either design. It stops at the indexer's crash points of SPEC §8.2. A heartbeat
+ * renews the batch's lease while it is open; once the lease is lost, it writes nothing else and does not publish.
  */
 public class IndexBatchCommand {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(IndexBatchCommand.class);
-    /** Terms per postings {@code bulkWrite}, which the batch-writing benchmark also uses. */
+    /** Terms per postings write, a {@code bulkWrite} or a {@code putAll}, which the batch-writing benchmark also uses. */
     public static final int POSTINGS_PER_WRITE = 1_000;
 
     private final BatchStore batches;
