@@ -25,6 +25,7 @@ import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.OptionalLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -95,12 +96,23 @@ class MongoIndexStatusTest {
 
     @Test
     void givesTheSizeInMebibytesWithOneDecimal() {
-        assertEquals(0.0, MongoIndexStatus.mebibytes(0));
-        assertEquals(512.4, MongoIndexStatus.mebibytes(537_291_571));
+        assertEquals(0.0, MongoIndexStatus.mebibytes(OptionalLong.of(0)));
+        assertEquals(512.4, MongoIndexStatus.mebibytes(OptionalLong.of(537_291_571)));
+    }
+
+    @Test
+    void leavesTheSizeOutAndKeepsTheRestWhenItIsNotKnown() {
+        batch(1, BatchStatus.PUBLISHED, List.of(84, 1342), FIRST_PUBLICATION);
+
+        IndexStatus status = new MongoIndexStatus(database(), "grid", generation -> OptionalLong.empty()).status();
+
+        assertNull(status.indexSizeMb());
+        assertEquals("grid", status.design());
+        assertEquals(2, status.booksIndexed());
     }
 
     private IndexStatus status() {
-        return new MongoIndexStatus(database(), "local").status();
+        return new MongoIndexStatus(database(), "local", MongoFootprint.ofLocalIndex(database())).status();
     }
 
     /** Inserts a batch and returns its {@code batch_id}. */

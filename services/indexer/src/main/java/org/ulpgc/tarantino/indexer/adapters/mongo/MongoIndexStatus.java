@@ -14,14 +14,13 @@ import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.NoGenerationPointerException;
 import org.ulpgc.tarantino.indexer.model.rebuild.IndexStatus;
 import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
+import org.ulpgc.tarantino.indexer.ports.IndexFootprint;
 import org.ulpgc.tarantino.indexer.ports.IndexStatusReader;
 
 import java.util.Date;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
+import java.util.OptionalLong;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.BOOK_IDS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
@@ -33,8 +32,8 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.TARGET_GENERATION;
 
 /**
  * {@code GET /index/status} from Mongo (SPEC §6.5): the current pointer, read once for its generation and whether it is
- * degraded; the published batches of that generation and their index version (SPEC §7); the size of its three
- * collections from {@code $collStats}; and, during a rebuild, the books that block its switch (SPEC §5.4).
+ * degraded; the published batches of that generation and their index version (SPEC §7); the size of its index as the
+ * design measures it; and, during a rebuild, the books that block its switch (SPEC §5.4).
  */
 public class MongoIndexStatus implements IndexStatusReader {
 
@@ -42,19 +41,18 @@ public class MongoIndexStatus implements IndexStatusReader {
     private static final String BATCHES = "batches";
     private static final String BATCH_IDS = "batch_ids";
     private static final String LAST_UPDATE = "last_update";
-    private static final String STORAGE_STATS = "storageStats";
-    private static final String STORAGE_SIZE = "storageSize";
-    private static final String TOTAL_INDEX_SIZE = "totalIndexSize";
     private static final double BYTES_PER_MEBIBYTE = 1024 * 1024;
     private static final double TENTHS = 10;
 
     private final MongoDatabase database;
     private final String design;
+    private final IndexFootprint footprint;
 
-    /** {@code design} is the value of {@code TARANTINO_INDEX_DESIGN} this deployment runs. */
-    public MongoIndexStatus(MongoDatabase database, String design) {
+    /** {@code design} is the value of {@code TARANTINO_INDEX_DESIGN} this deployment runs, and {@code footprint} its index's size. */
+    public MongoIndexStatus(MongoDatabase database, String design, IndexFootprint footprint) {
         this.database = database;
         this.design = design;
+        this.footprint = footprint;
     }
 
     @Override
@@ -67,14 +65,14 @@ public class MongoIndexStatus implements IndexStatusReader {
                 published.map(batches -> batches.get(BOOKS, Number.class).longValue()).orElse(0L),
                 published.map(batches -> batches.get(BATCHES, Number.class).longValue()).orElse(0L),
                 published.map(batches -> batches.getDate(LAST_UPDATE)).map(Date::toInstant).orElse(null),
-                mebibytes(storageBytes(generation)),
+                mebibytes(footprint.bytes(generation)),
                 pointer.get(DEGRADED_AT) != null,
                 runningRebuild().orElse(null));
     }
 
-    /** {@code bytes} in MiB with one decimal, as {@code index_size_mb} goes. */
-    static double mebibytes(long bytes) {
-        return Math.round(bytes / BYTES_PER_MEBIBYTE * TENTHS) / TENTHS;
+    /** {@code bytes} in MiB with one decimal, as {@code index_size_mb} goes, or null when the size is not known. */
+    static Double mebibytes(OptionalLong bytes) {
+        return bytes.isPresent() ? Math.round(bytes.getAsLong() / BYTES_PER_MEBIBYTE * TENTHS) / TENTHS : null;
     }
 
     private Optional<Document> publishedBatches(int generation) {
@@ -89,22 +87,6 @@ public class MongoIndexStatus implements IndexStatusReader {
 
     private static List<String> batchIds(Document published) {
         return published.getList(BATCH_IDS, ObjectId.class).stream().map(ObjectId::toHexString).toList();
-    }
-
-    private long storageBytes(int generation) {
-        Set<String> existing = database.listCollectionNames().into(new HashSet<>());
-        return Stream.of(MongoCollections.metadata(generation), MongoCollections.postings(generation), MongoCollections.batches(generation))
-                .filter(existing::contains)
-                .mapToLong(this::storageBytes)
-                .sum();
-    }
-
-    private long storageBytes(String collection) {
-        Document stats = database.getCollection(collection)
-                .aggregate(List.of(new Document("$collStats", new Document(STORAGE_STATS, new Document()))))
-                .first()
-                .get(STORAGE_STATS, Document.class);
-        return stats.get(STORAGE_SIZE, Number.class).longValue() + stats.get(TOTAL_INDEX_SIZE, Number.class).longValue();
     }
 
     private Optional<Document> indexState(String id) {

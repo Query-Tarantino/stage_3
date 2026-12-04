@@ -21,6 +21,7 @@ import org.ulpgc.tarantino.indexer.adapters.documents.NodeDocumentReader;
 import org.ulpgc.tarantino.indexer.adapters.http.BookRoutes;
 import org.ulpgc.tarantino.indexer.adapters.http.IndexRoutes;
 import org.ulpgc.tarantino.indexer.adapters.mongo.MongoBatchStore;
+import org.ulpgc.tarantino.indexer.adapters.mongo.MongoFootprint;
 import org.ulpgc.tarantino.indexer.adapters.mongo.MongoIndexStatus;
 import org.ulpgc.tarantino.indexer.adapters.mongo.MongoIndexWriter;
 import org.ulpgc.tarantino.indexer.adapters.mongo.MongoRebuilds;
@@ -37,7 +38,10 @@ import org.ulpgc.tarantino.indexer.ports.sources.DatalakeReader;
 import java.time.Clock;
 import java.util.function.Consumer;
 
-/** Builds the index worker and the HTTP routes of {@code indexer} over its connections (SPEC §2.2). */
+/**
+ * Builds the index worker and the HTTP routes of {@code indexer} over its connections (SPEC §2.2). It is the only place
+ * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer (SPEC §11.1).
+ */
 public final class IndexerFactory {
 
     private static final String BATCH_LOOP_THREAD = "index-batches";
@@ -70,7 +74,7 @@ public final class IndexerFactory {
                 new CrashPoints(config.crashAt()), renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal));
     }
 
-    /** The one place that reads {@code TARANTINO_INDEX_DESIGN} in this module: the design is the writer (SPEC §11.1). */
+    /** Design {@code local} writes to MongoDB, and {@code grid} to the maps through the worker's member (SPEC §11.1). */
     private static IndexWriter indexWriter(TarantinoConfig config, Connections connections) {
         return switch (config.indexDesign()) {
             case LOCAL -> new MongoIndexWriter(connections.database());
@@ -80,8 +84,9 @@ public final class IndexerFactory {
 
     /** The routes of SPEC §6.5 that any worker answers, whatever roles it runs. */
     public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
-        IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()),
-                new MongoIndexStatus(connections.database(), config.indexDesign().variableValue()));
+        MongoIndexStatus status = new MongoIndexStatus(connections.database(), config.indexDesign().variableValue(),
+                MongoFootprint.ofLocalIndex(connections.database()));
+        IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()), status);
         BookRoutes books = new BookRoutes(new BookStates(connections.database())::state, booksToIndex(connections), Clock.systemUTC());
         return app -> {
             index.register(app);
