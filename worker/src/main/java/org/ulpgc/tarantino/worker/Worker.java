@@ -62,7 +62,7 @@ public final class Worker implements AutoCloseable {
         Connections connections = new Connections(config.mongoUri(), MongoDatabases.database(config.mongoUri()), member.broker(),
                 member::instance);
         Javalin app = Startup.start(config, connections, List.of(),
-                CrawlerFactory.routes(config, connections).andThen(IndexerFactory.routes(connections)));
+                CrawlerFactory.routes(config, connections).andThen(IndexerFactory.routes(config, connections)));
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Map<String, Role> roles = Map.of(RoleNames.INDEXER, IndexerFactory.role(config, connections));
         WorkerRegistry registry = new WorkerRegistry(connections.database());
