@@ -101,7 +101,7 @@ class MongoIndexStatusTest {
     }
 
     @Test
-    void leavesTheSizeOutAndKeepsTheRestWhenItIsNotKnown() {
+    void givesNoSizeAndKeepsTheRestWhenItIsNotKnown() {
         batch(1, BatchStatus.PUBLISHED, List.of(84, 1342), FIRST_PUBLICATION);
 
         IndexStatus status = new MongoIndexStatus(database(), "grid", generation -> OptionalLong.empty()).status();
