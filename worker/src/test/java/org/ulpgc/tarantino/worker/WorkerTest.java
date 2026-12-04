@@ -24,6 +24,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -84,6 +85,29 @@ class WorkerTest {
         Thread.sleep(BEAT.multipliedBy(3));
         assertEquals(List.of(), registered().getList(MongoFields.ROLES_ACTIVE, String.class));
         assertEquals(2, registered().getInteger(MongoFields.ASSIGNMENT));
+    }
+
+    @Test
+    void anAssignmentThatChangesWhileItRunsMovesItsRolesWithoutARestart() throws Exception {
+        worker = Worker.start(config(freePort()));
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        Date startedAt = registered().getDate(MongoFields.STARTED_AT);
+
+        assign(List.of(), 2);
+        assertTrue(within(() -> List.of().equals(activeRoles())));
+
+        assign(List.of("indexer"), 3);
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        assertEquals(startedAt, registered().getDate(MongoFields.STARTED_AT));
+    }
+
+    private void assign(List<String> roles, int number) {
+        workers().updateOne(new Document(MongoFields.ID, "n1-w1"), new Document("$set",
+                new Document(MongoFields.ROLES_ASSIGNED, roles).append(MongoFields.ASSIGNMENT, number)));
+    }
+
+    private List<String> activeRoles() {
+        return registered().getList(MongoFields.ROLES_ACTIVE, String.class);
     }
 
     private TarantinoConfig config(int port) throws IOException {
