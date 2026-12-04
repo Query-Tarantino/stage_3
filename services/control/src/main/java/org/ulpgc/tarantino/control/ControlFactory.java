@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoAbandonedBatches;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoBatchLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoDownloadLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoIndexingBooks;
+import org.ulpgc.tarantino.control.adapters.mongo.MongoLeaderLease;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoLostMessages;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOldGenerations;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOutdatedBooks;
@@ -33,6 +34,7 @@ import org.ulpgc.tarantino.control.commands.SeedCommand;
 import org.ulpgc.tarantino.control.commands.SwitchGenerationCommand;
 import org.ulpgc.tarantino.control.ports.DownloadQueue;
 import org.ulpgc.tarantino.control.ports.IndexQueue;
+import org.ulpgc.tarantino.control.ports.LeaderLease;
 import org.ulpgc.tarantino.control.ports.QueueSizes;
 
 import java.io.IOException;
@@ -55,6 +57,11 @@ public final class ControlFactory {
     public static SeedCommand seedCommand(TarantinoConfig config, Connections connections) {
         return new SeedCommand(new BookStates(connections.database())::create, downloadQueue(connections),
                 transitionLog(config), Clock.systemUTC());
+    }
+
+    /** The leader lease of SPEC §5.3, held as {@code control-<node>}. */
+    public static LeaderLease leaderLease(TarantinoConfig config, Connections connections) {
+        return new MongoLeaderLease(connections.database(), config.controlIdentity().workerId(), config.leaderLease());
     }
 
     /** The steps of the reconciliation in the order of SPEC §5.3, each run only while {@code leading} holds. */
