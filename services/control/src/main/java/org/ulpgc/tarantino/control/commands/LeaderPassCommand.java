@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.control.commands;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.control.model.Leadership;
 
 import java.util.OptionalInt;
 
@@ -14,19 +15,19 @@ public class LeaderPassCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger(LeaderPassCommand.class);
     private static final int NO_TERM = 0;
 
-    private final LeadershipCommand leadership;
+    private final Leadership leadership;
     private final Runnable seed;
     private final ReconcileCommand reconcile;
     private int seededTerm = NO_TERM;
 
-    public LeaderPassCommand(LeadershipCommand leadership, Runnable seed, ReconcileCommand reconcile) {
+    public LeaderPassCommand(Leadership leadership, Runnable seed, ReconcileCommand reconcile) {
         this.leadership = leadership;
         this.seed = seed;
         this.reconcile = reconcile;
     }
 
     public void execute() {
-        OptionalInt term = leadership.leadingTerm();
+        OptionalInt term = leadership.term();
         if (term.isEmpty() || !seededIn(term.getAsInt())) {
             return;
         }

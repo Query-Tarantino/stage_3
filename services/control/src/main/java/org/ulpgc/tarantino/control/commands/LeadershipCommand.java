@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.control.commands;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.operations.LeaderLog;
+import org.ulpgc.tarantino.control.model.Leadership;
 import org.ulpgc.tarantino.control.ports.LeaderLease;
 
 import java.util.OptionalInt;
@@ -17,12 +18,13 @@ public class LeadershipCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger(LeadershipCommand.class);
 
     private final LeaderLease lease;
+    private final Leadership leadership;
     private final LeaderLog log;
     private final Runnable onTakingTheLeadership;
-    private volatile OptionalInt leadingTerm = OptionalInt.empty();
 
-    public LeadershipCommand(LeaderLease lease, LeaderLog log, Runnable onTakingTheLeadership) {
+    public LeadershipCommand(LeaderLease lease, Leadership leadership, LeaderLog log, Runnable onTakingTheLeadership) {
         this.lease = lease;
+        this.leadership = leadership;
         this.log = log;
         this.onTakingTheLeadership = onTakingTheLeadership;
     }
@@ -35,17 +37,12 @@ public class LeadershipCommand {
         }
     }
 
-    /** The term this instance led in at its last beat, or empty while it follows. */
-    public OptionalInt leadingTerm() {
-        return leadingTerm;
-    }
-
     private void follow(OptionalInt term) {
-        if (term.equals(leadingTerm)) {
+        if (term.equals(leadership.term())) {
             return;
         }
-        leadingTerm.ifPresent(log::lostLeadership);
-        leadingTerm = term;
+        leadership.term().ifPresent(log::lostLeadership);
+        leadership.follow(term);
         term.ifPresent(this::take);
     }
 

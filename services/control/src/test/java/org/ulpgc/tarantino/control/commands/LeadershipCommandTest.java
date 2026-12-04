@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.control.commands;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.LeaderLog;
+import org.ulpgc.tarantino.control.model.Leadership;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,23 +15,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class LeadershipCommandTest {
 
     private final List<String> lines = new ArrayList<>();
+    private final Leadership leadership = new Leadership();
     private int takeOvers;
 
     @Test
     void takingTheLeadershipWritesItsLineAndStartsOneTakeOver() {
-        LeadershipCommand leadership = beats(new ScriptedLeaderLease().leads(1).leads(1).leads(1), 3);
+        beats(new ScriptedLeaderLease().leads(1).leads(1).leads(1), 3);
 
         assertEquals(List.of("took 1"), lines);
         assertEquals(1, takeOvers);
-        assertEquals(OptionalInt.of(1), leadership.leadingTerm());
+        assertEquals(OptionalInt.of(1), leadership.term());
     }
 
     @Test
     void losingTheLeadershipWritesItsLine() {
-        LeadershipCommand leadership = beats(new ScriptedLeaderLease().leads(1).follows(), 2);
+        beats(new ScriptedLeaderLease().leads(1).follows(), 2);
 
         assertEquals(List.of("took 1", "lost 1"), lines);
-        assertEquals(OptionalInt.empty(), leadership.leadingTerm());
+        assertEquals(OptionalInt.empty(), leadership.term());
     }
 
     @Test
@@ -51,16 +53,15 @@ class LeadershipCommandTest {
 
     @Test
     void aBeatWithMongoDownKeepsTheLeadershipItHadWithoutThrowing() {
-        LeadershipCommand leadership = beats(new ScriptedLeaderLease().leads(1).mongoDown().leads(1), 3);
+        beats(new ScriptedLeaderLease().leads(1).mongoDown().leads(1), 3);
 
         assertEquals(List.of("took 1"), lines);
-        assertEquals(OptionalInt.of(1), leadership.leadingTerm());
+        assertEquals(OptionalInt.of(1), leadership.term());
     }
 
-    private LeadershipCommand beats(ScriptedLeaderLease lease, int count) {
-        LeadershipCommand leadership = new LeadershipCommand(lease, new RecordingLeaderLog(), () -> takeOvers++);
-        IntStream.range(0, count).forEach(beat -> leadership.execute());
-        return leadership;
+    private void beats(ScriptedLeaderLease lease, int count) {
+        LeadershipCommand heartbeat = new LeadershipCommand(lease, leadership, new RecordingLeaderLog(), () -> takeOvers++);
+        IntStream.range(0, count).forEach(beat -> heartbeat.execute());
     }
 
     private final class RecordingLeaderLog extends LeaderLog {
