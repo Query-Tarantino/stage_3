@@ -41,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MongoBatchStoreTest {
 
     private static final Duration LEASE = Duration.ofSeconds(60);
+    /** Older than any {@code $$NOW}, whatever the skew between this clock and the Mongo container's. */
+    private static final Date ENQUEUED_LONG_AGO = Date.from(Instant.parse("2026-01-01T00:00:00Z"));
     private static final List<Integer> BOOKS = IntStream.rangeClosed(1, 20).boxed().toList();
     private static final String UNIQUE = "unique";
     private static final BatchCounts COUNTS = new BatchCounts(2_809, 18_204);
@@ -123,21 +125,18 @@ class MongoBatchStoreTest {
     }
 
     @Test
-    void releasesAnUnreadableBookAsUnavailableAndOnlyWhileItIsInTheBatch() throws InterruptedException {
+    void releasesAnUnreadableBookAsUnavailableAndOnlyWhileItIsInTheBatch() {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         Batch batch = store.open(1);
         store.claim(batch, List.of(1342));
-
-        Date enqueuedBefore = state(1342).getDate(MongoFields.ENQUEUED_AT);
-        Thread.sleep(Duration.ofMillis(5));
 
         assertTrue(store.releaseUnreadable(batch, 1342));
         assertFalse(store.releaseUnreadable(batch, 1342));
 
         assertEquals(BookErrorCode.DOCUMENT_UNAVAILABLE.name(), state(1342).getString(MongoFields.LAST_ERROR));
         assertEquals(BookStatus.DOWNLOADED.name(), state(1342).getString(MongoFields.STATUS));
-        assertTrue(state(1342).getDate(MongoFields.ENQUEUED_AT).after(enqueuedBefore));
+        assertTrue(state(1342).getDate(MongoFields.ENQUEUED_AT).after(ENQUEUED_LONG_AGO));
     }
 
     @Test
@@ -263,7 +262,7 @@ class MongoBatchStoreTest {
 
     private void downloaded(int bookId) {
         states().insertOne(new Document(MongoFields.ID, bookId).append(MongoFields.STATUS, BookStatus.DOWNLOADED.name())
-                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, new Date()).append(MongoFields.UPDATED_AT, new Date()));
+                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, ENQUEUED_LONG_AGO).append(MongoFields.UPDATED_AT, new Date()));
     }
 
     private Document state(int bookId) {
