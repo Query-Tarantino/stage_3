@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.adapters.broker.BrokerIndexQueue;
 import org.ulpgc.tarantino.indexer.adapters.datalake.batch.BatchBasedDatalakeReader;
+import org.ulpgc.tarantino.indexer.adapters.grid.GridFootprint;
 import org.ulpgc.tarantino.indexer.adapters.grid.GridIndexWriter;
 import org.ulpgc.tarantino.indexer.adapters.documents.HttpPeerDocuments;
 import org.ulpgc.tarantino.indexer.adapters.documents.NodeDocumentReader;
@@ -32,6 +33,7 @@ import org.ulpgc.tarantino.indexer.commands.IndexBatchCommand;
 import org.ulpgc.tarantino.indexer.commands.IndexWorker;
 import org.ulpgc.tarantino.indexer.commands.IndexerRole;
 import org.ulpgc.tarantino.indexer.ports.BooksToIndex;
+import org.ulpgc.tarantino.indexer.ports.IndexFootprint;
 import org.ulpgc.tarantino.indexer.ports.IndexWriter;
 import org.ulpgc.tarantino.indexer.ports.sources.DatalakeReader;
 
@@ -40,7 +42,8 @@ import java.util.function.Consumer;
 
 /**
  * Builds the index worker and the HTTP routes of {@code indexer} over its connections (SPEC §2.2). It is the only place
- * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer (SPEC §11.1).
+ * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer and how the index is measured
+ * (SPEC §11.1).
  */
 public final class IndexerFactory {
 
@@ -85,12 +88,20 @@ public final class IndexerFactory {
     /** The routes of SPEC §6.5 that any worker answers, whatever roles it runs. */
     public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
         MongoIndexStatus status = new MongoIndexStatus(connections.database(), config.indexDesign().variableValue(),
-                MongoFootprint.ofLocalIndex(connections.database()));
+                footprint(config, connections));
         IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()), status);
         BookRoutes books = new BookRoutes(new BookStates(connections.database())::state, booksToIndex(connections), Clock.systemUTC());
         return app -> {
             index.register(app);
             books.register(app);
+        };
+    }
+
+    /** What {@code index_size_mb} adds up in each design (SPEC §6.5). */
+    private static IndexFootprint footprint(TarantinoConfig config, Connections connections) {
+        return switch (config.indexDesign()) {
+            case LOCAL -> MongoFootprint.ofLocalIndex(connections.database());
+            case GRID -> new GridFootprint(connections.hazelcast(), config.peerTimeout(), MongoFootprint.ofBatches(connections.database()));
         };
     }
 
