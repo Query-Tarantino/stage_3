@@ -31,6 +31,7 @@ class MongoLeaderLeaseTest {
     private static final String N3 = "control-n3";
     private static final Duration LEASE = Duration.ofSeconds(6);
     private static final Duration EXPIRED = Duration.ofSeconds(-1);
+    private static final Duration AT_THE_BOUNDARY = Duration.ofMillis(20);
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -114,6 +115,20 @@ class MongoLeaderLeaseTest {
 
         assertEquals(List.of(OptionalInt.of(5)), outcomes.stream().filter(OptionalInt::isPresent).toList());
         assertEquals(outcomes.getFirst().isPresent() ? N1 : N2, leader().getString(MongoFields.HOLDER));
+    }
+
+    @Test
+    void atTheLeaseBoundaryEitherTheHolderRenewsOrAnotherTakesButNeverBoth() throws Exception {
+        held(N1, 3, AT_THE_BOUNDARY);
+
+        List<OptionalInt> outcomes = TwoAtOnce.call(() -> lease(N1).takeOrRenew(), () -> lease(N2).takeOrRenew());
+
+        List<OptionalInt> won = outcomes.stream().filter(OptionalInt::isPresent).toList();
+        assertEquals(1, won.size());
+        boolean holderRenewed = outcomes.getFirst().isPresent();
+        assertEquals(holderRenewed ? N1 : N2, leader().getString(MongoFields.HOLDER));
+        assertEquals(OptionalInt.of(holderRenewed ? 3 : 4), won.getFirst());
+        assertEquals(won.getFirst().getAsInt(), leader().getInteger(MongoFields.TERM));
     }
 
     @Test
