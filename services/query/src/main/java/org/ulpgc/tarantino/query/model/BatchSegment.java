@@ -24,6 +24,9 @@ public record BatchSegment(
     public record CompactPostings(int[] bookIds, int[] tfs) {
 
         public CompactPostings {
+            if (bookIds.length != tfs.length) {
+                throw new IllegalArgumentException("bookIds and tfs must have equal length");
+            }
             bookIds = bookIds.clone();
             tfs = tfs.clone();
         }

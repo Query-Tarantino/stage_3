@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.operations.TaskLog;
 import org.ulpgc.tarantino.common.startup.Connections;
+import org.ulpgc.tarantino.common.startup.WorkerThreads;
 import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.query.adapters.grid.GridMetadataReader;
@@ -50,7 +51,8 @@ public final class QueryFactory {
             PostingsReader postings = new GridPostingsReader(connections.hazelcast(), config.peerTimeout());
             SearchCommand search = new SearchCommand(postings, metadata, tokenizer);
             return new QueryRole(config.identity(), IndexDesign.GRID, config.snapshot(), config.readyMaxLag(),
-                    snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener));
+                    snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener),
+                    WorkerThreads::exitingIfItDies);
         }
         MongoBatchLoader batchLoader = new MongoBatchLoader(connections.database());
         SnapshotRefresher snapshots = new SnapshotRefresher(
@@ -61,7 +63,8 @@ public final class QueryFactory {
         MetadataReader metadata = new LocalMetadataReader(snapshots::localCopy);
         SearchCommand search = new SearchCommand(postings, metadata, tokenizer);
         return new QueryRole(config.identity(), IndexDesign.LOCAL, config.snapshot(), config.readyMaxLag(),
-                snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener));
+                snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener),
+                WorkerThreads::exitingIfItDies);
     }
 
     /** Registers {@code /search}, {@code /books/{book_id}}, {@code /search/filters} and {@code /ready/query}. */

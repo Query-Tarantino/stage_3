@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.common.roles.Role;
 import org.ulpgc.tarantino.common.roles.RoleNames;
 import org.ulpgc.tarantino.common.roles.RoleState;
 import org.ulpgc.tarantino.query.model.BookDetails;
+import org.ulpgc.tarantino.query.model.IndexUnavailableException;
 import org.ulpgc.tarantino.query.model.QueryNotReadyException;
 import org.ulpgc.tarantino.query.model.ReadinessStatus;
 import org.ulpgc.tarantino.query.model.SearchContext;
@@ -23,8 +24,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * The role {@code query} (SPEC §7, §12.2 and §13.3): {@code start()} launches the single snapshot refresh thread and
@@ -46,7 +47,8 @@ public class QueryRole implements Role {
     private final SearchCommand search;
     private final MetadataReader metadata;
     private final Consumer<Consumer<BatchPublished>> subscribeAnnouncements;
-    private final AtomicBoolean subscribed = new AtomicBoolean();
+    private final UnaryOperator<Runnable> wrapTask;
+    private boolean subscribed;
     private volatile RoleState state = RoleState.STOPPED;
     private volatile ScheduledExecutorService scheduler;
 
@@ -59,6 +61,20 @@ public class QueryRole implements Role {
             SearchCommand search,
             MetadataReader metadata,
             Consumer<Consumer<BatchPublished>> subscribeAnnouncements) {
+        this(identity, design, snapshotInterval, readyMaxLag, snapshots, search, metadata,
+                subscribeAnnouncements, UnaryOperator.identity());
+    }
+
+    public QueryRole(
+            WorkerIdentity identity,
+            IndexDesign design,
+            Duration snapshotInterval,
+            Duration readyMaxLag,
+            SnapshotRefresher snapshots,
+            SearchCommand search,
+            MetadataReader metadata,
+            Consumer<Consumer<BatchPublished>> subscribeAnnouncements,
+            UnaryOperator<Runnable> wrapTask) {
         this.identity = identity;
         this.design = design;
         this.snapshotInterval = snapshotInterval;
@@ -67,6 +83,7 @@ public class QueryRole implements Role {
         this.search = search;
         this.metadata = metadata;
         this.subscribeAnnouncements = subscribeAnnouncements;
+        this.wrapTask = wrapTask;
     }
 
     @Override
@@ -79,12 +96,14 @@ public class QueryRole implements Role {
         if (state != RoleState.STOPPED) {
             return;
         }
+        snapshots.clear();
         state = RoleState.STARTING;
         ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name(SNAPSHOT_THREAD).daemon(true).factory());
         scheduler = executor;
         subscribeOnce();
-        executor.scheduleWithFixedDelay(this::refreshTick, 0L, snapshotInterval.toMillis(), TimeUnit.MILLISECONDS);
+        executor.scheduleWithFixedDelay(
+                wrapTask.apply(this::refreshTick), 0L, snapshotInterval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -155,7 +174,11 @@ public class QueryRole implements Role {
         if (!snapshot.bookIds().contains(bookId)) {
             return new BookLookup(snapshot.indexVersion(), Optional.empty());
         }
-        return new BookLookup(snapshot.indexVersion(), metadata.bookDetails(snapshot.generation(), bookId));
+        Optional<BookDetails> details = metadata.bookDetails(snapshot.generation(), bookId);
+        if (details.isEmpty()) {
+            throw new IndexUnavailableException("metadata for book " + bookId + " is missing from the index");
+        }
+        return new BookLookup(snapshot.indexVersion(), details);
     }
 
     public Snapshot requireServeableSnapshot() {
@@ -176,19 +199,23 @@ public class QueryRole implements Role {
     }
 
     private void subscribeOnce() {
-        if (subscribed.compareAndSet(false, true)) {
+        if (!subscribed) {
             subscribeAnnouncements.accept(this::onBatchPublished);
+            subscribed = true;
         }
     }
 
     private void onBatchPublished(BatchPublished batch) {
+        if (state != RoleState.STARTING && state != RoleState.ACTIVE) {
+            return;
+        }
         ScheduledExecutorService executor = scheduler;
         if (executor == null || executor.isShutdown()) {
             return;
         }
         snapshots.noticePublished(batch);
         try {
-            executor.execute(this::refreshTick);
+            executor.execute(wrapTask.apply(this::refreshTick));
         } catch (RejectedExecutionException stopping) {
             return;
         }
@@ -210,8 +237,13 @@ public class QueryRole implements Role {
 
     private void finishStop(ScheduledExecutorService executor) {
         try {
-            executor.awaitTermination(STOP_WAIT_SECONDS, TimeUnit.SECONDS);
+            while (!executor.isTerminated()) {
+                if (!executor.awaitTermination(STOP_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                    executor.shutdownNow();
+                }
+            }
         } catch (InterruptedException interrupted) {
+            executor.shutdownNow();
             Thread.currentThread().interrupt();
         } finally {
             markStopped();

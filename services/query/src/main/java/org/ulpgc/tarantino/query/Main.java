@@ -2,8 +2,6 @@ package org.ulpgc.tarantino.query;
 
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
-import org.ulpgc.tarantino.common.http.Dependency;
-import org.ulpgc.tarantino.common.http.Health;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.query.commands.QueryRole;
@@ -17,8 +15,7 @@ public class Main {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.QUERY);
         Connections connections = Connections.open(config);
         QueryRole role = QueryFactory.role(config, connections);
-        Dependency snapshot = new Dependency(Health.SNAPSHOT, () -> role.readiness().ready());
-        Startup.start(config, connections, List.of(snapshot), QueryFactory.routes(config, role));
+        Startup.start(config, connections, List.of(), QueryFactory.routes(config, role));
         role.start();
         Runtime.getRuntime().addShutdownHook(new Thread(role::stop));
     }

@@ -41,8 +41,7 @@ public class SnapshotRefresher {
     private final GridHealth gridHealth;
     private final SnapshotLog log;
     private final Clock clock;
-    private final AtomicReference<Snapshot> current = new AtomicReference<>();
-    private final AtomicReference<LocalIndexCopy> localCopy = new AtomicReference<>();
+    private final AtomicReference<LoadedState> state = new AtomicReference<>();
     private final Map<PendingKey, Instant> pendingBatches = new ConcurrentHashMap<>();
     private volatile Integer lastReadGeneration;
     private volatile Integer degradedGeneration;
@@ -69,17 +68,19 @@ public class SnapshotRefresher {
 
     /** Empty until the first refresh succeeds; until then {@code query} answers {@code 503 NOT_READY}. */
     public Optional<Snapshot> current() {
-        return Optional.ofNullable(current.get());
+        LoadedState loaded = state.get();
+        return loaded == null ? Optional.empty() : Optional.of(loaded.snapshot());
     }
 
     /** Current immutable in-memory index copy in design {@code local}, or empty before load or in design {@code grid}. */
     public Optional<LocalIndexCopy> localCopy() {
-        return Optional.ofNullable(localCopy.get());
+        LoadedState loaded = state.get();
+        return loaded == null ? Optional.empty() : Optional.ofNullable(loaded.localCopy());
     }
 
     /** Records a {@code BatchPublished} notification so readiness tracks lag even before the refresh finishes. */
     public void noticePublished(BatchPublished batch) {
-        Snapshot existing = current.get();
+        Snapshot existing = current().orElse(null);
         if (existing != null && existing.generation() == batch.generation() && existing.batchIds().contains(batch.batchId())) {
             return;
         }
@@ -107,7 +108,7 @@ public class SnapshotRefresher {
 
     /** Whether a state exists for the last generation read from MongoDB (SPEC §12.2). */
     public boolean hasStateForLastGeneration() {
-        Snapshot snapshot = current.get();
+        Snapshot snapshot = current().orElse(null);
         Integer generation = lastReadGeneration;
         return snapshot != null && (generation == null || snapshot.generation() == generation);
     }
@@ -130,11 +131,11 @@ public class SnapshotRefresher {
 
     /** Releases the current state and local copy when {@code QueryRole.stop()} finishes (SPEC §13.3). */
     public void clear() {
-        current.set(null);
-        localCopy.set(null);
+        state.set(null);
         pendingBatches.clear();
         lastReadGeneration = null;
         degradedGeneration = null;
+        degradedReportedGeneration = null;
     }
 
     public void refresh() {
@@ -144,8 +145,10 @@ public class SnapshotRefresher {
         if (gridHealth.enabled() && (pointer.degraded() || gridHealth.partitionLost(generation))) {
             markDegradedSafely(generation, pointer.degraded());
         }
-        Snapshot base = current().filter(snapshot -> snapshot.generation() == generation)
-                .orElseGet(() -> Snapshot.empty(generation));
+        LoadedState existingState = state.get();
+        Snapshot base = existingState != null && existingState.snapshot().generation() == generation
+                ? existingState.snapshot()
+                : Snapshot.empty(generation);
         List<String> publishedIds = batches.publishedBatchIds(generation);
         Instant now = clock.instant();
         List<String> newBatches = publishedIds.stream()
@@ -153,7 +156,7 @@ public class SnapshotRefresher {
                 .toList();
         newBatches.forEach(batchId -> pendingBatches.putIfAbsent(new PendingKey(generation, batchId), now));
 
-        if (newBatches.isEmpty() && current().filter(base::equals).isPresent()) {
+        if (newBatches.isEmpty() && existingState != null && existingState.snapshot().equals(base)) {
             checkGridCompleteness(base, pointer.degraded());
             return;
         }
@@ -163,8 +166,10 @@ public class SnapshotRefresher {
         Snapshot next;
         long loadMillis;
         if (batchLoader != null) {
-            LocalIndexCopy baseCopy = localCopy().filter(copy -> copy.generation() == generation)
-                    .orElseGet(() -> LocalIndexCopy.empty(generation));
+            LocalIndexCopy baseCopy = existingState != null && existingState.localCopy() != null
+                    && existingState.localCopy().generation() == generation
+                    ? existingState.localCopy()
+                    : LocalIndexCopy.empty(generation);
             Map<String, BatchSegment> loadedSegments = new LinkedHashMap<>();
             Map<Integer, BookFilter> newFilters = new HashMap<>();
             for (String batchId : newBatches) {
@@ -175,14 +180,20 @@ public class SnapshotRefresher {
             }
             LocalIndexCopy nextCopy = baseCopy.withBatches(loadedSegments);
             next = base.with(newBooks, newFilters);
-            localCopy.set(nextCopy);
-            current.set(next);
+            state.set(new LoadedState(next, nextCopy));
             loadMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
         } else {
             List<Integer> allNewBookIds = newBooks.values().stream().flatMap(List::stream).distinct().toList();
             Map<Integer, BookFilter> newFilters = allNewBookIds.isEmpty() ? Map.of() : metadata.filters(generation, allNewBookIds);
+            if (gridHealth.enabled() && newFilters.size() < allNewBookIds.size()) {
+                if (gridHealth.clusterSafe()) {
+                    markDegradedSafely(generation, pointer.degraded());
+                    return;
+                }
+                throw new IllegalStateException("Incomplete grid metadata for generation " + generation);
+            }
             next = base.with(newBooks, newFilters);
-            current.set(next);
+            state.set(new LoadedState(next, null));
             loadMillis = gridHealth.enabled() ? 0L : TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
         }
 
@@ -236,11 +247,14 @@ public class SnapshotRefresher {
     }
 
     private Integer activeGeneration() {
-        Snapshot snapshot = current.get();
+        Snapshot snapshot = current().orElse(null);
         if (snapshot != null) {
             return snapshot.generation();
         }
         return lastReadGeneration;
+    }
+
+    private record LoadedState(Snapshot snapshot, LocalIndexCopy localCopy) {
     }
 
     private record PendingKey(int generation, String batchId) {
