@@ -5,3 +5,5 @@ services/*/*
 services/*/target/*
 !services/*/target/*-1.0-SNAPSHOT.jar
 services/*/target/original-*
+!bench/target/bench-1.0-SNAPSHOT.jar
+!checks/target/checks-1.0-SNAPSHOT.jar
