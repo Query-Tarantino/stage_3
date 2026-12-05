@@ -41,7 +41,7 @@ public final class CrawlerFactory {
     /** One worker for one thread, with its own handles on {@code books-to-download} and {@code books-to-index} (SPEC §4.2). */
     public static Runnable downloadWorker(TarantinoConfig config, Connections connections) {
         Broker broker = connections.broker();
-        MongoBookClaims claims = new MongoBookClaims(connections.database(), config.lease(), config.maxAttempts());
+        MongoBookClaims claims = new MongoBookClaims(connections.database(), config.lease(), config.maxAttempts(), config.workerId());
         Consumer<CrashPoint> crashPoints = new CrashPoints(config.crashAt())::hit;
         BookTasks downloads = broker.queue(MessagingContracts.BOOKS_TO_DOWNLOAD);
         BookTasks indexing = broker.queue(MessagingContracts.BOOKS_TO_INDEX);

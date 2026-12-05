@@ -52,6 +52,7 @@ class DownloadBookCommandConcurrencyTest {
     private static final int CLAIM_WAIT_SECONDS = 10;
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 3;
+    private static final String WORKER_ID = "n1-w1";
 
     private static HazelcastInstance member;
 
@@ -109,7 +110,7 @@ class DownloadBookCommandConcurrencyTest {
 
     private DownloadBookCommand command(BookDownloader downloader) {
         new BookStates(database()).create(1342);
-        BookClaims claims = new CountedClaims(new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS));
+        BookClaims claims = new CountedClaims(new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID));
         IngestBookCommand ingest = new IngestBookCommand(downloader, new BatchBasedDatalakeAdapter(datalake));
         return new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(),
                 point -> {

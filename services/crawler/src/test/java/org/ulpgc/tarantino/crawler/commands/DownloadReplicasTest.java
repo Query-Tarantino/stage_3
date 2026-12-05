@@ -54,6 +54,7 @@ class DownloadReplicasTest {
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final Duration HEARTBEAT = Duration.ofSeconds(20);
     private static final int MAX_ATTEMPTS = 3;
+    private static final String WORKER_ID = "n1-w1";
     private static final Duration DOWNLOAD_DEADLINE = Duration.ofSeconds(60);
     private static final Duration POLL_PAUSE = Duration.ofMillis(200);
     private static final int DRAIN_LIMIT = 1_000;
@@ -109,7 +110,7 @@ class DownloadReplicasTest {
     }
 
     private Stream<Thread> startReplica() {
-        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS);
+        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID);
         IngestBookCommand ingest = new IngestBookCommand(DownloadReplicasTest::gutenbergText, new BatchBasedDatalakeAdapter(datalake));
         DownloadBookCommand download = new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
                 Clock.systemUTC(), point -> {

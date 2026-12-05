@@ -33,6 +33,7 @@ class MongoBookClaimsTest {
 
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 3;
+    private static final String WORKER_ID = "n1-w1";
     private static final Instant OLD_ENQUEUED_AT = Instant.parse("2026-10-21T10:00:00Z");
     private static final Instant OLD_LEASE_UNTIL = Instant.parse("2026-10-21T10:01:00Z");
 
@@ -50,6 +51,7 @@ class MongoBookClaimsTest {
         Document state = state();
         assertEquals(BookStatus.DOWNLOADING.name(), state.getString(MongoFields.STATUS));
         assertEquals(1, state.getInteger(MongoFields.ATTEMPTS));
+        assertEquals(WORKER_ID, state.getString(MongoFields.OWNER));
         assertNotNull(state.getDate(MongoFields.LEASE_UNTIL));
     }
 
@@ -92,6 +94,7 @@ class MongoBookClaimsTest {
         assertTrue(state.containsKey(MongoFields.LAST_ERROR));
         assertNull(state.get(MongoFields.LAST_ERROR));
         assertFalse(state.containsKey(MongoFields.CLAIM_ID));
+        assertFalse(state.containsKey(MongoFields.OWNER));
         assertFalse(state.containsKey(MongoFields.LEASE_UNTIL));
     }
 
@@ -118,6 +121,7 @@ class MongoBookClaimsTest {
         assertEquals(BookErrorCode.NETWORK_ERROR.name(), state.getString(MongoFields.LAST_ERROR));
         assertTrue(state.getDate(MongoFields.ENQUEUED_AT).toInstant().isAfter(OLD_ENQUEUED_AT));
         assertFalse(state.containsKey(MongoFields.CLAIM_ID));
+        assertFalse(state.containsKey(MongoFields.OWNER));
         assertFalse(state.containsKey(MongoFields.LEASE_UNTIL));
     }
 
@@ -133,7 +137,7 @@ class MongoBookClaimsTest {
 
     @Test
     void failsARetryableErrorOnceTheAttemptsAreUsed() {
-        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, 1);
+        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, 1, WORKER_ID);
         String claimId = claimedWithAnOldEnqueuedAt(claims);
 
         assertEquals(Optional.of(BookStatus.FAILED), claims.fail(1342, claimId, BookErrorCode.STORAGE_ERROR));
@@ -167,7 +171,7 @@ class MongoBookClaimsTest {
     }
 
     private MongoBookClaims claims() {
-        return new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS);
+        return new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID);
     }
 
     private Document state() {
