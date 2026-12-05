@@ -51,19 +51,19 @@ public final class ControlFactory {
     private ControlFactory() {
     }
 
-    public static SeedCommand seedCommand(Connections connections) {
+    public static SeedCommand seedCommand(TarantinoConfig config, Connections connections) {
         return new SeedCommand(new BookStates(connections.database())::create, downloadQueue(connections),
-                new TransitionLog(), Clock.systemUTC());
+                transitionLog(config), Clock.systemUTC());
     }
 
     /** The steps of the reconciliation in the order of SPEC §5.3. */
     public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections) {
         List<Runnable> steps = List.of(releaseExpiredDownloads(config, connections)::execute,
-                abandonExpiredBatches(connections)::execute,
-                resolveIndexingBooks(connections)::execute,
+                abandonExpiredBatches(config, connections)::execute,
+                resolveIndexingBooks(config, connections)::execute,
                 requeueLostMessages(config, connections)::execute,
                 deleteAbandonedPostings(config, connections)::execute,
-                reindexOutdatedBooks(connections)::execute,
+                reindexOutdatedBooks(config, connections)::execute,
                 switchGeneration(connections)::execute,
                 dropOldGenerations(config, connections)::execute);
         return new ReconcileCommand(steps, Clock.systemUTC());
@@ -89,31 +89,31 @@ public final class ControlFactory {
 
     private static ReleaseExpiredDownloadsCommand releaseExpiredDownloads(TarantinoConfig config, Connections connections) {
         return new ReleaseExpiredDownloadsCommand(new MongoDownloadLeases(connections.database(), config.maxAttempts()),
-                downloadQueue(connections), new TransitionLog(), Clock.systemUTC());
+                downloadQueue(connections), transitionLog(config), Clock.systemUTC());
     }
 
-    private static AbandonExpiredBatchesCommand abandonExpiredBatches(Connections connections) {
-        return new AbandonExpiredBatchesCommand(new MongoBatchLeases(connections.database()), new TransitionLog());
+    private static AbandonExpiredBatchesCommand abandonExpiredBatches(TarantinoConfig config, Connections connections) {
+        return new AbandonExpiredBatchesCommand(new MongoBatchLeases(connections.database()), transitionLog(config));
     }
 
-    private static ResolveIndexingBooksCommand resolveIndexingBooks(Connections connections) {
+    private static ResolveIndexingBooksCommand resolveIndexingBooks(TarantinoConfig config, Connections connections) {
         return new ResolveIndexingBooksCommand(new MongoIndexingBooks(connections.database()), indexQueue(connections),
-                new TransitionLog(), Clock.systemUTC());
+                transitionLog(config), Clock.systemUTC());
     }
 
     private static RequeueLostMessagesCommand requeueLostMessages(TarantinoConfig config, Connections connections) {
         return new RequeueLostMessagesCommand(queueSizes(connections),
                 new MongoLostMessages(connections.database(), config.requeue()), downloadQueue(connections),
-                indexQueue(connections), new TransitionLog(), Clock.systemUTC());
+                indexQueue(connections), transitionLog(config), Clock.systemUTC());
     }
 
     private static DeleteAbandonedPostingsCommand deleteAbandonedPostings(TarantinoConfig config, Connections connections) {
         return new DeleteAbandonedPostingsCommand(new MongoAbandonedBatches(connections.database(), config.gc()));
     }
 
-    private static ReindexOutdatedBooksCommand reindexOutdatedBooks(Connections connections) {
+    private static ReindexOutdatedBooksCommand reindexOutdatedBooks(TarantinoConfig config, Connections connections) {
         return new ReindexOutdatedBooksCommand(new MongoOutdatedBooks(connections.database()), indexQueue(connections),
-                new TransitionLog(), Clock.systemUTC());
+                transitionLog(config), Clock.systemUTC());
     }
 
     private static SwitchGenerationCommand switchGeneration(Connections connections) {
@@ -122,6 +122,10 @@ public final class ControlFactory {
 
     private static DropOldGenerationsCommand dropOldGenerations(TarantinoConfig config, Connections connections) {
         return new DropOldGenerationsCommand(new MongoOldGenerations(connections.database(), config.gc()));
+    }
+
+    private static TransitionLog transitionLog(TarantinoConfig config) {
+        return new TransitionLog(config.controlIdentity());
     }
 
     private static QueueSizes queueSizes(Connections connections) {

@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.common.model.WorkerIdentity;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,12 +23,13 @@ class TarantinoConfigTest {
         TarantinoConfig config = TarantinoConfig.from(Map.of("HOSTNAME", "n3"), TarantinoService.WORKER);
 
         assertEquals(new TarantinoConfig(7000, OptionalInt.empty(), "mongodb://localhost:27017", List.of("localhost:5701"),
-                "tarantino", Path.of("datalake"), Path.of("workload"), Optional.empty(), "sample_ids.txt", 8, 3, 100,
+                "tarantino", Path.of("datalake"), Path.of("workload"), Optional.empty(), "sample_ids.txt", 8, 3, 250,
                 Duration.ofSeconds(30), Duration.ofSeconds(60), Duration.ofSeconds(20), Duration.ofSeconds(30),
                 Duration.ofSeconds(120), Duration.ofSeconds(600), Duration.ofSeconds(600), Duration.ofSeconds(3600),
                 Duration.ofSeconds(5), "*", Optional.empty(), IndexDesign.LOCAL, "n3", "n3-w1", Optional.empty(),
                 List.of("crawler", "indexer", "query"), 5701, Duration.ofSeconds(10), Duration.ofSeconds(2), Duration.ofSeconds(10),
-                Duration.ofSeconds(5)), config);
+                Duration.ofSeconds(5), Optional.empty(), Duration.ofSeconds(2), Duration.ofSeconds(25), 2, Duration.ofSeconds(60),
+                QueueTake.TRANSACTIONAL, Duration.ofSeconds(120), Duration.ofSeconds(6), Duration.ofSeconds(2), 1, 8), config);
     }
 
     @Test
@@ -60,7 +62,9 @@ class TarantinoConfigTest {
             "TARANTINO_HEARTBEAT_SECONDS", "TARANTINO_RECONCILE_SECONDS", "TARANTINO_REQUEUE_SECONDS", "TARANTINO_GC_SECONDS",
             "TARANTINO_TMP_MAX_AGE_SECONDS", "TARANTINO_CLEANUP_SECONDS", "TARANTINO_SNAPSHOT_SECONDS", "TARANTINO_HAZELCAST_PORT",
             "TARANTINO_HAZELCAST_FAILURE_SECONDS", "TARANTINO_WORKER_HEARTBEAT_SECONDS", "TARANTINO_WORKER_TIMEOUT_SECONDS",
-            "TARANTINO_PEER_TIMEOUT_SECONDS"})
+            "TARANTINO_PEER_TIMEOUT_SECONDS", "TARANTINO_CHECK_SECONDS", "TARANTINO_READY_MAX_LAG_SECONDS",
+            "TARANTINO_DOCUMENT_REPLICAS", "TARANTINO_REPAIR_SECONDS", "TARANTINO_TAKE_TIMEOUT_SECONDS",
+            "TARANTINO_LEADER_LEASE_SECONDS", "TARANTINO_LEADER_HEARTBEAT_SECONDS", "TARANTINO_GRID_EXECUTOR_THREADS"})
     void rejectsAnyNumberThatIsNotAPositiveIntegerNamingItsVariable(String variable) {
         for (String value : List.of("0", "-5", "many", "1.5", "99999999999")) {
             assertInvalid(variable, Map.of(variable, value), TarantinoService.CRAWLER);
@@ -90,19 +94,65 @@ class TarantinoConfigTest {
     }
 
     @Test
+    void rollsBackATakeOnlyAfterABatchCouldHaveClosed() {
+        TarantinoConfig.from(Map.of("TARANTINO_TAKE_TIMEOUT_SECONDS", "31"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_TAKE_TIMEOUT_SECONDS", Map.of("TARANTINO_TAKE_TIMEOUT_SECONDS", "30"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void renewsTheLeadershipAtLeastThreeTimes() {
+        TarantinoConfig.from(Map.of("TARANTINO_LEADER_HEARTBEAT_SECONDS", "2"), TarantinoService.CONTROL);
+        assertInvalid("TARANTINO_LEADER_HEARTBEAT_SECONDS", Map.of("TARANTINO_LEADER_HEARTBEAT_SECONDS", "3"), TarantinoService.CONTROL);
+    }
+
+    @Test
+    void letsAMemberLeaveATaskTimeOutAndASnapshotRefreshBeforeASearchInstanceLags() {
+        TarantinoConfig.from(Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "17", "TARANTINO_SNAPSHOT_SECONDS", "2"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "16", "TARANTINO_SNAPSHOT_SECONDS", "2"),
+                TarantinoService.WORKER);
+        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "20", "TARANTINO_PEER_TIMEOUT_SECONDS", "6"),
+                TarantinoService.WORKER);
+    }
+
+    @Test
+    void takesFromZeroToSixGridBackups() {
+        assertEquals(0, TarantinoConfig.from(Map.of("TARANTINO_GRID_BACKUPS", "0"), TarantinoService.WORKER).gridBackups());
+        assertEquals(6, TarantinoConfig.from(Map.of("TARANTINO_GRID_BACKUPS", "6"), TarantinoService.WORKER).gridBackups());
+        for (String value : List.of("7", "-1", "one", "00")) {
+            assertInvalid("TARANTINO_GRID_BACKUPS", Map.of("TARANTINO_GRID_BACKUPS", value), TarantinoService.WORKER);
+        }
+    }
+
+    @Test
+    void readsTheQueueTakeInLowerCase() {
+        assertEquals(QueueTake.PLAIN,
+                TarantinoConfig.from(Map.of("TARANTINO_QUEUE_TAKE", " plain "), TarantinoService.WORKER).queueTake());
+        assertInvalid("TARANTINO_QUEUE_TAKE", Map.of("TARANTINO_QUEUE_TAKE", "PLAIN"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_QUEUE_TAKE", Map.of("TARANTINO_QUEUE_TAKE", "broker"), TarantinoService.WORKER);
+    }
+
+    @Test
     void seedsTheMirrorOnlyWhenThereIsOne() {
         assertInvalid("TARANTINO_CANDIDATES", Map.of("TARANTINO_CANDIDATES", "mirror"), TarantinoService.CONTROL);
     }
 
     @Test
-    void crashesOnlyAtAPointOfTheServiceBeingStarted() {
-        assertEquals(Optional.of(CrashPoint.AFTER_CLAIM),
-                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "after-claim"), TarantinoService.CRAWLER).crashAt());
+    void crashesOnlyAtAPointNamedWithItsRole() {
+        assertEquals(Optional.of(CrashPoint.CRAWLER_AFTER_DEQUEUE),
+                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "crawler:after-dequeue"), TarantinoService.WORKER).crashAt());
         assertEquals(Optional.of(CrashPoint.INDEXER_AFTER_DEQUEUE),
-                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.INDEXER).crashAt());
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-publish"), TarantinoService.CRAWLER);
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.CONTROL);
-        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "nowhere"), TarantinoService.INDEXER);
+                TarantinoConfig.from(Map.of("TARANTINO_CRASH_AT", "indexer:after-dequeue"), TarantinoService.WORKER).crashAt());
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "after-dequeue"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "crawler:after-publish"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_CRASH_AT", Map.of("TARANTINO_CRASH_AT", "query:after-dequeue"), TarantinoService.WORKER);
+    }
+
+    @Test
+    void namesTheNinePointsOfTheSpec() {
+        assertEquals(List.of("crawler:after-dequeue", "crawler:after-claim", "crawler:after-datalake-write",
+                        "crawler:after-replication", "crawler:after-downloaded", "indexer:after-dequeue",
+                        "indexer:during-batch-write", "indexer:after-publish", "indexer:after-mark"),
+                Arrays.stream(CrashPoint.values()).map(CrashPoint::variableValue).toList());
     }
 
     @Test
@@ -112,6 +162,13 @@ class TarantinoConfigTest {
 
         assertEquals(new WorkerIdentity("n2-w1", "n2"), config.identity());
         assertEquals("10.0.0.12", config.advertisedHost());
+    }
+
+    @Test
+    void namesAControlInstanceAfterItsNode() {
+        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_NODE", "n2"), TarantinoService.CONTROL);
+
+        assertEquals(new WorkerIdentity("control-n2", "n2"), config.controlIdentity());
     }
 
     @Test

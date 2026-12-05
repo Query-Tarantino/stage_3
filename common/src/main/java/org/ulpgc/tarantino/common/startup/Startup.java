@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.common.startup;
 import io.javalin.Javalin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.http.Dependency;
 import org.ulpgc.tarantino.common.http.TarantinoServer;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -31,14 +33,17 @@ public final class Startup {
 
     /**
      * Opens the HTTP port, creates the generation pointer (SPEC §5.1), waits for Hazelcast and returns the server. From here
-     * on, an exception that leaves the calling thread, the service's {@code main}, ends the process.
+     * on, an exception that leaves the calling thread, the service's {@code main}, ends the process, as a pointer of
+     * another design does.
      */
     public static Javalin start(TarantinoConfig config, Connections connections, List<Dependency> serviceDependencies,
                                 Consumer<Javalin> routes) {
         exitIfThisThreadFails(Runtime.getRuntime()::halt);
         List<Dependency> dependencies = Stream.concat(connections.dependencies().stream(), serviceDependencies.stream()).toList();
         Javalin app = TarantinoServer.start(config, dependencies, routes);
-        retry("create the generation pointer", () -> new IndexState(connections.database()).createPointer());
+        String deployedDesign = firstAnswer("create the generation pointer",
+                () -> new IndexState(connections.database()).createPointer(config.indexDesign()), RETRY_PAUSE);
+        requireDesign(config.indexDesign(), deployedDesign);
         waitFor(connections.broker().name(), connections.broker()::connected);
         return app;
     }
@@ -61,10 +66,23 @@ public final class Startup {
     }
 
     static void retry(String step, Runnable action, Duration pause) {
+        firstAnswer(step, () -> {
+            action.run();
+            return step;
+        }, pause);
+    }
+
+    static void requireDesign(IndexDesign design, String deployedDesign) {
+        if (!design.variableValue().equals(deployedDesign)) {
+            throw new IllegalStateException("The deployment runs design " + deployedDesign + ", not " + design.variableValue()
+                    + "; tear it down before starting the other design");
+        }
+    }
+
+    private static <T> T firstAnswer(String step, Supplier<T> action, Duration pause) {
         while (true) {
             try {
-                action.run();
-                return;
+                return action.get();
             } catch (RuntimeException e) {
                 LOGGER.warn("Could not {} yet, retrying in {} ms: {}", step, pause.toMillis(), e.getMessage());
                 pause(pause);

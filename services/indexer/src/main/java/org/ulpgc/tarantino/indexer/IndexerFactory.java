@@ -64,11 +64,16 @@ public final class IndexerFactory {
     private static IndexBatchCommand indexCommand(TarantinoConfig config, Connections connections) {
         MongoBatchStore batches = new MongoBatchStore(connections.database(), config.lease(), config.workerId());
         return new IndexBatchCommand(batches, new BookReader(documentReader(config, connections), tokenizer(config)),
-                new MongoIndexWriter(connections.database()), connections.broker().announcements()::publish, new TransitionLog(),
+                new MongoIndexWriter(connections.database()), connections.broker().announcements()::publish, new TransitionLog(config.identity()),
                 new CrashPoints(config.crashAt()), renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal));
     }
 
-    public static Consumer<Javalin> routes(Connections connections) {
+    /**
+     * The routes of {@code indexer} that any worker answers, whatever roles it runs (SPEC §6.1, §6.2 and §6.5). It takes the
+     * worker's configuration, as {@code CrawlerFactory.routes} does, because what {@code GET /index/status} reports depends
+     * on the design (SPEC §6.5).
+     */
+    public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
         IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()), new MongoIndexStatus(connections.database()));
         BookRoutes books = new BookRoutes(new BookStates(connections.database())::state, booksToIndex(connections), Clock.systemUTC());
         return app -> {
