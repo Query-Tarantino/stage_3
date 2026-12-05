@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -19,7 +20,7 @@ class LeaderPassCommandTest {
 
     @Test
     void aFollowerNeitherSeedsNorReconciles() {
-        new LeaderPassCommand(leadership, seed(), reconcile).execute();
+        new LeaderPassCommand(leadership, () -> true, seed(), reconcile).execute();
 
         assertEquals(List.of(), done);
     }
@@ -27,7 +28,7 @@ class LeaderPassCommandTest {
     @Test
     void aNewLeaderSeedsOnceAndThenReconcilesOnEveryPass() {
         leadership.follow(OptionalInt.of(1));
-        LeaderPassCommand pass = new LeaderPassCommand(leadership, seed(), reconcile);
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> true, seed(), reconcile);
 
         pass.execute();
         pass.execute();
@@ -37,7 +38,7 @@ class LeaderPassCommandTest {
 
     @Test
     void aLeaderSeedsAgainWhenItLeadsInANewTerm() {
-        LeaderPassCommand pass = new LeaderPassCommand(leadership, seed(), reconcile);
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> true, seed(), reconcile);
 
         leadership.follow(OptionalInt.of(1));
         pass.execute();
@@ -53,9 +54,22 @@ class LeaderPassCommandTest {
         List<Runnable> seedings = new ArrayList<>(List.of(() -> {
             throw new IllegalStateException("MongoDB does not answer");
         }, () -> done.add("seed")));
-        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> seedings.removeFirst().run(), reconcile);
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> true, () -> seedings.removeFirst().run(), reconcile);
 
         pass.execute();
+        pass.execute();
+
+        assertEquals(List.of("seed", "reconcile"), done);
+    }
+
+    @Test
+    void aLeaderWhoseLeaseExpiredSinceItsLastBeatDoesNotSeedUntilItHoldsTheLeaseAgain() {
+        leadership.follow(OptionalInt.of(1));
+        AtomicBoolean holdsTheLease = new AtomicBoolean(false);
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, holdsTheLease::get, seed(), reconcile);
+
+        pass.execute();
+        holdsTheLease.set(true);
         pass.execute();
 
         assertEquals(List.of("seed", "reconcile"), done);

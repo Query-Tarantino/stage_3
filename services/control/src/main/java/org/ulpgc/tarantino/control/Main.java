@@ -40,7 +40,7 @@ public class Main {
         Startup.retry("create the leader lease", lease::create);
         List<Integer> candidates = ControlFactory.candidates(config);
         Leadership leadership = new Leadership();
-        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> seed(config, connections, candidates), reconcile);
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, lease::held, () -> seed(config, connections, candidates), reconcile);
         ScheduledExecutorService reconciliation = scheduleOnOneThread(config, pass, ControlFactory.cleanDatalakeCommand(config));
         beatOnItsOwnThread(config, new LeadershipCommand(lease, leadership, new LeaderLog(config.controlIdentity()),
                 () -> reconciliation.execute(WorkerThreads.exitingIfItDies(pass::execute))));

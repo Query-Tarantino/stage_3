@@ -5,10 +5,13 @@ import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.control.model.Leadership;
 
 import java.util.OptionalInt;
+import java.util.function.BooleanSupplier;
 
 /**
  * One pass of the leader on the thread {@code reconciliation} (SPEC §5.3): the seeding, once in each term it leads,
- * and then the reconciliation. A follower does nothing, and a seeding that fails is tried again on the next pass.
+ * and then the reconciliation. A follower does nothing. The seeding starts only while this instance still holds the
+ * lease by the server's clock, as each reconciliation step does, and one that fails or does not start is tried again
+ * on the next pass.
  */
 public class LeaderPassCommand {
 
@@ -16,12 +19,14 @@ public class LeaderPassCommand {
     private static final int NO_TERM = 0;
 
     private final Leadership leadership;
+    private final BooleanSupplier leading;
     private final Runnable seed;
     private final ReconcileCommand reconcile;
     private int seededTerm = NO_TERM;
 
-    public LeaderPassCommand(Leadership leadership, Runnable seed, ReconcileCommand reconcile) {
+    public LeaderPassCommand(Leadership leadership, BooleanSupplier leading, Runnable seed, ReconcileCommand reconcile) {
         this.leadership = leadership;
+        this.leading = leading;
         this.seed = seed;
         this.reconcile = reconcile;
     }
@@ -37,6 +42,9 @@ public class LeaderPassCommand {
     private boolean seededIn(int term) {
         if (term == seededTerm) {
             return true;
+        }
+        if (!leading.getAsBoolean()) {
+            return false;
         }
         try {
             seed.run();
