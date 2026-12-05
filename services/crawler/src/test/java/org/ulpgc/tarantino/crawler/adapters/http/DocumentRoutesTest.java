@@ -20,6 +20,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +90,46 @@ class DocumentRoutesTest {
         assertTrue(datalake.read(1342).isEmpty());
     }
 
+    @Test
+    void servesThisNodesCopyWithTheDigestOfItsFiles() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+
+        HttpResponse<String> response = get("/internal/documents/1342");
+
+        assertEquals(200, response.statusCode());
+        assertEquals(json(Map.of("book_id", 1342, "header", PRIDE.header(), "body", PRIDE.body(), "sha256", PRIDE_SHA256)), json(response.body()));
+    }
+
+    @Test
+    void servesTheDigestOfTheFilesAsTheyAreNotTheOneTheyWereStoredWith() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+        Files.writeString(root.resolve("1/1342.body.txt"), "damaged");
+
+        HttpResponse<String> response = get("/internal/documents/1342");
+
+        assertEquals(new BookText(1342, PRIDE.header(), "damaged").sha256(), json(response.body()).get("sha256").asText());
+    }
+
+    @Test
+    void servesOnlyTheDigestAndSizeOfThisNodesCopy() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+
+        HttpResponse<String> response = get("/internal/documents/1342/digest");
+
+        assertEquals(200, response.statusCode());
+        assertEquals(json(Map.of("book_id", 1342, "node", "n3", "sha256", PRIDE_SHA256, "bytes", PRIDE_BYTES)), json(response.body()));
+    }
+
+    @Test
+    void answersBookNotFoundForADocumentThisNodeDoesNotHold() throws IOException, InterruptedException {
+        for (String path : List.of("/internal/documents/1342", "/internal/documents/1342/digest")) {
+            HttpResponse<String> response = get(path);
+
+            assertEquals(404, response.statusCode());
+            assertEquals("BOOK_NOT_FOUND", json(response.body()).get("code").asText());
+        }
+    }
+
     private static void assertInvalid(String parameter, HttpResponse<String> response) throws IOException {
         JsonNode problem = json(response.body());
         assertEquals(400, response.statusCode());
@@ -100,6 +141,11 @@ class DocumentRoutesTest {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/internal/documents/" + bookId))
                 .PUT(HttpRequest.BodyPublishers.ofString(body))
                 .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + path)).GET().build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 

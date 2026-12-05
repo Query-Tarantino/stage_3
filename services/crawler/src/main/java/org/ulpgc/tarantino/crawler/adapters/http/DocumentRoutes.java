@@ -11,7 +11,8 @@ import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
 /**
  * The documents of this node (SPEC §4.6 and §6.8): another node sends a copy with {@code PUT}, which is checked against
- * its digest before anything is written.
+ * its digest before anything is written, and reads this node's copy, or only its digest, with {@code GET}. The digest
+ * served is always computed from the files as they are.
  */
 public class DocumentRoutes {
 
@@ -30,6 +31,8 @@ public class DocumentRoutes {
 
     public void register(Javalin app) {
         app.put(DOCUMENT, this::store);
+        app.get(DOCUMENT, this::copy);
+        app.get(DOCUMENT + "/digest", this::digest);
     }
 
     /** Writes the copy only if its digest is the one of its content, and answers {@code 201} also when the node already had it. */
@@ -41,7 +44,26 @@ public class DocumentRoutes {
             throw new ProblemException(ProblemCode.INVALID_PARAMETER, SHA256, "sha256 is not the digest of the header and body");
         }
         datalake.save(document);
-        context.status(HttpStatus.CREATED).json(new NodeDigest(bookId, node, document.sha256(), document.bytes()));
+        context.status(HttpStatus.CREATED).json(digestOf(document));
+    }
+
+    private void copy(Context context) {
+        BookText document = stored(context);
+        context.json(new DocumentCopy(document.bookId(), document.header(), document.body(), document.sha256()));
+    }
+
+    private void digest(Context context) {
+        context.json(digestOf(stored(context)));
+    }
+
+    private BookText stored(Context context) {
+        int bookId = BookIds.parse(context.pathParam(BookIds.PARAMETER));
+        return datalake.read(bookId)
+                .orElseThrow(() -> new ProblemException(ProblemCode.BOOK_NOT_FOUND, "Node " + node + " does not hold book " + bookId));
+    }
+
+    private NodeDigest digestOf(BookText document) {
+        return new NodeDigest(document.bookId(), node, document.sha256(), document.bytes());
     }
 
     private static String required(String parameter, String value) {
@@ -52,6 +74,9 @@ public class DocumentRoutes {
     }
 
     private record CopyRequest(String header, String body, String sha256) {
+    }
+
+    private record DocumentCopy(int bookId, String header, String body, String sha256) {
     }
 
     private record NodeDigest(int bookId, String node, String sha256, int bytes) {
