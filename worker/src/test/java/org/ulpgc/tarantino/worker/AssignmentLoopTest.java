@@ -73,6 +73,31 @@ class AssignmentLoopTest {
     }
 
     @Test
+    void aRoleThatFinishesItsChangeWithinTheCallStillLeavesALinePerChange() {
+        AssignmentLoop loop = registeredLoop();
+        indexer.finishesWithinTheCall = true;
+
+        loop.run();
+        assign(List.of(), 2);
+        loop.run();
+
+        assertEquals(List.of("indexer STOPPED STARTING 1", "indexer STARTING ACTIVE 1", "indexer ACTIVE STOPPING 2",
+                "indexer STOPPING STOPPED 2"), lines);
+    }
+
+    @Test
+    void aRoleThatFailsToStartLeavesItsTwoLinesAndTheOtherRolesStillFollowTheAssignment() {
+        AssignmentLoop loop = registeredLoop();
+        crawler.failsToStart = true;
+        assign(List.of(RoleNames.CRAWLER, RoleNames.INDEXER), 2);
+
+        loop.run();
+
+        assertEquals(List.of("start"), indexer.calls);
+        assertEquals(List.of("crawler STOPPED STARTING 2", "crawler STARTING STOPPED 2", "indexer STOPPED STARTING 2"), lines);
+    }
+
+    @Test
     void aRoleThatIsStillStartingIsNotStartedAgain() {
         AssignmentLoop loop = registeredLoop();
 
@@ -162,12 +187,17 @@ class AssignmentLoopTest {
         return MongoDatabases.database(mongo.uri());
     }
 
-    /** A role that records its calls and stays starting or stopping until the test finishes that change. */
+    /**
+     * A role that records its calls and stays starting or stopping until the test finishes that change, unless it
+     * finishes it within the call, or fails to start and is stopped again when the call returns.
+     */
     private static final class FakeRole implements Role {
 
         private final String name;
         private final List<String> calls = new ArrayList<>();
         private RoleState state = RoleState.STOPPED;
+        private boolean finishesWithinTheCall;
+        private boolean failsToStart;
 
         private FakeRole(String name) {
             this.name = name;
@@ -182,17 +212,29 @@ class AssignmentLoopTest {
         public void start() {
             calls.add("start");
             state = RoleState.STARTING;
+            if (failsToStart) {
+                state = RoleState.STOPPED;
+                throw new IllegalStateException("MongoDB does not answer");
+            }
+            finishWithinTheCall();
         }
 
         @Override
         public void stop() {
             calls.add("stop");
             state = RoleState.STOPPING;
+            finishWithinTheCall();
         }
 
         @Override
         public RoleState state() {
             return state;
+        }
+
+        private void finishWithinTheCall() {
+            if (finishesWithinTheCall) {
+                finish();
+            }
         }
 
         void finish() {

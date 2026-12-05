@@ -21,8 +21,13 @@ import java.util.stream.Collectors;
 /**
  * One beat of the thread {@code assignment} (SPEC §13.2): “Beat as a worker” with the roles that are {@code ACTIVE},
  * then start each assigned role that is {@code STOPPED} and stop each unassigned one that is {@code ACTIVE}, leaving a
- * role that is starting or stopping to the next beat, and write a {@code role} line for each change of state since the
- * last beat. If MongoDB does not answer, the roles keep running as they are.
+ * role that is starting or stopping to the next beat. If MongoDB does not answer, the roles keep running as they are,
+ * and a role that fails to start or stop does not keep the others from following the assignment.
+ * <p>
+ * Each change of state leaves its own {@code role} line (SPEC §4.8 and §13.3). A start always passes through
+ * {@code STARTING} and a stop through {@code STOPPING}, so the loop writes those lines as soon as {@code start()} or
+ * {@code stop()} returns, followed by the state the role reached during the call. What a role finishes later on its own
+ * thread is one more change, which the end of each beat writes.
  */
 final class AssignmentLoop implements Runnable {
 
@@ -76,22 +81,34 @@ final class AssignmentLoop implements Runnable {
         roles.forEach((name, role) -> follow(role, assignment.roles().contains(name)));
     }
 
-    private static void follow(Role role, boolean assigned) {
+    private void follow(Role role, boolean assigned) {
         if (assigned && role.state() == RoleState.STOPPED) {
-            role.start();
+            change(role, role::start, RoleState.STARTING);
         } else if (!assigned && role.state() == RoleState.ACTIVE) {
-            role.stop();
+            change(role, role::stop, RoleState.STOPPING);
         }
     }
 
+    private void change(Role role, Runnable startOrStop, RoleState passedThrough) {
+        try {
+            startOrStop.run();
+        } catch (RuntimeException e) {
+            LOGGER.warn("Role {} did not carry out assignment {}, the next beat tries again: {}", role.name(), assignmentNumber,
+                    e.getMessage());
+        }
+        writeRoleLine(role.name(), passedThrough);
+        writeRoleLine(role.name(), role.state());
+    }
+
     private void writeRoleLines() {
-        roles.forEach((name, role) -> {
-            RoleState now = role.state();
-            RoleState before = lastSeen.put(name, now);
-            if (before != now) {
-                log.write(name, before, now, assignmentNumber);
-            }
-        });
+        roles.forEach((name, role) -> writeRoleLine(name, role.state()));
+    }
+
+    private void writeRoleLine(String name, RoleState now) {
+        RoleState before = lastSeen.put(name, now);
+        if (before != now) {
+            log.write(name, before, now, assignmentNumber);
+        }
     }
 
     private List<String> activeRoles() {
