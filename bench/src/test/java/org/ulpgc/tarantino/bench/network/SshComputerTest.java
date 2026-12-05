@@ -21,6 +21,17 @@ class SshComputerTest {
     }
 
     @Test
+    void namesTheServerContainerSoItCanBeRemovedWhenTheServerHasToBeEnded() {
+        SshComputer node = new SshComputer("n2", "10.0.0.12", IMAGE, command -> "");
+
+        assertEquals(List.of("ssh", "-n", "-o", "BatchMode=yes", "10.0.0.12",
+                        "docker run --rm --name tarantino-network-server --network host " + IMAGE + " network-server 7099"),
+                node.command(List.of("--name", SshComputer.SERVER_CONTAINER), "network-server", "7099"));
+        assertEquals(List.of("ssh", "-n", "-o", "BatchMode=yes", "10.0.0.12", "docker rm -f tarantino-network-server"),
+                node.removeServerCommand());
+    }
+
+    @Test
     void readsTheMeasureFromTheLastLineTheClientPrinted() {
         List<List<String>> ran = new ArrayList<>();
         SshComputer node = new SshComputer("n1", "10.0.0.11", IMAGE, command -> {
