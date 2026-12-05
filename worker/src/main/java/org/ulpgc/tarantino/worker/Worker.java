@@ -13,7 +13,6 @@ import org.ulpgc.tarantino.common.mongo.WorkerRegistry;
 import org.ulpgc.tarantino.common.operations.RoleLog;
 import org.ulpgc.tarantino.common.roles.Role;
 import org.ulpgc.tarantino.common.roles.RoleNames;
-import org.ulpgc.tarantino.common.roles.RoleState;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
@@ -21,7 +20,6 @@ import org.ulpgc.tarantino.crawler.CrawlerFactory;
 import org.ulpgc.tarantino.indexer.IndexerFactory;
 
 import java.time.Duration;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -42,21 +40,21 @@ public final class Worker implements AutoCloseable {
     private static final int JAVALIN_MAX_THREADS = 250;
     private static final int BATCH_LOOPS = 1;
 
-    private static final Duration STOP_POLL = Duration.ofMillis(100);
-
     private final EmbeddedMember member;
     private final Javalin app;
     private final Map<String, Role> roles;
     private final AssignmentLoop assignment;
     private final ScheduledExecutorService assignmentThread;
+    private final Duration stopWithin;
 
     private Worker(EmbeddedMember member, Javalin app, Map<String, Role> roles, AssignmentLoop assignment,
-                   ScheduledExecutorService assignmentThread) {
+                   ScheduledExecutorService assignmentThread, Duration stopWithin) {
         this.member = member;
         this.app = app;
         this.roles = roles;
         this.assignment = assignment;
         this.assignmentThread = assignmentThread;
+        this.stopWithin = stopWithin;
     }
 
     /**
@@ -75,19 +73,18 @@ public final class Worker implements AutoCloseable {
         WorkerRegistration registration = registration(config);
         Startup.retry("register the worker", () -> registry.register(registration));
         AssignmentLoop assignment = new AssignmentLoop(registry, registration, roles, new RoleLog(config.identity()));
-        return new Worker(member, app, roles, assignment, beating(config, assignment));
+        return new Worker(member, app, roles, assignment, beating(config, assignment), config.lease());
     }
 
     /**
-     * Stops assigning, so no beat starts a role again, stops the roles and keeps beating until they are stopped. A last
-     * beat on the thread {@code assignment} reports them stopped and writes their lines; then the port closes and the
-     * member leaves the cluster.
+     * Stops assigning, so no beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS}
+     * for them. A last beat on the thread {@code assignment} reports them stopped and writes their lines, and that thread
+     * ends; then the port closes and the member leaves the cluster.
      */
     @Override
     public void close() {
         assignment.stopAssigning();
-        roles.values().forEach(Role::stop);
-        awaitStopped(roles.values());
+        RoleStops.stopAll(roles.values(), stopWithin);
         lastBeat();
         app.stop();
         member.shutdown();
@@ -101,18 +98,18 @@ public final class Worker implements AutoCloseable {
         } catch (ExecutionException e) {
             LOGGER.warn("The last beat of the worker failed: {}", e.getMessage());
         } finally {
-            assignmentThread.shutdownNow();
+            endAssignmentThread();
         }
     }
 
-    private static void awaitStopped(Collection<Role> roles) {
-        while (roles.stream().anyMatch(role -> role.state() != RoleState.STOPPED)) {
-            try {
-                Thread.sleep(STOP_POLL);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+    private void endAssignmentThread() {
+        assignmentThread.shutdownNow();
+        try {
+            if (!assignmentThread.awaitTermination(stopWithin.toMillis(), TimeUnit.MILLISECONDS)) {
+                LOGGER.warn("The thread {} did not end within {} s", ASSIGNMENT_THREAD, stopWithin.toSeconds());
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
