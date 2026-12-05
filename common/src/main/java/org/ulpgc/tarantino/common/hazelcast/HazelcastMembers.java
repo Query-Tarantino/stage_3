@@ -26,9 +26,9 @@ import java.util.List;
  * TCP/IP without multicast, announces {@code TARANTINO_ADVERTISE_HOST} and {@code TARANTINO_HAZELCAST_PORT}, keeps one
  * synchronous backup of each queue on another node, and is removed from the cluster after
  * {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat, which goes every two seconds. Hazelcast's own
- * shutdown hook is off: the worker's hook stops the roles first, so the indexer can finish the batch it is writing. In design {@code grid} it also holds the index maps, with
- * {@code TARANTINO_GRID_BACKUPS} synchronous backups and no indexes, runs the executor {@code tarantino-query} and logs
- * its migrations and lost partitions.
+ * shutdown hook is off: the worker's hook stops the roles first, so the indexer can finish the batch it is writing. In
+ * design {@code grid} it also holds the index maps, with {@code TARANTINO_GRID_BACKUPS} synchronous backups and no
+ * indexes, runs the executor {@code tarantino-query} and logs its migrations and lost partitions.
  */
 public final class HazelcastMembers {
 
