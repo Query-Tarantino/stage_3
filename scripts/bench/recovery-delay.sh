@@ -6,14 +6,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 readonly BENCH_JAR=bench/target/bench-1.0-SNAPSHOT.jar
 readonly RUNS_DIR=benchmarks/runs
 readonly WRONG_USAGE=2
+readonly STAGE_2_RUN=20261106-073911-recovery-delay-c1376c7
 
 state_hypotheses() {
-    echo "Machine: the official one, 24 hardware threads, 8 P cores and 16 E cores"
-    echo "Input: recovery runs of rows 04 and 05, with recovery.env: TARANTINO_REQUEUE_SECONDS=10, TARANTINO_RECONCILE_SECONDS=3"
-    echo "H1: in hazelcast and activemq, requeue_delay falls between 7 and 13 s"
-    echo "H2: reclaim_delay minus requeue_delay has a median under 1.5 s"
-    echo "H3: in activemq-persistent there is no requeue and reclaim_delay stays under 10 s"
-    echo "H4: in orchestrator, requeue_delay (dispatching again) falls between 10 and 10.4 s, REQUEUE plus up to two ticks"
+    echo "Input: the runs of scripts/bench/queue-take.sh with both takes, rows 05 and 06 of SPEC 8.2 five times each, with scripts/recovery/recovery.env: TARANTINO_REQUEUE_SECONDS=10, TARANTINO_RECONCILE_SECONDS=3 and TARANTINO_HAZELCAST_FAILURE_SECONDS at its default, 10"
+    echo "Each take's own hypotheses open its queue-take runs; these compare the two takes with each other and with Stage 2's run $STAGE_2_RUN, whose rows 04 and 05 are rows 05 and 06 here"
+    echo "H1: in both rows the median reclaim_delay is lower with transactional than with plain"
+    echo "H2: control requeues a smaller share of the books a crash left behind with transactional than with plain, where it requeues every one"
+    echo "H3: with transactional, the median reclaim_delay of each row is under 5 s, near Stage 2's activemq-persistent (3.8 and 5.0 s), the other take that gave a dead consumer's messages back"
+    echo "H4: with plain, the median requeue_delay of each row is within 2 s of Stage 2's hazelcast (11.8 and 11.7 s), which took its messages the same way"
 }
 
 main() {
