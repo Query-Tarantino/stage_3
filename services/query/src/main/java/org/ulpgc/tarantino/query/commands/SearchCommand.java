@@ -3,6 +3,9 @@ package org.ulpgc.tarantino.query.commands;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
+import org.ulpgc.tarantino.query.model.PostingsFetch;
+import org.ulpgc.tarantino.query.model.SearchContext;
+import org.ulpgc.tarantino.query.model.SearchOutcome;
 import org.ulpgc.tarantino.query.model.SearchQuery;
 import org.ulpgc.tarantino.query.model.SearchResponse;
 import org.ulpgc.tarantino.query.model.SearchResult;
@@ -22,8 +25,12 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Executes a search over an immutable snapshot using TF-IDF ranking (SPEC §7). */
+/**
+ * Executes a search over an immutable snapshot using TF-IDF ranking (SPEC §7 and §11.1). Both index designs run these
+ * exact steps through {@link PostingsReader} and {@link MetadataReader}; filters run in memory on {@link Snapshot}.
+ */
 public class SearchCommand {
+
     private static final Logger LOGGER = LoggerFactory.getLogger(SearchCommand.class);
     private static final Comparator<ScoredBook> RANKING = Comparator
             .comparingDouble(ScoredBook::score).reversed()
@@ -40,31 +47,33 @@ public class SearchCommand {
     }
 
     public SearchResponse execute(Snapshot snapshot, SearchQuery query) {
+        return execute(snapshot, query, SearchContext.untraced("-"), "-").response();
+    }
+
+    public SearchOutcome execute(Snapshot snapshot, SearchQuery query, SearchContext context, String localWorkerId) {
         List<String> terms = tokenizer.distinctTerms(query.q());
         if (terms.isEmpty() || snapshot.bookCount() == 0) {
-            return nothingFound(query);
+            return new SearchOutcome(nothingFound(query), snapshot.indexVersion(), List.of(localWorkerId));
         }
         Optional<Set<Integer>> filteredIds = filteredIds(snapshot, query);
         if (filteredIds.filter(Set::isEmpty).isPresent()) {
-            return nothingFound(query);
+            return new SearchOutcome(nothingFound(query), snapshot.indexVersion(), List.of(localWorkerId));
         }
-        Map<String, Map<Integer, Integer>> index = booksByTerm(
-                postings.postings(snapshot.generation(), terms, snapshot.batchIds()));
+        PostingsFetch fetched = postings.fetch(snapshot.generation(), terms, snapshot.batchIds(), context);
+        List<String> computedBy = fetched.computedBy().isEmpty() ? List.of(localWorkerId) : fetched.computedBy();
+        Map<String, Map<Integer, Integer>> index = booksByTerm(fetched.postings());
         if (!index.keySet().containsAll(terms)) {
-            return nothingFound(query);
+            return new SearchOutcome(nothingFound(query), snapshot.indexVersion(), computedBy);
         }
         List<ScoredBook> ranked = rank(intersection(terms, index, filteredIds), terms, index, snapshot.bookCount());
-        return response(query, ranked, page(snapshot, query, ranked));
+        return new SearchOutcome(response(query, ranked, page(snapshot, query, ranked)), snapshot.indexVersion(), computedBy);
     }
 
-    private Optional<Set<Integer>> filteredIds(Snapshot snapshot, SearchQuery query) {
+    private static Optional<Set<Integer>> filteredIds(Snapshot snapshot, SearchQuery query) {
         if (!query.hasFilters()) {
             return Optional.empty();
         }
-        Set<Integer> filteredIds = new HashSet<>(metadata.matchingBookIds(
-                snapshot.generation(), query.authorTerms(), query.language(), query.year()));
-        filteredIds.retainAll(snapshot.bookIds());
-        return Optional.of(filteredIds);
+        return Optional.of(snapshot.matchingBookIds(query.authorTerms(), query.language(), query.year()));
     }
 
     private static List<ScoredBook> rank(
