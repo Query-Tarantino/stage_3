@@ -10,6 +10,7 @@ import org.ulpgc.tarantino.common.model.BookTask;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 import org.ulpgc.tarantino.crawler.ports.DownloadQueue;
 
@@ -69,7 +70,7 @@ class DownloadWorkerTest {
 
     private DownloadWorker worker(Consumer<CrashPoint> crashPoints) {
         DownloadBookCommand download = new DownloadBookCommand(new RecordingClaims(),
-                new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), task -> {
+                new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), "n1", task -> {
         }, task -> {
         }, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(), crashPoints, new RecordedLease()::start);
         return new DownloadWorker(oneMessageThenStop(), download, crashPoints);
@@ -108,7 +109,7 @@ class DownloadWorkerTest {
         }
 
         @Override
-        public boolean finish(int bookId, String claimId) {
+        public boolean finish(int bookId, String claimId, DownloadedDocument document) {
             return false;
         }
 

@@ -52,7 +52,7 @@ public final class CrawlerFactory {
     private static DownloadBookCommand downloadCommand(TarantinoConfig config, MongoBookClaims claims, TaskQueue downloads,
                                                        TaskQueue indexing, Consumer<CrashPoint> crashPoints) {
         Function<BooleanSupplier, Lease> heartbeats = renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal);
-        return new DownloadBookCommand(claims, ingestCommand(config), downloads, indexing, new TransitionLog(config.identity()), Clock.systemUTC(),
+        return new DownloadBookCommand(claims, ingestCommand(config), config.node(), downloads, indexing, new TransitionLog(config.identity()), Clock.systemUTC(),
                 crashPoints, heartbeats);
     }
 

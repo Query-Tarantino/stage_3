@@ -9,6 +9,7 @@ import org.ulpgc.tarantino.common.model.BookTask;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
@@ -55,6 +56,16 @@ class DownloadBookCommandTest {
         assertTrue(Files.exists(datalake.resolve("1/1342.body.txt")));
         assertEquals(Set.of(1342), claims.finished);
         assertEquals(List.of(new BookTask(1342, NOW)), indexQueue);
+    }
+
+    @Test
+    void finishesTheDownloadWithThisNodeAndTheDocumentsDigestAndSize() {
+        claims.queued.add(1342);
+
+        command(bookId -> RAW).execute(TASK);
+
+        assertEquals(List.of(new DownloadedDocument(List.of("n1"), "3883cd162f1449db7e8fe731d35f3a52d0913fab023b94030885fb651cef3fe0", 30)),
+                claims.documents);
     }
 
     @Test
@@ -218,7 +229,7 @@ class DownloadBookCommandTest {
 
     private DownloadBookCommand command(BookDownloader downloader, Consumer<CrashPoint> crashPoints) {
         IngestBookCommand ingest = new IngestBookCommand(downloader, new BatchBasedDatalakeAdapter(datalake));
-        return new DownloadBookCommand(claims, ingest, downloadQueue::add, indexQueue::add, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
+        return new DownloadBookCommand(claims, ingest, "n1", downloadQueue::add, indexQueue::add, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
                 Clock.fixed(NOW, ZoneOffset.UTC), crashPoints, lease::start);
     }
 
@@ -243,6 +254,7 @@ class DownloadBookCommandTest {
 
         private final Set<Integer> queued = new HashSet<>();
         private final Set<Integer> finished = new HashSet<>();
+        private final List<DownloadedDocument> documents = new ArrayList<>();
         private final List<BookErrorCode> failures = new ArrayList<>();
         private final List<String> renewals = new ArrayList<>();
         private BookStatus failedDownloadsEnd = BookStatus.QUEUED;
@@ -261,11 +273,15 @@ class DownloadBookCommandTest {
         }
 
         @Override
-        public boolean finish(int bookId, String claimId) {
+        public boolean finish(int bookId, String claimId, DownloadedDocument document) {
             if (mongoDown) {
                 throw new IllegalStateException("Mongo does not answer");
             }
-            return !leaseLost && ("claim-" + bookId).equals(claimId) && finished.add(bookId);
+            boolean matched = !leaseLost && ("claim-" + bookId).equals(claimId) && finished.add(bookId);
+            if (matched) {
+                documents.add(document);
+            }
+            return matched;
         }
 
         @Override

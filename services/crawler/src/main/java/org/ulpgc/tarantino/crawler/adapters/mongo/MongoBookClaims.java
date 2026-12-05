@@ -11,6 +11,7 @@ import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 
 import java.time.Duration;
@@ -21,13 +22,16 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ATTEMPTS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.BYTES;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.CLAIM_ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.DOWNLOADED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ENQUEUED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LAST_ERROR;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.LOCATIONS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.OWNER;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.SHA256;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.UPDATED_AT;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
@@ -79,8 +83,11 @@ public class MongoBookClaims implements BookClaims {
     }
 
     @Override
-    public boolean finish(int bookId, String claimId) {
+    public boolean finish(int bookId, String claimId, DownloadedDocument document) {
         Document change = new Document(STATUS, BookStatus.DOWNLOADED.name())
+                .append(LOCATIONS, document.locations())
+                .append(SHA256, document.sha256())
+                .append(BYTES, document.bytes())
                 .append(DOWNLOADED_AT, NOW)
                 .append(ENQUEUED_AT, NOW)
                 .append(UPDATED_AT, NOW)

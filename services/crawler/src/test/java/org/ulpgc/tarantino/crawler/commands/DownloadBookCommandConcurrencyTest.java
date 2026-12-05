@@ -23,6 +23,7 @@ import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoBookClaims;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
@@ -112,7 +113,7 @@ class DownloadBookCommandConcurrencyTest {
         new BookStates(database()).create(1342);
         BookClaims claims = new CountedClaims(new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID));
         IngestBookCommand ingest = new IngestBookCommand(downloader, new BatchBasedDatalakeAdapter(datalake));
-        return new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(),
+        return new DownloadBookCommand(claims, ingest, "n1", downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(),
                 point -> {
                 }, renewal -> new RecordedLease().start(renewal));
     }
@@ -164,8 +165,8 @@ class DownloadBookCommandConcurrencyTest {
         }
 
         @Override
-        public boolean finish(int bookId, String claimId) {
-            return claims.finish(bookId, claimId);
+        public boolean finish(int bookId, String claimId, DownloadedDocument document) {
+            return claims.finish(bookId, claimId, document);
         }
 
         @Override

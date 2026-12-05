@@ -10,19 +10,22 @@ import org.ulpgc.tarantino.common.operations.Lease;
 import org.ulpgc.tarantino.common.operations.Transition;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.model.ClaimedBook;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 import org.ulpgc.tarantino.crawler.ports.TaskQueue;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * One message of {@code books-to-download} (SPEC §5.1): it claims the book, ingests it and, once the download is
- * finished, enqueues it in {@code books-to-index}. A failed download goes back to {@code books-to-download} only if
- * “Fail a download” leaves it {@code QUEUED}. A message whose claim fails is a duplicate or stale and is dropped.
+ * One message of {@code books-to-download} (SPEC §5.1): it claims the book, ingests it on this worker's node and, once
+ * “Finish a download” records the node with the document's digest and size, enqueues it in {@code books-to-index}. A
+ * failed download goes back to {@code books-to-download} only if “Fail a download” leaves it {@code QUEUED}. A message
+ * whose claim fails is a duplicate or stale and is dropped.
  * While it holds the book, a heartbeat renews its lease with “Renew a book”, and once the lease is lost the book is
  * dropped before its next write. It passes the crawler's crash points of SPEC §8 on the way.
  */
@@ -32,6 +35,7 @@ public class DownloadBookCommand {
 
     private final BookClaims claims;
     private final IngestBookCommand ingest;
+    private final String node;
     private final TaskQueue downloadQueue;
     private final TaskQueue indexQueue;
     private final TransitionLog log;
@@ -39,11 +43,12 @@ public class DownloadBookCommand {
     private final Consumer<CrashPoint> crashPoints;
     private final Function<BooleanSupplier, Lease> heartbeats;
 
-    public DownloadBookCommand(BookClaims claims, IngestBookCommand ingest, TaskQueue downloadQueue, TaskQueue indexQueue,
+    public DownloadBookCommand(BookClaims claims, IngestBookCommand ingest, String node, TaskQueue downloadQueue, TaskQueue indexQueue,
                                TransitionLog log, Clock clock, Consumer<CrashPoint> crashPoints,
                                Function<BooleanSupplier, Lease> heartbeats) {
         this.claims = claims;
         this.ingest = ingest;
+        this.node = node;
         this.downloadQueue = downloadQueue;
         this.indexQueue = indexQueue;
         this.log = log;
@@ -77,11 +82,11 @@ public class DownloadBookCommand {
             return;
         }
         crashPoints.accept(CrashPoint.CRAWLER_AFTER_DATALAKE_WRITE);
-        finish(bookId, claimId, lease);
+        finish(bookId, claimId, DownloadedDocument.on(List.of(node), result.document()), lease);
     }
 
-    private void finish(int bookId, String claimId, Lease lease) {
-        if (dropped(bookId, lease) || !claims.finish(bookId, claimId)) {
+    private void finish(int bookId, String claimId, DownloadedDocument document, Lease lease) {
+        if (dropped(bookId, lease) || !claims.finish(bookId, claimId, document)) {
             return;
         }
         log.write(Transition.book(bookId, BookStatus.DOWNLOADING, BookStatus.DOWNLOADED));

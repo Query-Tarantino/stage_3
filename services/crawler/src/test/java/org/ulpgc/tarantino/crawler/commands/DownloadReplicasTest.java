@@ -112,7 +112,7 @@ class DownloadReplicasTest {
     private Stream<Thread> startReplica() {
         MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID);
         IngestBookCommand ingest = new IngestBookCommand(DownloadReplicasTest::gutenbergText, new BatchBasedDatalakeAdapter(datalake));
-        DownloadBookCommand download = new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
+        DownloadBookCommand download = new DownloadBookCommand(claims, ingest, "n1", downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
                 Clock.systemUTC(), point -> {
                 }, renewal -> LeaseHeartbeat.start(HEARTBEAT, renewal));
         DownloadWorker worker = new DownloadWorker(downloads::poll, download, point -> {
