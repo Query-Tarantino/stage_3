@@ -9,7 +9,9 @@ import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
 import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.mongo.IndexState;
+import org.ulpgc.tarantino.common.mongo.IndexState.CurrentPointer;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.common.mongo.UpdatePipelines;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
 
 import java.util.ArrayList;
@@ -19,10 +21,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.BOOK_IDS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 
-/** Reads {@code index_state} and the {@code PUBLISHED} batches of {@code batches_g<n>} the snapshot is built from (SPEC §4.3 and §7). */
+/** Reads {@code index_state} and the {@code PUBLISHED} batches of {@code batches_g<n>} (SPEC §4.3, §5.1 and §7). */
 public class MongoPublishedBatches implements PublishedBatches {
 
     private static final Bson PUBLISHED = Filters.eq(STATUS, BatchStatus.PUBLISHED.name());
@@ -38,6 +42,22 @@ public class MongoPublishedBatches implements PublishedBatches {
     @Override
     public int currentGeneration() {
         return indexState.currentGeneration();
+    }
+
+    @Override
+    public CurrentIndexState currentState() {
+        CurrentPointer pointer = indexState.current();
+        return new CurrentIndexState(pointer.generation(), pointer.degraded());
+    }
+
+    @Override
+    public void markDegraded(int generation) {
+        Bson filter = Filters.and(
+                Filters.eq(ID, MongoCollections.CURRENT),
+                Filters.eq(GENERATION, generation),
+                Filters.eq(DEGRADED_AT, null));
+        database.getCollection(MongoCollections.INDEX_STATE)
+                .updateOne(filter, UpdatePipelines.set(new Document(DEGRADED_AT, UpdatePipelines.NOW)));
     }
 
     @Override
