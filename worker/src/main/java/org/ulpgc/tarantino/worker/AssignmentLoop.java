@@ -24,10 +24,11 @@ import java.util.stream.Collectors;
  * role that is starting or stopping to the next beat. If MongoDB does not answer, the roles keep running as they are,
  * and a role that fails to start or stop does not keep the others from following the assignment.
  * <p>
- * Each change of state leaves its own {@code role} line (SPEC §4.8 and §13.3). A start always passes through
- * {@code STARTING} and a stop through {@code STOPPING}, so the loop writes those lines as soon as {@code start()} or
- * {@code stop()} returns, followed by the state the role reached during the call. What a role finishes later on its own
- * thread is one more change, which the end of each beat writes.
+ * Each change of state leaves its own {@code role} line (SPEC §4.8 and §13.3), with the number of the assignment that
+ * asked for it. A start always passes through {@code STARTING} and a stop through {@code STOPPING}, so the loop writes
+ * those lines as soon as {@code start()} or {@code stop()} returns, followed by the state the role reached during the
+ * call. What a role finishes later on its own thread is one more change, which the next look writes: at the start of a
+ * beat, before the assignment can move the role again, and at its end.
  */
 final class AssignmentLoop implements Runnable {
 
@@ -39,6 +40,7 @@ final class AssignmentLoop implements Runnable {
     private final Map<String, Role> roles;
     private final RoleLog log;
     private final Map<String, RoleState> lastSeen = new HashMap<>();
+    private final Map<String, Integer> askedBy = new HashMap<>();
     private int assignmentNumber = NO_ASSIGNMENT_YET;
     private boolean assigning = true;
 
@@ -52,6 +54,7 @@ final class AssignmentLoop implements Runnable {
 
     @Override
     public void run() {
+        writeRoleLines();
         try {
             beat().ifPresent(this::apply);
         } catch (RuntimeException e) {
@@ -90,6 +93,7 @@ final class AssignmentLoop implements Runnable {
     }
 
     private void change(Role role, Runnable startOrStop, RoleState passedThrough) {
+        askedBy.put(role.name(), assignmentNumber);
         try {
             startOrStop.run();
         } catch (RuntimeException e) {
@@ -107,7 +111,7 @@ final class AssignmentLoop implements Runnable {
     private void writeRoleLine(String name, RoleState now) {
         RoleState before = lastSeen.put(name, now);
         if (before != now) {
-            log.write(name, before, now, assignmentNumber);
+            log.write(name, before, now, askedBy.getOrDefault(name, assignmentNumber));
         }
     }
 

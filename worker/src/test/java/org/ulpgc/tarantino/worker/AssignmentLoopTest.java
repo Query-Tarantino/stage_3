@@ -122,6 +122,8 @@ class AssignmentLoopTest {
         indexer.finish();
         loop.run();
         assertEquals(List.of("start", "stop", "start"), indexer.calls);
+        assertEquals(List.of("indexer STOPPED STARTING 1", "indexer STARTING ACTIVE 1", "indexer ACTIVE STOPPING 2",
+                "indexer STOPPING STOPPED 2", "indexer STOPPED STARTING 3"), lines);
     }
 
     @Test
