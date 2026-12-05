@@ -189,6 +189,56 @@ class QueryRoleTest {
         await(() -> role.state() == RoleState.STOPPED);
     }
 
+    @Test
+    void marksGridDegradedWithoutPublishingIncompleteSnapshotWhenClusterIsSafe() {
+        FakeBatches batches = new FakeBatches();
+        batches.publish(1, "batch-1", List.of(1342, 84));
+        FakeGridHealth health = new FakeGridHealth();
+        MetadataReader incompleteMetadata = new MetadataReader() {
+            @Override
+            public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
+                return List.of();
+            }
+
+            @Override
+            public Map<Integer, BookFilter> filters(int generation, Collection<Integer> bookIds) {
+                return Map.of(1342, new BookFilter(List.of("austen"), List.of("en"), 1998));
+            }
+        };
+        SnapshotRefresher refresher = new SnapshotRefresher(
+                batches, incompleteMetadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+
+        refresher.refresh();
+
+        assertTrue(refresher.current().isEmpty());
+        assertTrue(refresher.isGridDegraded());
+        assertEquals(List.of(1), batches.markedDegraded);
+    }
+
+    @Test
+    void ignoresAnnouncementsDeliveredWhileStoppedAndResetsDegradedReportingOnClear() throws InterruptedException {
+        FakeBatches batches = new FakeBatches();
+        batches.publish(1, "batch-1", List.of(1342));
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
+        SnapshotRefresher refresher = new SnapshotRefresher(
+                batches, NO_METADATA, null, GridHealth.NONE, SNAPSHOT_LOG, clock);
+        SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
+        AtomicReference<Consumer<BatchPublished>> topicListener = new AtomicReference<>();
+        QueryRole role = new QueryRole(
+                WORKER, IndexDesign.LOCAL, Duration.ofHours(1), Duration.ofSeconds(10),
+                refresher, search, NO_METADATA, topicListener::set);
+
+        role.start();
+        await(() -> role.state() == RoleState.ACTIVE);
+        role.stop();
+        await(() -> role.state() == RoleState.STOPPED);
+
+        topicListener.get().accept(new BatchPublished("batch-2", 1, 5, clock.instant()));
+        clock.advance(Duration.ofSeconds(30));
+
+        assertEquals(0L, refresher.lagSeconds());
+    }
+
     private static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (!condition.getAsBoolean()) {

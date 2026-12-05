@@ -314,6 +314,30 @@ class SearchRoutesTest {
         }
     }
 
+    @Test
+    void returnsDependencyUnavailableWhenBookInSnapshotHasMissingMetadata() throws IOException, InterruptedException {
+        QueryRole role = startWithRole(defaultPostingsReader());
+        role.start();
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!role.readiness().ready() && System.nanoTime() < deadline) {
+            Thread.sleep(15L);
+        }
+
+        HttpResponse<String> response = get("/books/84", Map.of(SearchHeaders.TRACE, SearchHeaders.TRACED));
+        assertEquals(503, response.statusCode());
+        assertEquals("application/problem+json", response.headers().firstValue("Content-Type").orElseThrow());
+        assertTrue(response.body().contains("DEPENDENCY_UNAVAILABLE"));
+        assertTrue(response.headers().firstValue("Retry-After").isPresent());
+        assertTrue(response.headers().firstValue(SearchHeaders.INDEX_VERSION).isEmpty());
+        assertTrue(response.headers().firstValue(SearchHeaders.COMPUTED_BY).isEmpty());
+
+        role.stop();
+        long stopDeadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (role.state() != org.ulpgc.tarantino.common.roles.RoleState.STOPPED && System.nanoTime() < stopDeadline) {
+            Thread.sleep(15L);
+        }
+    }
+
     private QueryRole startWithRole(PostingsReader postingsReader) throws IOException {
         Tokenizer tokenizer = new Tokenizer(Set.of());
         SearchCommand search = new SearchCommand(postingsReader, FAKE_METADATA, tokenizer);

@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LocalIndexAdaptersTest {
@@ -138,6 +139,13 @@ class LocalIndexAdaptersTest {
         assertEquals(1, postingsReader.postings(2, List.of("fresh"), Set.of("b2")).size());
         assertEquals(Optional.empty(), metadataReader.bookDetails(2, 1342));
         assertTrue(metadataReader.bookDetails(2, 84).isPresent());
+    }
+
+    @Test
+    void rejectsMismatchedCompactPostingArrays() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new CompactPostings(new int[] {1342, 84}, new int[] {5}));
     }
 
     private static final class FakeBatches implements PublishedBatches {

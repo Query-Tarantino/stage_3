@@ -164,4 +164,37 @@ class GridAdaptersTest {
                     recovered);
         }
     }
+
+    @Test
+    void failsWithDependencyUnavailableWhenPageMetadataIsIncompleteOrTimedOut() throws IOException {
+        try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
+            IMap<Integer, GridBookMetadata> metadataMap = members.first().getMap(GridContracts.metadata(1));
+            metadataMap.put(1342, new GridBookMetadata(
+                    1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"),
+                    List.of("en"), List.of("English"), 1998, 1813));
+
+            GridMetadataReader reader = new GridMetadataReader(members::first, Duration.ofSeconds(2));
+            ProblemException incomplete = assertThrows(
+                    ProblemException.class,
+                    () -> reader.results(1, List.of(1342, 7777)));
+            assertEquals(ProblemCode.DEPENDENCY_UNAVAILABLE, incomplete.code());
+
+            CountDownLatch block = new CountDownLatch(1);
+            GridMetadataReader slowReader = new GridMetadataReader(
+                    () -> {
+                        try {
+                            block.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return members.first();
+                    },
+                    Duration.ofMillis(80));
+            ProblemException timedOut = assertThrows(
+                    ProblemException.class,
+                    () -> slowReader.results(1, List.of(1342)));
+            assertEquals(ProblemCode.DEPENDENCY_UNAVAILABLE, timedOut.code());
+            block.countDown();
+        }
+    }
 }
