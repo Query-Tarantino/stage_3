@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.adapters.broker.BrokerTaskQueue;
 import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.HttpDocumentReplicator;
+import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoAbandonedBatches;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoBatchLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoDocumentCopies;
@@ -25,6 +26,7 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoOldGenerations;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOutdatedBooks;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoRebuilds;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoStatusCounts;
+import org.ulpgc.tarantino.control.adapters.mongo.MongoWorkers;
 import org.ulpgc.tarantino.control.adapters.mongo.RegistryNodeWorkers;
 import org.ulpgc.tarantino.control.commands.AbandonExpiredBatchesCommand;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
@@ -105,6 +107,11 @@ public final class ControlFactory {
 
     private static NodeWorkers nodeWorkers(TarantinoConfig config, Connections connections) {
         return new RegistryNodeWorkers(new WorkerRegistry(connections.database()), config.repair(), config.workerTimeout());
+    }
+
+    /** The list of workers and their assignment (SPEC §6.5), with alive by {@code TARANTINO_WORKER_TIMEOUT_SECONDS}. */
+    public static WorkerRoutes workerRoutes(TarantinoConfig config, Connections connections) {
+        return new WorkerRoutes(new MongoWorkers(connections.database(), config.workerTimeout()));
     }
 
     /** The books to seed (SPEC §4.7): every book of the local mirror, or the ids of a workload file in its order. */
