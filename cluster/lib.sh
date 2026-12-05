@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
 
 readonly GIT_IMAGE=alpine/git:2.54.1
-readonly BENCH_IMAGE=querytarantino/tarantino-bench
+readonly IMAGE_PREFIX=querytarantino/
+readonly BENCH_IMAGE=${IMAGE_PREFIX}tarantino-bench
+
+read_inventory() {
+    source cluster/inventory.env
+}
+
+node_address() {
+    local variable="TARANTINO_ADDRESS_$1"
+    echo "${!variable}"
+}
+
+on_node() {
+    local node=$1
+    shift
+    ssh -o BatchMode=yes "$(node_address "$node")" "$@"
+}
 
 repository_commit() {
     local repository=$1
