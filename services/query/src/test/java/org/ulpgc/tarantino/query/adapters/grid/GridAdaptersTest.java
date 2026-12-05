@@ -1,0 +1,167 @@
+package org.ulpgc.tarantino.query.adapters.grid;
+
+import com.hazelcast.core.HazelcastInstance;
+import com.hazelcast.map.IMap;
+import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.grid.GridBookMetadata;
+import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.PostingKey;
+import org.ulpgc.tarantino.common.grid.PostingSegment;
+import org.ulpgc.tarantino.common.hazelcast.TwoMembers;
+import org.ulpgc.tarantino.common.http.ProblemException;
+import org.ulpgc.tarantino.common.model.ProblemCode;
+import org.ulpgc.tarantino.common.terms.Tokenizer;
+import org.ulpgc.tarantino.query.commands.SearchCommand;
+import org.ulpgc.tarantino.query.model.BookDetails;
+import org.ulpgc.tarantino.query.model.PostingsFetch;
+import org.ulpgc.tarantino.query.model.SearchContext;
+import org.ulpgc.tarantino.query.model.SearchOutcome;
+import org.ulpgc.tarantino.query.model.SearchQuery;
+import org.ulpgc.tarantino.query.model.Snapshot;
+import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GridAdaptersTest {
+
+    private static final String PUBLISHED_BATCH = "6716f0c2a1b2c3d4e5f60718";
+    private static final String UNPUBLISHED_BATCH = "6716f0c2a1b2c3d4e5f60719";
+
+    @Test
+    void executesTermPostingsOnOwnersIgnoresNonSnapshotBatchesAndReadsMetadataAcrossTwoMembers() throws IOException {
+        try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
+            HazelcastInstance first = members.first();
+            IMap<PostingKey, PostingSegment> postings = first.getMap(GridContracts.postings(1));
+            postings.put(new PostingKey("pride", PUBLISHED_BATCH),
+                    new PostingSegment(new int[] {84, 1342}, new int[] {3, 40}));
+            postings.put(new PostingKey("prejudice", PUBLISHED_BATCH),
+                    new PostingSegment(new int[] {1342}, new int[] {12}));
+            postings.put(new PostingKey("pride", UNPUBLISHED_BATCH),
+                    new PostingSegment(new int[] {9999}, new int[] {100}));
+
+            IMap<Integer, GridBookMetadata> metadataMap = first.getMap(GridContracts.metadata(1));
+            metadataMap.put(1342, new GridBookMetadata(
+                    1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"),
+                    List.of("en"), List.of("English"), 1998, 1813));
+            metadataMap.put(84, new GridBookMetadata(
+                    84, "Frankenstein", "Mary Shelley", List.of("mary", "shelley"),
+                    List.of("en", "fr"), List.of("English", "French"), 1993, 1818));
+
+            GridPostingsReader postingsReader = new GridPostingsReader(members::first, Duration.ofSeconds(5));
+            GridMetadataReader metadataReader = new GridMetadataReader(members::first, Duration.ofSeconds(5));
+            HazelcastGridHealth health = new HazelcastGridHealth(members::first);
+
+            PostingsFetch fetched = postingsReader.fetch(
+                    1, List.of("pride", "prejudice"), List.of(PUBLISHED_BATCH), new SearchContext("req-1", true));
+            assertEquals(2, fetched.postings().size());
+            assertTrue(fetched.postings().stream()
+                    .noneMatch(term -> term.bookIds().contains(9999)));
+            assertFalse(fetched.computedBy().isEmpty());
+            assertTrue(Set.of("n1-w1", "n2-w1").containsAll(fetched.computedBy()));
+
+            Map<Integer, BookFilter> filters = metadataReader.filters(1, List.of(1342, 84));
+            assertEquals(new BookFilter(List.of("jane", "austen"), List.of("en"), 1998), filters.get(1342));
+            assertEquals(
+                    Optional.of(new BookDetails(
+                            1342, "Pride and Prejudice", "Jane Austen", "en", List.of("en"), 1998, 1813)),
+                    metadataReader.bookDetails(1, 1342));
+
+            Snapshot snapshot = Snapshot.empty(1).with(Map.of(PUBLISHED_BATCH, List.of(1342, 84)), filters);
+            SearchCommand search = new SearchCommand(postingsReader, metadataReader, new Tokenizer(Set.of()));
+            SearchOutcome outcome = search.execute(
+                    snapshot,
+                    new SearchQuery("pride prejudice", "Austen", List.of("austen"), "en", 1998, 0, 20),
+                    new SearchContext("req-2", true),
+                    "n1-w1");
+
+            assertEquals(1, outcome.response().total());
+            assertEquals(1342, outcome.response().results().getFirst().bookId());
+            assertTrue(health.joined());
+            assertTrue(health.clusterSafe());
+            assertTrue(health.metadataComplete(1, Set.of(1342, 84)));
+            assertFalse(health.metadataComplete(1, Set.of(1342, 84, 7777)));
+        }
+    }
+
+    @Test
+    void failsWithDependencyUnavailableWhenGridPostingsFailsOrTimesOut() {
+        GridPostingsReader unavailable = new GridPostingsReader(
+                () -> {
+                    throw new IllegalStateException("cluster down");
+                },
+                Duration.ofSeconds(1));
+
+        ProblemException problem = assertThrows(
+                ProblemException.class,
+                () -> unavailable.fetch(1, List.of("pride"), List.of(PUBLISHED_BATCH), SearchContext.untraced("req-3")));
+        assertEquals(ProblemCode.DEPENDENCY_UNAVAILABLE, problem.code());
+    }
+
+    @Test
+    void singleFlightGuardPreventsRefreshTaskPileupAcrossConsecutiveTimeouts() throws IOException {
+        try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
+            IMap<Integer, GridBookMetadata> metadataMap = members.first().getMap(GridContracts.metadata(1));
+            metadataMap.put(1342, new GridBookMetadata(
+                    1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"),
+                    List.of("en"), List.of("English"), 1998, 1813));
+
+            CountDownLatch entered = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            AtomicInteger mapAccesses = new AtomicInteger();
+
+            GridMetadataReader reader = new GridMetadataReader(
+                    () -> {
+                        if (mapAccesses.incrementAndGet() == 1) {
+                            entered.countDown();
+                            try {
+                                release.await(5, TimeUnit.SECONDS);
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                        return members.first();
+                    },
+                    Duration.ofMillis(80));
+
+            assertThrows(IllegalStateException.class, () -> reader.filters(1, List.of(1342)));
+            assertTrue(entered.getCount() == 0);
+            IllegalStateException skipped = assertThrows(
+                    IllegalStateException.class, () -> reader.filters(1, List.of(1342)));
+            assertTrue(skipped.getMessage().contains("still in flight"));
+            assertEquals(1, mapAccesses.get());
+
+            release.countDown();
+            long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            Map<Integer, BookFilter> recovered = null;
+            while (System.nanoTime() < deadline) {
+                try {
+                    recovered = reader.filters(1, List.of(1342));
+                    break;
+                } catch (IllegalStateException stillFinishing) {
+                    try {
+                        Thread.sleep(20L);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+            assertEquals(
+                    Map.of(1342, new BookFilter(List.of("jane", "austen"), List.of("en"), 1998)),
+                    recovered);
+        }
+    }
+}

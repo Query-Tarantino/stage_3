@@ -108,8 +108,8 @@ class MongoReadersTest {
         assertEquals(Optional.empty(), reader.bookDetails(1, 9999));
         assertEquals(
                 Map.of(
-                        1342, new BookFilter(List.of("en"), 1998),
-                        84, new BookFilter(List.of("en", "fr"), 1993)),
+                        1342, new BookFilter(List.of("jane", "austen"), List.of("en"), 1998),
+                        84, new BookFilter(List.of("mary", "shelley"), List.of("en", "fr"), 1993)),
                 reader.filters(1, List.of(1342, 84)));
         assertEquals(Set.of(1342), reader.matchingBookIds(1, List.of("austen"), "en", 1998));
         assertEquals(Set.of(84), reader.matchingBookIds(1, List.of(), "fr", null));
