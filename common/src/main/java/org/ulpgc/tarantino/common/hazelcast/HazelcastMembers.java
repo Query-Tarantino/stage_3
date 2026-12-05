@@ -25,15 +25,14 @@ import java.util.List;
  * The Hazelcast member embedded in every worker (SPEC §4.2): it joins the members of {@code TARANTINO_HAZELCAST} over
  * TCP/IP without multicast, announces {@code TARANTINO_ADVERTISE_HOST} and {@code TARANTINO_HAZELCAST_PORT}, keeps one
  * synchronous backup of each queue on another node, and is removed from the cluster after
- * {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat. Heartbeats go every second, so that many seconds are
- * that many missed heartbeats. Hazelcast's own shutdown hook is off: the worker's hook stops the roles first, so the
- * indexer can finish the batch it is writing. In design {@code grid} it also holds the index maps, with
+ * {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat, which goes every two seconds. Hazelcast's own
+ * shutdown hook is off: the worker's hook stops the roles first, so the indexer can finish the batch it is writing. In design {@code grid} it also holds the index maps, with
  * {@code TARANTINO_GRID_BACKUPS} synchronous backups and no indexes, runs the executor {@code tarantino-query} and logs
  * its migrations and lost partitions.
  */
 public final class HazelcastMembers {
 
-    private static final String HEARTBEAT_INTERVAL_SECONDS = "1";
+    private static final String HEARTBEAT_INTERVAL_SECONDS = "2";
     private static final int QUEUE_BACKUPS = 1;
     private static final List<String> QUEUES = List.of(MessagingContracts.BOOKS_TO_DOWNLOAD, MessagingContracts.BOOKS_TO_INDEX);
 
