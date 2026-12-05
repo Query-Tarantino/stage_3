@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoAbandonedBatches;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoBatchLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoDownloadLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoIndexingBooks;
+import org.ulpgc.tarantino.control.adapters.mongo.MongoLeaderLease;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoLostMessages;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOldGenerations;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOutdatedBooks;
@@ -33,6 +34,7 @@ import org.ulpgc.tarantino.control.commands.SeedCommand;
 import org.ulpgc.tarantino.control.commands.SwitchGenerationCommand;
 import org.ulpgc.tarantino.control.ports.DownloadQueue;
 import org.ulpgc.tarantino.control.ports.IndexQueue;
+import org.ulpgc.tarantino.control.ports.LeaderLease;
 import org.ulpgc.tarantino.control.ports.QueueSizes;
 
 import java.io.IOException;
@@ -41,6 +43,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Builds the commands of {@code control}, the seeding, the reconciliation and the datalake cleanup, over its Mongo
@@ -56,8 +59,13 @@ public final class ControlFactory {
                 transitionLog(config), Clock.systemUTC());
     }
 
-    /** The steps of the reconciliation in the order of SPEC §5.3. */
-    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections) {
+    /** The leader lease of SPEC §5.3, held as {@code control-<node>}. */
+    public static LeaderLease leaderLease(TarantinoConfig config, Connections connections) {
+        return new MongoLeaderLease(connections.database(), config.controlIdentity().workerId(), config.leaderLease());
+    }
+
+    /** The steps of the reconciliation in the order of SPEC §5.3, each run only while {@code leading} holds. */
+    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections, BooleanSupplier leading) {
         List<Runnable> steps = List.of(releaseExpiredDownloads(config, connections)::execute,
                 abandonExpiredBatches(config, connections)::execute,
                 resolveIndexingBooks(config, connections)::execute,
@@ -66,7 +74,7 @@ public final class ControlFactory {
                 reindexOutdatedBooks(config, connections)::execute,
                 switchGeneration(connections)::execute,
                 dropOldGenerations(config, connections)::execute);
-        return new ReconcileCommand(steps, Clock.systemUTC());
+        return new ReconcileCommand(steps, leading, Clock.systemUTC());
     }
 
     /** The datalake cleanup of SPEC §4.6, with the clock of the container, which is the host's. */

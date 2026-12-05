@@ -48,6 +48,7 @@ public final class MongoFields {
     public static final String HEARTBEAT_AT = "heartbeat_at";
     public static final String LOCATIONS = "locations";
     public static final String SHA256 = "sha256";
+    public static final String HOLDER = "holder";
 
     private MongoFields() {
     }
