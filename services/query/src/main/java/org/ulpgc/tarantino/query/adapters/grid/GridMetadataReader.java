@@ -22,32 +22,41 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
- * Reads book metadata from {@code metadata-g<n>} in design {@code grid} (SPEC §4.2 and §11.3). Refresh filter reads
- * run on a single-thread executor with a persistent single-flight guard so repeated refresh timeouts never accumulate
- * blocked tasks or threads.
+ * Reads book metadata from {@code metadata-g<n>} in design {@code grid} (SPEC §4.2 and §11.3). Page and book lookups
+ * enforce {@code TARANTINO_PEER_TIMEOUT_SECONDS} and reject incomplete metadata with {@code 503 DEPENDENCY_UNAVAILABLE};
+ * refresh filter reads run on a single-thread executor with a persistent single-flight guard so repeated refresh
+ * timeouts never accumulate blocked tasks or threads.
  */
 public class GridMetadataReader implements MetadataReader {
 
     private static final String REFRESH_THREAD = "grid-metadata-refresh";
+    private static final String PAGE_THREAD_PREFIX = "grid-metadata-page-";
+    private static final int MAX_CONCURRENT_PAGE_READS = 64;
+    private static final long REFRESH_IDLE_SECONDS = 1L;
+    private static final long PAGE_IDLE_SECONDS = 5L;
 
     private final Supplier<HazelcastInstance> hazelcast;
     private final Duration peerTimeout;
     private final ExecutorService refreshExecutor;
+    private final ExecutorService pageExecutor;
     private final AtomicBoolean refreshInFlight = new AtomicBoolean();
 
     public GridMetadataReader(Supplier<HazelcastInstance> hazelcast, Duration peerTimeout) {
         this.hazelcast = hazelcast;
         this.peerTimeout = peerTimeout;
-        this.refreshExecutor = Executors.newSingleThreadExecutor(
-                Thread.ofPlatform().name(REFRESH_THREAD).daemon(true).factory());
+        this.refreshExecutor = singleThreadRefreshPool();
+        this.pageExecutor = boundedPagePool();
     }
 
     @Override
@@ -55,14 +64,31 @@ public class GridMetadataReader implements MetadataReader {
         if (bookIds.isEmpty()) {
             return List.of();
         }
+        Set<Integer> keys = new HashSet<>(bookIds);
+        Future<Map<Integer, GridBookMetadata>> future;
         try {
-            Map<Integer, GridBookMetadata> found = map(generation).getAll(new HashSet<>(bookIds));
+            future = pageExecutor.submit(() -> map(generation).getAll(keys));
+        } catch (RejectedExecutionException saturated) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata reader is saturated");
+        }
+        try {
+            Map<Integer, GridBookMetadata> found = future.get(peerTimeout.toNanos(), TimeUnit.NANOSECONDS);
+            if (found.size() < keys.size()) {
+                throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Incomplete grid metadata for search page");
+            }
             List<SearchResult> results = new ArrayList<>(found.size());
             for (GridBookMetadata book : found.values()) {
                 results.add(toSearchResult(book));
             }
             return results;
-        } catch (RuntimeException failure) {
+        } catch (InterruptedException interrupted) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Interrupted while reading grid metadata");
+        } catch (TimeoutException timeout) {
+            future.cancel(true);
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata read timed out");
+        } catch (ExecutionException failure) {
             throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata read failed");
         }
     }
@@ -70,9 +96,17 @@ public class GridMetadataReader implements MetadataReader {
     @Override
     public Optional<BookDetails> bookDetails(int generation, int bookId) {
         try {
-            GridBookMetadata book = map(generation).get(bookId);
+            GridBookMetadata book = map(generation)
+                    .getAsync(bookId)
+                    .toCompletableFuture()
+                    .get(peerTimeout.toNanos(), TimeUnit.NANOSECONDS);
             return Optional.ofNullable(book).map(GridMetadataReader::toBookDetails);
-        } catch (RuntimeException failure) {
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Interrupted while reading grid metadata");
+        } catch (TimeoutException timeout) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata read timed out");
+        } catch (ExecutionException | RuntimeException failure) {
             throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata read failed");
         }
     }
@@ -113,6 +147,24 @@ public class GridMetadataReader implements MetadataReader {
 
     private IMap<Integer, GridBookMetadata> map(int generation) {
         return hazelcast.get().getMap(GridContracts.metadata(generation));
+    }
+
+    private static ExecutorService singleThreadRefreshPool() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                1, 1, REFRESH_IDLE_SECONDS, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(),
+                Thread.ofPlatform().name(REFRESH_THREAD).daemon(true).factory());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    private static ExecutorService boundedPagePool() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                MAX_CONCURRENT_PAGE_READS, MAX_CONCURRENT_PAGE_READS, PAGE_IDLE_SECONDS, TimeUnit.SECONDS,
+                new SynchronousQueue<>(),
+                Thread.ofPlatform().name(PAGE_THREAD_PREFIX, 1).daemon(true).factory());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
     }
 
     private static SearchResult toSearchResult(GridBookMetadata book) {

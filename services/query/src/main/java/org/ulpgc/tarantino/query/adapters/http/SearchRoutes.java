@@ -16,6 +16,7 @@ import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.QueryRole.BookLookup;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
+import org.ulpgc.tarantino.query.model.IndexUnavailableException;
 import org.ulpgc.tarantino.query.model.QueryNotReadyException;
 import org.ulpgc.tarantino.query.model.ReadinessStatus;
 import org.ulpgc.tarantino.query.model.SearchContext;
@@ -178,6 +179,8 @@ public class SearchRoutes {
             return directSearch.execute(snapshot, query, context, role.identity().workerId());
         } catch (QueryNotReadyException notReady) {
             throw new ProblemException(ProblemCode.NOT_READY, notReady.getMessage());
+        } catch (IndexUnavailableException unavailable) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, unavailable.getMessage());
         }
     }
 
@@ -193,6 +196,8 @@ public class SearchRoutes {
             return new BookLookup(snapshot.indexVersion(), directMetadata.bookDetails(snapshot.generation(), bookId));
         } catch (QueryNotReadyException notReady) {
             throw new ProblemException(ProblemCode.NOT_READY, notReady.getMessage());
+        } catch (IndexUnavailableException unavailable) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, unavailable.getMessage());
         }
     }
 
