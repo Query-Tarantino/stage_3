@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
 import org.ulpgc.tarantino.bench.load.SearchLatencyTool;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
+import org.ulpgc.tarantino.bench.network.NetworkTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
@@ -54,7 +55,10 @@ public final class Bench {
             Map.entry("recovery", RecoveryTool::recovery),
             Map.entry("recovery-compare", RecoveryTool::compare),
             Map.entry("recovery-chart", ChartsTool::recovery),
-            Map.entry("recovery-delay", RecoveryDelayTool::run)));
+            Map.entry("recovery-delay", RecoveryDelayTool::run),
+            Map.entry("network", NetworkTool::survey),
+            Map.entry("network-server", NetworkTool::serve),
+            Map.entry("network-client", NetworkTool::measure)));
 
     private Bench() {
     }
