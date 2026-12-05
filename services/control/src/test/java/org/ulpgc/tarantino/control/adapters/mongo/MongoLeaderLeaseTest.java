@@ -41,6 +41,31 @@ class MongoLeaderLeaseTest {
     }
 
     @Test
+    void aDeletedLeaseIsCreatedAgainByTheBeatThatFindsItMissingAndTakenOnTheNext() {
+        lease(N1).create();
+        lease(N1).takeOrRenew();
+        clusterState().deleteOne(Filters.eq(MongoFields.ID, MongoCollections.CONTROL_LEADER));
+
+        assertEquals(OptionalInt.empty(), lease(N1).takeOrRenew());
+        assertFalse(leader().containsKey(MongoFields.HOLDER));
+        assertFalse(lease(N1).held());
+
+        assertEquals(OptionalInt.of(1), lease(N2).takeOrRenew());
+        assertEquals(N2, leader().getString(MongoFields.HOLDER));
+    }
+
+    @Test
+    void aFollowerThatFindsTheLeaseHeldLeavesItAsItIs() {
+        lease(N1).create();
+        lease(N1).takeOrRenew();
+        Document before = leader();
+
+        assertEquals(OptionalInt.empty(), lease(N2).takeOrRenew());
+
+        assertEquals(before, leader());
+    }
+
+    @Test
     void twoInstancesCreatingTheLeaseAtOnceLeaveOneExpiredLeaseWithoutAHolder() throws Exception {
         TwoAtOnce.call(() -> created(N1), () -> created(N2));
 

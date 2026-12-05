@@ -27,9 +27,11 @@ import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.nowPlus;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
 
 /**
- * The document {@code control-leader} of {@code cluster_state}: “Create the leader lease” once, as an upsert that only
- * fills what is missing, and then “Take or renew the leadership” (SPEC §5.1) without an upsert, because MongoDB does not
- * allow the {@code $expr} that compares {@code lease_until} with {@code $$NOW} in the filter of an upsert.
+ * The document {@code control-leader} of {@code cluster_state}: “Create the leader lease”, as an upsert that only
+ * fills what is missing, and “Take or renew the leadership” (SPEC §5.1) without an upsert, because MongoDB does not
+ * allow the {@code $expr} that compares {@code lease_until} with {@code $$NOW} in the filter of an upsert. A take or
+ * renewal that matches nothing creates the lease again, which changes nothing while the document exists and brings it
+ * back expired if it was deleted, so the next beat of some instance takes it.
  */
 public class MongoLeaderLease implements LeaderLease {
 
@@ -58,7 +60,12 @@ public class MongoLeaderLease implements LeaderLease {
         FindOneAndUpdateOptions returnItAfter = new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER);
         return Optional.ofNullable(clusterState.findOneAndUpdate(mineOrExpired, takeOrRenewPipeline(), returnItAfter))
                 .map(leader -> OptionalInt.of(leader.getInteger(TERM)))
-                .orElseGet(OptionalInt::empty);
+                .orElseGet(this::followAfterCreatingAMissingLease);
+    }
+
+    private OptionalInt followAfterCreatingAMissingLease() {
+        create();
+        return OptionalInt.empty();
     }
 
     @Override
