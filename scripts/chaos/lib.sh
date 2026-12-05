@@ -34,7 +34,7 @@ print_steps() {
     echo "Step 5: restored_at and ${restore%; }"
     echo "Step 6: wait for the declared recovery condition: both tranches PUBLISHED, every alive worker ready on the index version of GET /index/status, under_replicated 0, and 30 s of load without a failure or a timeout"
     echo "Step 7: bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
-    echo "Step 8: the load stops, cluster/collect.sh, and bench availability into timeline.csv and summary.csv"
+    echo "Step 8: the load stops, cluster/collect.sh <run dir>, and bench availability <run dir> into timeline.csv and summary.csv"
 }
 
 run_scenario() {
