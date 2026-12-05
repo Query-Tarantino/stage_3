@@ -13,8 +13,10 @@ import java.time.Clock;
 import java.util.function.Consumer;
 
 /**
- * Step 4 of the reconciliation (SPEC §5.3): when a queue is empty, requeues the books that have waited for its message
- * too long, {@code QUEUED} ones into {@code books-to-download} and {@code DOWNLOADED} ones into {@code books-to-index}.
+ * Step 4 of the reconciliation (SPEC §5.3): when a queue holds fewer messages than books wait for it, {@code QUEUED} ones
+ * for {@code books-to-download} and {@code DOWNLOADED} ones for {@code books-to-index}, requeues that many of the books
+ * that have waited longer than {@code TARANTINO_REQUEUE_SECONDS}, the oldest first. A queue that is not empty can still
+ * be short, as after a lost message of the index queue, so the count decides and not whether the queue is empty.
  */
 public class RequeueLostMessagesCommand {
 
@@ -36,15 +38,16 @@ public class RequeueLostMessagesCommand {
     }
 
     public void execute() {
-        requeueIfEmpty(sizes.downloads(), BookStatus.QUEUED, downloadQueue::enqueue);
-        requeueIfEmpty(sizes.index(), BookStatus.DOWNLOADED, indexQueue::enqueue);
+        requeueMissing(sizes.downloads(), BookStatus.QUEUED, downloadQueue::enqueue);
+        requeueMissing(sizes.index(), BookStatus.DOWNLOADED, indexQueue::enqueue);
     }
 
-    private void requeueIfEmpty(int waiting, BookStatus status, Consumer<BookTask> queue) {
-        if (waiting > 0) {
+    private void requeueMissing(int messagesInQueue, BookStatus status, Consumer<BookTask> queue) {
+        int missing = messages.waiting(status) - messagesInQueue;
+        if (missing < 1) {
             return;
         }
-        messages.lost(status).stream()
+        messages.lost(status, missing).stream()
                 .filter(bookId -> messages.requeue(bookId, status))
                 .forEach(bookId -> requeued(bookId, status, queue));
     }

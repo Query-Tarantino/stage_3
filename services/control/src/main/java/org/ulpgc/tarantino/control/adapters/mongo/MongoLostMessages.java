@@ -4,6 +4,7 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Projections;
+import com.mongodb.client.model.Sorts;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.model.BookStatus;
@@ -21,7 +22,10 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.UPDATED_AT;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
 
-/** “Requeue a lost message” (SPEC §5.1) over the books that step 4 of SPEC §5.3 finds waiting too long. */
+/**
+ * “Requeue a lost message” (SPEC §5.1) over the books that step 4 of SPEC §5.3 finds waiting too long, read on the
+ * index {@code {status: 1, enqueued_at: 1}} of SPEC §4.4.
+ */
 public class MongoLostMessages implements LostMessages {
 
     private final MongoCollection<Document> states;
@@ -33,9 +37,16 @@ public class MongoLostMessages implements LostMessages {
     }
 
     @Override
-    public List<Integer> lost(BookStatus status) {
+    public int waiting(BookStatus status) {
+        return Math.toIntExact(states.countDocuments(Filters.eq(STATUS, status.name())));
+    }
+
+    @Override
+    public List<Integer> lost(BookStatus status, int limit) {
         return states.find(waitingTooLong(status))
                 .projection(Projections.include(ID))
+                .sort(Sorts.ascending(ENQUEUED_AT, ID))
+                .limit(limit)
                 .map(state -> state.getInteger(ID))
                 .into(new ArrayList<>());
     }

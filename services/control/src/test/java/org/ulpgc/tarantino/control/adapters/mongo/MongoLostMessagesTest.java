@@ -28,6 +28,7 @@ class MongoLostMessagesTest {
     private static final Duration REQUEUE = Duration.ofSeconds(60);
     private static final Duration LONG_AGO = Duration.ofHours(-1);
     private static final Duration RECENTLY = Duration.ofSeconds(-1);
+    private static final int ANY_NUMBER = 100;
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -66,8 +67,27 @@ class MongoLostMessagesTest {
         waiting(84, BookStatus.QUEUED, RECENTLY);
         waiting(11, BookStatus.DOWNLOADED, LONG_AGO);
 
-        assertEquals(List.of(1342), messages().lost(BookStatus.QUEUED));
-        assertEquals(List.of(11), messages().lost(BookStatus.DOWNLOADED));
+        assertEquals(List.of(1342), messages().lost(BookStatus.QUEUED, ANY_NUMBER));
+        assertEquals(List.of(11), messages().lost(BookStatus.DOWNLOADED, ANY_NUMBER));
+    }
+
+    @Test
+    void findsTheOldestLostBooksFirstAndNoMoreThanAsked() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+        waiting(84, BookStatus.QUEUED, LONG_AGO.multipliedBy(2));
+        waiting(11, BookStatus.QUEUED, LONG_AGO.multipliedBy(3));
+
+        assertEquals(List.of(11, 84), messages().lost(BookStatus.QUEUED, 2));
+    }
+
+    @Test
+    void countsEveryBookWaitingInAStateHoweverRecentlyEnqueued() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+        waiting(84, BookStatus.QUEUED, RECENTLY);
+        waiting(11, BookStatus.DOWNLOADED, LONG_AGO);
+
+        assertEquals(2, messages().waiting(BookStatus.QUEUED));
+        assertEquals(1, messages().waiting(BookStatus.DOWNLOADED));
     }
 
     private void waiting(int bookId, BookStatus status, Duration enqueuedAgo) {

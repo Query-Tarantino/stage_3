@@ -1,6 +1,5 @@
 package org.ulpgc.tarantino.control.commands;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
@@ -13,9 +12,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -28,33 +28,44 @@ class RequeueLostMessagesCommandTest {
     private final List<BookTask> indexQueue = new ArrayList<>();
     private final RecordingTransitionLog log = new RecordingTransitionLog();
 
-    @BeforeEach
-    void loseOneMessageOfEachQueueAndOneThatWasRequeuedFirst() {
-        messages.lose(1342, BookStatus.QUEUED, true);
-        messages.lose(84, BookStatus.QUEUED, false);
-        messages.lose(11, BookStatus.DOWNLOADED, true);
+    @Test
+    void requeuesAsManyOfTheOldestLostBooksAsTheQueueIsShort() {
+        messages.waitingBooks(BookStatus.QUEUED, 5).lose(BookStatus.QUEUED, 1342, 84, 7);
+
+        requeueWith(new Sizes(3, 0));
+
+        assertEquals(List.of(new BookTask(1342, NOW), new BookTask(84, NOW)), downloadQueue);
     }
 
     @Test
-    void requeuesQueuedBooksOnlyWhileTheDownloadQueueIsEmpty() {
-        requeueWith(new Sizes(0, 2));
+    void aQueueThatIsNotEmptyButShortStillGetsItsMissingMessages() {
+        messages.waitingBooks(BookStatus.DOWNLOADED, 10).lose(BookStatus.DOWNLOADED, 11);
 
-        assertEquals(List.of(new BookTask(1342, NOW)), downloadQueue);
-        assertEquals(List.of(), indexQueue);
-    }
+        requeueWith(new Sizes(0, 9));
 
-    @Test
-    void requeuesDownloadedBooksOnlyWhileTheIndexQueueIsEmpty() {
-        requeueWith(new Sizes(5, 0));
-
-        assertEquals(List.of(), downloadQueue);
         assertEquals(List.of(new BookTask(11, NOW)), indexQueue);
     }
 
     @Test
-    void logsEachRequeueThatMatchedWithTheSameStateOnBothSides() {
+    void requeuesNothingWhileEachQueueHoldsAMessageForEveryWaitingBook() {
+        messages.waitingBooks(BookStatus.QUEUED, 2).lose(BookStatus.QUEUED, 1342)
+                .waitingBooks(BookStatus.DOWNLOADED, 1).lose(BookStatus.DOWNLOADED, 11);
+
+        requeueWith(new Sizes(2, 3));
+
+        assertEquals(List.of(), downloadQueue);
+        assertEquals(List.of(), indexQueue);
+    }
+
+    @Test
+    void skipsABookThatSomeoneMovedOrEnqueuedFirstAndLogsEachRequeueThatMatched() {
+        messages.waitingBooks(BookStatus.QUEUED, 2).lose(BookStatus.QUEUED, 1342, 84)
+                .waitingBooks(BookStatus.DOWNLOADED, 1).lose(BookStatus.DOWNLOADED, 11);
+        messages.movedFirst(84);
+
         requeueWith(new Sizes(0, 0));
 
+        assertEquals(List.of(new BookTask(1342, NOW)), downloadQueue);
         assertEquals(List.of(Transition.book(1342, BookStatus.QUEUED, BookStatus.QUEUED),
                 Transition.book(11, BookStatus.DOWNLOADED, BookStatus.DOWNLOADED)), log.transitions());
     }
@@ -67,22 +78,40 @@ class RequeueLostMessagesCommandTest {
     private record Sizes(int downloads, int index) implements QueueSizes {
     }
 
+    /** Books waiting in each state, the lost ones oldest first, and the ones another writer moved before the requeue. */
     private static final class LostBooks implements LostMessages {
 
-        private final Map<BookStatus, Map<Integer, Boolean>> outcomes = new EnumMap<>(BookStatus.class);
+        private final Map<BookStatus, Integer> waiting = new EnumMap<>(BookStatus.class);
+        private final Map<BookStatus, List<Integer>> lost = new EnumMap<>(BookStatus.class);
+        private final Set<Integer> movedFirst = new HashSet<>();
 
-        void lose(int bookId, BookStatus status, boolean requeued) {
-            outcomes.computeIfAbsent(status, ignored -> new LinkedHashMap<>()).put(bookId, requeued);
+        LostBooks waitingBooks(BookStatus status, int books) {
+            waiting.put(status, books);
+            return this;
+        }
+
+        LostBooks lose(BookStatus status, Integer... oldestFirst) {
+            lost.put(status, List.of(oldestFirst));
+            return this;
+        }
+
+        void movedFirst(int bookId) {
+            movedFirst.add(bookId);
         }
 
         @Override
-        public List<Integer> lost(BookStatus status) {
-            return List.copyOf(outcomes.getOrDefault(status, Map.of()).keySet());
+        public int waiting(BookStatus status) {
+            return waiting.getOrDefault(status, 0);
+        }
+
+        @Override
+        public List<Integer> lost(BookStatus status, int limit) {
+            return lost.getOrDefault(status, List.of()).stream().limit(limit).toList();
         }
 
         @Override
         public boolean requeue(int bookId, BookStatus status) {
-            return outcomes.get(status).get(bookId);
+            return !movedFirst.contains(bookId);
         }
     }
 }
