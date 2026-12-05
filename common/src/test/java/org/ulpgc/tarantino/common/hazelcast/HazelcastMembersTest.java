@@ -59,7 +59,7 @@ class HazelcastMembersTest {
         assertEquals(PartitionGroupConfig.MemberGroupType.HOST_AWARE, config.getPartitionGroupConfig().getGroupType());
         assertTrue(config.getPartitionGroupConfig().isEnabled());
         assertEquals("7", config.getProperty(ClusterProperty.MAX_NO_HEARTBEAT_SECONDS.getName()));
-        assertEquals("1", config.getProperty(ClusterProperty.HEARTBEAT_INTERVAL_SECONDS.getName()));
+        assertEquals("2", config.getProperty(ClusterProperty.HEARTBEAT_INTERVAL_SECONDS.getName()));
         assertEquals("false", config.getProperty(ClusterProperty.SHUTDOWNHOOK_ENABLED.getName()));
         assertEquals(1, config.getQueueConfig(MessagingContracts.BOOKS_TO_DOWNLOAD).getBackupCount());
         assertEquals(1, config.getQueueConfig(MessagingContracts.BOOKS_TO_INDEX).getBackupCount());

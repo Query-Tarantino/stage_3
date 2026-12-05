@@ -74,7 +74,6 @@ public record TarantinoConfig(
     private static final String CONTROL_PREFIX = "control-";
     private static final int MIN_LEASES_BEFORE_DELETING = 10;
     private static final int MIN_HEARTBEATS_BEFORE_EXPIRY = 3;
-    private static final int MIN_SNAPSHOTS_BEFORE_NOT_READY = 2;
     private static final int MAX_GRID_BACKUPS = 6;
 
     public static TarantinoConfig fromEnvironment(TarantinoService service) {
@@ -120,7 +119,7 @@ public record TarantinoConfig(
                 variables.seconds("TARANTINO_PEER_TIMEOUT_SECONDS", 5),
                 variables.optionalText("TARANTINO_CONSUL"),
                 variables.seconds("TARANTINO_CHECK_SECONDS", 2),
-                variables.seconds("TARANTINO_READY_MAX_LAG_SECONDS", 10),
+                variables.seconds("TARANTINO_READY_MAX_LAG_SECONDS", 25),
                 variables.positive("TARANTINO_DOCUMENT_REPLICAS", 2),
                 variables.seconds("TARANTINO_REPAIR_SECONDS", 60),
                 queueTake(variables.text("TARANTINO_QUEUE_TAKE", QueueTake.TRANSACTIONAL.variableValue())),
@@ -165,8 +164,8 @@ public record TarantinoConfig(
                 "TARANTINO_REQUEUE_SECONDS", "must be greater than TARANTINO_BATCH_TIMEOUT_SECONDS");
         require(takeTimeout.compareTo(batchTimeout) > 0,
                 "TARANTINO_TAKE_TIMEOUT_SECONDS", "must be greater than TARANTINO_BATCH_TIMEOUT_SECONDS");
-        require(readyMaxLag.compareTo(snapshot.multipliedBy(MIN_SNAPSHOTS_BEFORE_NOT_READY)) >= 0,
-                "TARANTINO_READY_MAX_LAG_SECONDS", "must be at least 2 × TARANTINO_SNAPSHOT_SECONDS");
+        require(readyMaxLag.compareTo(hazelcastFailure.plus(peerTimeout).plus(snapshot)) >= 0, "TARANTINO_READY_MAX_LAG_SECONDS",
+                "must be at least TARANTINO_HAZELCAST_FAILURE_SECONDS + TARANTINO_PEER_TIMEOUT_SECONDS + TARANTINO_SNAPSHOT_SECONDS");
         require(gridBackups <= MAX_GRID_BACKUPS, "TARANTINO_GRID_BACKUPS", "must go from 0 to 6");
         require(!MIRROR_CANDIDATES.equals(candidates) || mirror.isPresent(),
                 "TARANTINO_CANDIDATES", "can only be mirror with TARANTINO_MIRROR set");
