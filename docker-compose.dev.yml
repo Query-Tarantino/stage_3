@@ -104,5 +104,17 @@ services:
       <<: *healthcheck-timing
     restart: "no"
 
+  bench:
+    build:
+      context: .
+      dockerfile: bench/Dockerfile
+    image: tarantino-bench
+    profiles: ["tools"]
+    environment:
+      <<: *tarantino-environment
+    volumes:
+      - .:/repo
+    restart: "no"
+
 volumes:
   mongo-data:
