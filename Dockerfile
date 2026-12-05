@@ -6,6 +6,6 @@ RUN apt-get update \
 
 ARG JAR
 WORKDIR /app
-COPY ${JAR} /app/service.jar
+COPY ${JAR:?} /app/service.jar
 
 ENTRYPOINT ["java", "-jar", "/app/service.jar"]
