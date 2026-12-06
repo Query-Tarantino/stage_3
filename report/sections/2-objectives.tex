@@ -1,0 +1,145 @@
+\section{Objectives and Alternatives}
+\label{sec:objectives}
+
+Stage~2 built the search engine as cooperating services on one machine and chose, by measuring five coordination
+modes, the one Stage~3 keeps: Hazelcast queues with MongoDB deciding who owns each job (Stage~2 report \S5.2). Stage~3
+takes that system to a cluster of lab computers. One \code{worker} process per node runs the roles \code{crawler},
+\code{indexer} and \code{query}, assigned at run time; \code{control} seeds and reconciles with one leader; documents and
+index are placed and copied across nodes; Consul and nginx send searches only to the instances that are ready; and two
+index designs are deployed, measured and compared under a rule fixed before the first run (\spec{9}).
+
+\subsection{Objectives}
+
+\begin{enumerate}
+\item \textbf{Deployment across machines.} Every role on more than one node, with physical computers, worker
+  processes, instances and threads reported apart, and a node-by-task matrix that shows each worker ingesting, indexing
+  and searching (Section~\ref{sec:deployment}).
+\item \textbf{Two index designs behind the same ports.} \code{local}, a complete index copy in every search instance, and
+  \code{grid}, one index partitioned by term in the memory of the workers. Only the factories read
+  \code{TARANTINO\_INDEX\_DESIGN}; the batch loop and the search algorithm never ask which design runs (\spec{11.1}).
+\item \textbf{Data that survives the loss of a node.} Every document on more than one node, every queue item and grid
+  partition with a synchronous backup on another node, MongoDB as a replica set with majority writes, and every job held
+  by a lease that \code{control} takes back when it expires (\spec{4.6}, \spec{4.2}, \spec{5.3}).
+\item \textbf{Routing by readiness.} A search reaches only an instance whose index state is loaded and recent, and the
+  gateway retries a refused search on another one (\spec{12}).
+\item \textbf{A comparison that can be traced.} Every figure names its run, every run keeps its command, commit,
+  configuration and raw data, and the design this report recommends follows from the decision rule, step by step
+  (Section~\ref{sec:choice}).
+\end{enumerate}
+
+\textbf{[pending, F6: one line per objective saying whether it was met, with the run that shows it.]}
+
+\subsection{What changed from Stage 2}
+
+\code{stage\_3} began on November~19 as one commit holding the tree of \code{stage\_2} \code{main} at \code{86c2c03},
+without its history; Stage~2's repository, runs and report stay as delivered, and this report cites a Stage~2 figure by
+its Stage~2 \code{run\_id} (\spec{10}).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}Y@{}}
+\toprule
+& What \\
+\midrule
+Reused & The book and batch states, the conditional writes, the leases and their heartbeat, the reconciliation, the
+batches and generations, the rebuild, the API and its checks, the search algorithm, the tokenizer, the datalake layout,
+the crash points, the \code{bench} tools for manifests, statistics, coordination, recovery delay and charts, and the
+recovery scripts, which become the process-failure matrix \\
+Left in Stage~2 & The coordination modes \mode{activemq}, \mode{activemq-persistent}, \mode{polling} and
+\mode{orchestrator}, with their code and experiments; the single-host Compose file, nginx with Docker's resolver, the
+separate \code{main} of each service, and the search path that read postings from MongoDB on every request \\
+New & The \code{worker} process and its roles, the leader of \code{control}, documents across nodes with their digests
+and copies, the two index designs, Consul and the readiness check, the fault scenarios on the cluster, and the lab
+sessions with their network measurement \\
+\bottomrule
+\end{tabularx}
+\caption{Stage~3 against Stage~2 (\spec{10}).}
+\label{tab:stage2-changes}
+\end{table}
+
+Table~\ref{tab:stage2-promises} keeps what the Stage~2 report proposed for this stage, in its \S7.2 and \S7.3, and what
+Stage~3 did with each.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{5.6cm}Y@{}}
+\toprule
+Proposed in the Stage~2 report & What Stage~3 does \\
+\midrule
+Take each book inside a Hazelcast transaction committed after the claim and the job (\S7.3) & Done (\spec{4.2}),
+measured by \code{queue-take} \\
+Requeue lost messages without waiting for their queue to empty (\S7.3) & Done: step~4 of \spec{5.3} \\
+Elect the \code{control} leader through a lease in MongoDB (\S7.3) & Done (\spec{5.3}) \\
+Repeat \code{coordination-variants} with \mode{activemq-persistent} on the cluster (\S7.3) & Not done: its broker would
+keep every message on one node's disk, with no shared storage to fail over to; \code{queue-take} compares the
+transactional take with Stage~2's \mode{activemq-persistent} run instead \\
+Batches of 250 books once the indexer has a larger heap (\S7.3) & Done: \code{TARANTINO\_INDEX\_BATCH} 250, checked on the
+cluster by \code{index-batch} \\
+Postings sharded by term across a sharded MongoDB (\S7.2) & Replaced by design \code{grid}, whose postings are
+partitioned by term in the members' memory; design \code{local} keeps them in MongoDB, out of the request path \\
+Crawlers on several nodes, each with its own disk (\S7.2) & Done: documents on the nodes' disks, with their copies and
+\code{locations} (\spec{4.6}) \\
+The datalake on storage every node mounts (\S7.2) & Not done: the lab has no shared storage and gives no root; the
+copies replace it \\
+\code{query} on several nodes behind a load balancer, reading a replica set (\S7.2) & Done (\spec{6.1}, \spec{12}) \\
+A Hazelcast cluster with a synchronous backup of every queue item on another member (\S7.2) & Done, with a member in
+every worker (\spec{4.2}) \\
+Queues partitioned by \code{book\_id} (\S7.2) & Not done: the owner of a queue handles two messages per book, far below
+the 8,500 messages per second Hazelcast took in Stage~2 (\run{20261106-123534-broker-latency-b4667d8}) \\
+MongoDB as a replica set with majority writes (\S7.2) & Done (\spec{4.3}, \spec{5.1}) \\
+\bottomrule
+\end{tabularx}
+\caption{What the Stage~2 report proposed for Stage~3, and what was done (\spec{10}).}
+\label{tab:stage2-promises}
+\end{table}
+
+\subsection{The two designs}
+
+\textbf{\code{local}: complete local index copies.} The indexer writes each batch's metadata and postings to MongoDB,
+where they are the versioned copy of the index. Every search instance is told of each published batch and pulls it into
+an immutable segment in its own heap, so a search reads only the memory of the worker that received it: no MongoDB and
+no other node on the request path. The price is that every search instance holds the whole index, next to the copy in
+MongoDB, and that an update becomes visible on each instance only once that instance has loaded it (\spec{11.2}).
+
+\textbf{\code{grid}: a distributed in-memory index.} The indexer puts each batch's postings in a Hazelcast map
+partitioned by term, with synchronous backups on other nodes, and MongoDB only keeps the batch document. A search sends
+one task per term to the member that owns it, and the worker that received the request intersects and ranks the
+results. Each member holds only its share of the index and of the backups, and an update needs no distribution, but
+every term of a search costs a network round trip, and a loss beyond the backups is repaired by rebuilding the index from
+the documents (\spec{11.3}).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}YY@{}}
+\toprule
+& \code{local} & \code{grid} \\
+\midrule
+Index placement & The whole index in every search instance, and in MongoDB & One index split by term over every member \\
+Data copies & One per search instance, plus the replica set's & $1 + \code{TARANTINO\_GRID\_BACKUPS}$ per partition \\
+Update propagation & Each instance pulls each published batch & One write into the grid \\
+Where a query computes & On the worker that received it & Each term's postings on the member that owns it;
+intersection and ranking on the worker that received it \\
+Network on a request & None & One round trip per term, and one for the page \\
+A new search instance needs & To load every published batch & To join the cluster and read the batch ids \\
+Node losses search tolerates & All but one search instance & \code{TARANTINO\_GRID\_BACKUPS} \\
+Durable copy of the index & MongoDB & None: the documents, through a rebuild \\
+\bottomrule
+\end{tabularx}
+\caption{The two index designs side by side (\spec{11.4}).}
+\label{tab:designs}
+\end{table}
+
+\subsection{The decision the comparison answers}
+
+The question was written before measuring (\spec{9}): for the 2,800 books of the corpus and keyword queries, what does
+a complete index copy on every search instance cost and buy against one index partitioned in the memory of the workers,
+in query throughput and latency, in memory and network per node, in the time from a published update to correct
+answers, and in what happens when nodes are lost, as the worker nodes go from one to four? A pair of runs differs in the
+design and in nothing else: the corpus, the tokenizer, the query set and its expected results, the hardware, the timing,
+the routing and the document copies are held equal (Section~\ref{sec:method}). What cannot be equal is the design
+itself, and the results name each difference next to the figures it affects: where the postings live, how an update
+reaches the searches, where a query computes, and what a lost node costs. The rule that turns the answer into one design
+was committed before the campaign, and Section~\ref{sec:choice} applies it.
