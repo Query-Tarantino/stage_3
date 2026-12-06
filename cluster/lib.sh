@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-readonly GIT_IMAGE=alpine/git:2.54.1
+readonly GIT_IMAGE=alpine/git:v2.56.1
 readonly IMAGE_PREFIX=querytarantino/
 readonly BENCH_IMAGE=${IMAGE_PREFIX}tarantino-bench
 
