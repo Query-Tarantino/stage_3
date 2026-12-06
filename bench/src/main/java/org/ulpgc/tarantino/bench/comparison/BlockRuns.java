@@ -40,7 +40,7 @@ final class BlockRuns {
                 .skip(1)
                 .map(ROW::matcher)
                 .filter(Matcher::matches)
-                .map(row -> new Measurement(Cell.of(experiment, row.group(2)), row.group(1), row.group(4).strip(),
+                .map(row -> Measurement.ofValue(Cell.of(experiment, row.group(2)), row.group(1), row.group(4).strip(),
                         Double.parseDouble(row.group(3))))
                 .toList();
     }
