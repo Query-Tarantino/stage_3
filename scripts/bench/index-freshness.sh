@@ -13,6 +13,7 @@ readonly CANDIDATES=tranche1_ids.txt
 readonly TRANCHE_1=workload/$CANDIDATES
 readonly TRANCHE_2=workload/tranche2_ids.txt
 readonly BOOK_TERMS=workload/expected/book-terms.json
+readonly CORPUS_SHA=workload/corpus.sha256
 readonly PUBLISH_TIMEOUT_SECONDS=1800
 readonly OPERATIONAL_PORT=8081
 readonly RUNS_DIR=benchmarks/runs
@@ -62,6 +63,7 @@ require_inputs() {
         [[ -f $file ]] || fail "$file is missing"
     done
     operational_gateway > /dev/null 2>&1 || fail "$INVENTORY gives no TARANTINO_ADDRESS_n1"
+    cluster/sync-mirror.sh --check < /dev/null || fail "the mirror of some node does not match $CORPUS_SHA"
 }
 
 operational_gateway() {
@@ -94,8 +96,7 @@ run_steps() {
 
 time_updates() {
     local run_dir=$1 gateway=$2
-    cluster/sync-mirror.sh --check < /dev/null \
-        || { echo "index-freshness: the mirror of some node does not match workload/corpus.sha256" >&2; return 1; }
+    echo "Corpus: cluster/sync-mirror.sh --check found every node's mirror matching $CORPUS_SHA before the deployment"
     "$BENCH" wait PUBLISHED "$(grep -c '[0-9]' "$TRANCHE_1")" "$PUBLISH_TIMEOUT_SECONDS" < /dev/null \
         || { echo "index-freshness: tranche 1 was not published within $PUBLISH_TIMEOUT_SECONDS s" >&2; return 1; }
     "$BENCH" freshness "$run_dir" "$gateway" "$WORKLOAD" < /dev/null

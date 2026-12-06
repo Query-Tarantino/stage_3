@@ -35,7 +35,7 @@ java -jar bench/target/bench-1.0-SNAPSHOT.jar oracle benchmarks/cache workload w
 | Design `grid` at `W4` without backups, against the `W4` grid trials of `design-comparison` | `scripts/bench/grid-backups.sh` | |
 | Both designs at `W4` with batches of 100 books instead of 250, without search phases | `scripts/bench/index-batch.sh` | |
 | Design `local` at `W4` with one copy of each document instead of two, without search phases | `scripts/bench/doc-replicas.sh` | |
-| From an acknowledged update to correct answers on every eligible backend | `scripts/bench/index-freshness.sh <design>` | |
+| From an acknowledged update to correct answers on every eligible backend | `scripts/bench/index-freshness.sh <design>`; its run opens once the stack is deployed, so a failed teardown or deploy is only on its standard error, which `all.sh` keeps in the campaign's `log.txt` | |
 | An instance joining, leaving and recovering, a role moving and, in `grid`, each migration | `scripts/bench/routing-trace.sh <design>` | |
 | The same, routing by liveness instead of readiness | `scripts/bench/routing-readiness.sh <design>` | |
 | The same, without the gateway's retry | `scripts/bench/gateway-retry.sh <design>` | |
