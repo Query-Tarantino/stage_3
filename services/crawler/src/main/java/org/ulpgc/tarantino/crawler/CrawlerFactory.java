@@ -7,15 +7,18 @@ import org.ulpgc.tarantino.common.messaging.BookTasks;
 import org.ulpgc.tarantino.common.messaging.Broker;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 import org.ulpgc.tarantino.common.mongo.BookStates;
+import org.ulpgc.tarantino.common.mongo.WorkerRegistry;
 import org.ulpgc.tarantino.common.operations.CrashPoints;
 import org.ulpgc.tarantino.common.operations.Lease;
 import org.ulpgc.tarantino.common.operations.LeaseHeartbeat;
+import org.ulpgc.tarantino.common.operations.ReplicaLog;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.crawler.adapters.broker.BrokerDownloadQueue;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.GutenbergHttpDownloader;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.LocalMirrorDownloader;
+import org.ulpgc.tarantino.crawler.adapters.http.HttpPeerDocuments;
 import org.ulpgc.tarantino.crawler.adapters.http.IngestRoutes;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoBookClaims;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoDownloadedBooks;
@@ -23,6 +26,7 @@ import org.ulpgc.tarantino.crawler.adapters.mongo.MongoIngestRequests;
 import org.ulpgc.tarantino.crawler.commands.DownloadBookCommand;
 import org.ulpgc.tarantino.crawler.commands.DownloadWorker;
 import org.ulpgc.tarantino.crawler.commands.IngestBookCommand;
+import org.ulpgc.tarantino.crawler.commands.ReplicateDocumentCommand;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 import org.ulpgc.tarantino.crawler.ports.TaskQueue;
@@ -45,15 +49,21 @@ public final class CrawlerFactory {
         Consumer<CrashPoint> crashPoints = new CrashPoints(config.crashAt())::hit;
         BookTasks downloads = broker.queue(MessagingContracts.BOOKS_TO_DOWNLOAD);
         BookTasks indexing = broker.queue(MessagingContracts.BOOKS_TO_INDEX);
-        DownloadBookCommand download = downloadCommand(config, claims, downloads::offer, indexing::offer, crashPoints);
+        DownloadBookCommand download = downloadCommand(config, connections, claims, downloads::offer, indexing::offer, crashPoints);
         return new DownloadWorker(new BrokerDownloadQueue(downloads), download, crashPoints);
     }
 
-    private static DownloadBookCommand downloadCommand(TarantinoConfig config, MongoBookClaims claims, TaskQueue downloads,
-                                                       TaskQueue indexing, Consumer<CrashPoint> crashPoints) {
+    private static DownloadBookCommand downloadCommand(TarantinoConfig config, Connections connections, MongoBookClaims claims,
+                                                       TaskQueue downloads, TaskQueue indexing, Consumer<CrashPoint> crashPoints) {
         Function<BooleanSupplier, Lease> heartbeats = renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal);
-        return new DownloadBookCommand(claims, ingestCommand(config), config.node(), downloads, indexing, new TransitionLog(config.identity()), Clock.systemUTC(),
-                crashPoints, heartbeats);
+        return new DownloadBookCommand(claims, ingestCommand(config), replicateCommand(config, connections), downloads, indexing,
+                new TransitionLog(config.identity()), Clock.systemUTC(), crashPoints, heartbeats);
+    }
+
+    private static ReplicateDocumentCommand replicateCommand(TarantinoConfig config, Connections connections) {
+        WorkerRegistry registry = new WorkerRegistry(connections.database());
+        return new ReplicateDocumentCommand(config.node(), config.documentReplicas(), () -> registry.alive(config.workerTimeout()),
+                new HttpPeerDocuments(config.peerTimeout()), new ReplicaLog(config.identity()));
     }
 
     /**

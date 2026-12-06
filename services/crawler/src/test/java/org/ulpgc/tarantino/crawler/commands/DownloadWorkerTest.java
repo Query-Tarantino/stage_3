@@ -70,7 +70,7 @@ class DownloadWorkerTest {
 
     private DownloadWorker worker(Consumer<CrashPoint> crashPoints) {
         DownloadBookCommand download = new DownloadBookCommand(new RecordingClaims(),
-                new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), "n1", task -> {
+                new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), OnlyThisNode.replication("n1"), task -> {
         }, task -> {
         }, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(), crashPoints, new RecordedLease()::start);
         return new DownloadWorker(oneMessageThenStop(), download, crashPoints);
