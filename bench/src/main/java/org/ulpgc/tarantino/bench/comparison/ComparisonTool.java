@@ -2,17 +2,28 @@ package org.ulpgc.tarantino.bench.comparison;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.manifest.CommandRunner;
+import org.ulpgc.tarantino.bench.manifest.GitState;
+import org.ulpgc.tarantino.bench.manifest.HostInfo;
+import org.ulpgc.tarantino.bench.manifest.Manifest;
+import org.ulpgc.tarantino.bench.manifest.ProcessCommandRunner;
+import org.ulpgc.tarantino.bench.run.RunContext;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /**
- * {@code bench comparison <output run directory> <run directory>…}: reads every run of block {@code comparison}, each
- * holding one repetition, and writes {@code comparison.csv}, {@code pairs.csv}, {@code scaling.csv} and, for design
- * {@code grid}, {@code tasks/} into the output run (SPEC §9). It only reads runs, so it runs on any computer.
+ * {@code bench comparison <run directory>…}: reads every run of block {@code comparison}, each holding one repetition
+ * and all from one commit, and writes {@code comparison.csv}, {@code pairs.csv}, {@code scaling.csv} and, for design
+ * {@code grid}, {@code tasks/} into a run of its own, {@code <…>-comparison-<commit>}, next to the runs it read (SPEC
+ * §9). Its manifest names this computer and its own commit, and its command lists the {@code run_id}s it read, each of
+ * which ends in the block's commit. It only reads runs, so it runs on any computer.
  */
 public final class ComparisonTool {
 
@@ -23,22 +34,22 @@ public final class ComparisonTool {
     static final int DONE = 0;
     static final int FAILED = 1;
     static final int WRONG_USAGE = 2;
+    static final String EXPERIMENT = "comparison";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ComparisonTool.class);
-    private static final int MINIMUM_ARGUMENTS = 2;
+    private static final List<String> COMMAND = List.of("bench", EXPERIMENT);
+    private static final int NO_CLIENTS = 0;
 
     private ComparisonTool() {
     }
 
     public static int run(List<String> args) {
-        if (args.size() < MINIMUM_ARGUMENTS) {
-            LOGGER.error("Usage: bench comparison <output run directory> <run directory>...");
+        if (args.isEmpty()) {
+            LOGGER.error("Usage: bench comparison <run directory>...");
             return WRONG_USAGE;
         }
-        Path output = Path.of(args.getFirst());
-        List<Path> runs = args.subList(1, args.size()).stream().map(Path::of).toList();
         try {
-            write(output, runs);
+            compare(args.stream().map(Path::of).toList(), new ProcessCommandRunner());
             return DONE;
         } catch (IOException | RuntimeException failed) {
             LOGGER.error("bench comparison failed: {}", failed.getMessage(), failed);
@@ -46,14 +57,24 @@ public final class ComparisonTool {
         }
     }
 
-    static void write(Path output, List<Path> runs) throws IOException {
-        Files.createDirectories(output);
+    /** Compares the runs into a new run beside them and returns its directory. */
+    static Path compare(List<Path> runs, CommandRunner runner) throws IOException {
+        String blockCommit = BlockRuns.commit(runs);
         List<Measurement> measurements = new ArrayList<>(BlockRuns.read(runs));
-        measurements.addAll(RemoteTasks.write(runs, output));
+        Path runsDirectory = runs.getFirst().toAbsolutePath().getParent();
+        GitState git = GitState.of(runner);
+        RunContext run = RunContext.of(EXPERIMENT, git.commit(), runsDirectory);
+        List<String> command = Stream.concat(COMMAND.stream(), runs.stream().map(Path::toString)).toList();
+        Manifest manifest = new Manifest(run.runId(), git, command, Instant.now(), null, HostInfo.of(runner, runsDirectory),
+                null, Map.of(), NO_CLIENTS, List.of());
+        manifest.writeTo(run.runDirectory());
+        measurements.addAll(RemoteTasks.write(runs, run.runDirectory()));
         ComparisonTables tables = ComparisonTables.of(measurements);
-        Files.write(output.resolve(COMPARISON), tables.comparison());
-        Files.write(output.resolve(PAIRS), tables.pairs());
-        Files.write(output.resolve(SCALING), tables.scaling());
-        LOGGER.info("Compared {} values of {} runs into {}", measurements.size(), runs.size(), output);
+        Files.write(run.runDirectory().resolve(COMPARISON), tables.comparison());
+        Files.write(run.runDirectory().resolve(PAIRS), tables.pairs());
+        Files.write(run.runDirectory().resolve(SCALING), tables.scaling());
+        manifest.withEnd(Instant.now()).writeTo(run.runDirectory());
+        LOGGER.info("Compared {} values of {} runs of commit {} into {}", measurements.size(), runs.size(), blockCommit, run.runId());
+        return run.runDirectory();
     }
 }
