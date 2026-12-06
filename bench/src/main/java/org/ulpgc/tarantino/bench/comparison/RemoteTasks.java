@@ -129,7 +129,10 @@ final class RemoteTasks {
         return Optional.empty();
     }
 
-    /** The trial's other factors and the phase's: {@code clients=32} for a phase named {@code clients-32}, {@code phase=<name>} otherwise. */
+    /**
+     * The trial's other factors and the phase's: {@code clients=32} for a phase named {@code clients-32}, and
+     * {@code phase=<name>} for any other.
+     */
     static Map<String, String> phaseFactors(String phase, Map<String, String> trialFactors) {
         Map<String, String> factors = new HashMap<>(trialFactors);
         Matcher clients = CLIENTS_PHASE.matcher(phase);
