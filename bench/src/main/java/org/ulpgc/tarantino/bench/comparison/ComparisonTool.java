@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -22,7 +23,7 @@ import java.util.stream.Stream;
  * {@code bench comparison <run directory>…}: reads every run of block {@code comparison}, each holding one repetition
  * and all from one commit, and writes {@code comparison.csv}, {@code pairs.csv}, {@code scaling.csv} and, for design
  * {@code grid}, {@code tasks/} into a run of its own, {@code <…>-comparison-<commit>}, next to the runs it read (SPEC
- * §9). Its manifest names this computer and its own commit, and its command lists the {@code run_id}s it read, each of
+ * §9); a comparison that fails removes that run. Its manifest names this computer and its own commit, and its command lists the {@code run_id}s it read, each of
  * which ends in the block's commit. It only reads runs, so it runs on any computer.
  */
 public final class ComparisonTool {
@@ -67,14 +68,28 @@ public final class ComparisonTool {
         List<String> command = Stream.concat(COMMAND.stream(), runs.stream().map(Path::toString)).toList();
         Manifest manifest = new Manifest(run.runId(), git, command, Instant.now(), null, HostInfo.of(runner, runsDirectory),
                 null, Map.of(), NO_CLIENTS, List.of());
-        manifest.writeTo(run.runDirectory());
-        measurements.addAll(RemoteTasks.write(runs, run.runDirectory()));
-        ComparisonTables tables = ComparisonTables.of(measurements);
-        Files.write(run.runDirectory().resolve(COMPARISON), tables.comparison());
-        Files.write(run.runDirectory().resolve(PAIRS), tables.pairs());
-        Files.write(run.runDirectory().resolve(SCALING), tables.scaling());
-        manifest.withEnd(Instant.now()).writeTo(run.runDirectory());
+        try {
+            manifest.writeTo(run.runDirectory());
+            measurements.addAll(RemoteTasks.write(runs, run.runDirectory()));
+            ComparisonTables tables = ComparisonTables.of(measurements);
+            Files.write(run.runDirectory().resolve(COMPARISON), tables.comparison());
+            Files.write(run.runDirectory().resolve(PAIRS), tables.pairs());
+            Files.write(run.runDirectory().resolve(SCALING), tables.scaling());
+            manifest.withEnd(Instant.now()).writeTo(run.runDirectory());
+        } catch (IOException | RuntimeException failed) {
+            delete(run.runDirectory());
+            throw failed;
+        }
         LOGGER.info("Compared {} values of {} runs of commit {} into {}", measurements.size(), runs.size(), blockCommit, run.runId());
         return run.runDirectory();
+    }
+
+    /** Removes a comparison run that failed halfway, so no partial run sits next to the official ones. */
+    private static void delete(Path runDirectory) throws IOException {
+        try (Stream<Path> paths = Files.walk(runDirectory)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
     }
 }

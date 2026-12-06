@@ -98,6 +98,7 @@ class ComparisonToolTest {
                 "worker-1  | 2026-12-09T10:00:00.009Z task name=term-postings request_id=r1 term=love postings=2311 took_us=100 at=2026-12-09T10:00:00.009Z worker=n1-w1 node=n1",
                 "worker-1  | 2026-12-09T10:00:01.010Z task name=term-postings-rpc request_id=r2 term=war status=ok target_owner=n2-w1 target_remote=true owner=n2-w1 remote=true roundtrip_us=1200 at=2026-12-09T10:00:01.010Z worker=n1-w1 node=n1",
                 "worker-1  | 2026-12-09T10:00:06.010Z task name=term-postings-rpc request_id=r2 term=peace status=timeout target_owner=n2-w1 target_remote=true owner=- remote=- roundtrip_us=5000000 at=2026-12-09T10:00:06.010Z worker=n1-w1 node=n1",
+                "worker-1  | 2026-12-09T10:00:00.020Z task name=term-postings-rpc request_id=r1 term=pride status=ok target_owner=n2-w1 target_remote=true owner=n2-w1 remote=true roundtrip_us=900 at=2026-12-09T10:00:00.020Z worker=n1-w1 node=n1",
                 "worker-1  | 2026-12-09T10:00:02.010Z task name=term-postings-rpc request_id=r9 term=other status=ok target_owner=n1-w1 target_remote=false owner=n1-w1 remote=false roundtrip_us=999 at=2026-12-09T10:00:02.010Z worker=n1-w1 node=n1");
         log(run.resolve("logs").resolve(GRID_W4).resolve("n2").resolve("worker.log"),
                 "worker-1  | 2026-12-09T10:00:01.009Z task name=term-postings request_id=r2 term=war postings=900 took_us=400 at=2026-12-09T10:00:01.009Z worker=n2-w1 node=n2");
@@ -107,7 +108,8 @@ class ComparisonToolTest {
         assertEquals(List.of(RemoteTasks.HEADER,
                         "r1,love,ok,n1-w1,false,n1-w1,false,n1-w1,n1,n1,300,100,2311",
                         "r2,war,ok,n2-w1,true,n2-w1,true,n1-w1,n1,n2,1200,400,900",
-                        "r2,peace,timeout,n2-w1,true,-,-,n1-w1,n1,,5000000,,"),
+                        "r2,peace,timeout,n2-w1,true,-,-,n1-w1,n1,,5000000,,",
+                        "r1,pride,ok,n2-w1,true,n2-w1,true,n1-w1,n1,,900,,"),
                 Files.readAllLines(output.resolve(RemoteTasks.DIRECTORY).resolve(GRID_W4 + "-clients-32.csv")));
         List<String> comparison = Files.readAllLines(output.resolve(ComparisonTool.COMPARISON));
         assertContains(comparison, "grid,\"W4,clients=32\",local_task_roundtrip_us,1,300.00,0.00,0.00,300.00,300.00,300.00,us");
@@ -115,6 +117,43 @@ class ComparisonToolTest {
         assertContains(comparison, "grid,\"W4,clients=32\",remote_task_exec_us,1,400.00,0.00,0.00,400.00,400.00,400.00,us");
         assertContains(comparison, "grid,\"W4,clients=32\",remote_task_share,1,50.00,0.00,0.00,,,,%");
         assertContains(comparison, "grid,\"W4,clients=32\",task_failures,1,1.00,0.00,0.00,,,,tasks");
+        assertContains(comparison, "grid,\"W4,clients=32\",task_orphans,1,1.00,0.00,0.00,,,,tasks");
+    }
+
+    @Test
+    void takesTheTrialsOfARunFromItsLogsWhenItsManifestRecordsNone() throws IOException {
+        Path run = Files.createDirectories(runs.resolve("20261209-100000-design-comparison-" + BLOCK_COMMIT));
+        manifest(run, BLOCK_COMMIT, List.of());
+        Files.createDirectories(run.resolve("logs").resolve("design-local-config-W1-rep-1"));
+        Files.createDirectories(run.resolve("logs").resolve("design-local-config-W2P4-rep-1"));
+        Files.write(run.resolve("summary.csv"), List.of(SUMMARY_HEADER,
+                "index_throughput,\"design=local,config=W1\",20,0,0,0,0,0,books/s",
+                "index_throughput,\"design=local,config=W2P4\",50,0,0,0,0,0,books/s"));
+
+        Path output = ComparisonTool.compare(List.of(run), GIT);
+
+        assertContains(Files.readAllLines(output.resolve(ComparisonTool.SCALING)),
+                "local,\"W2P4\",index_throughput,50.00,20.00,2.50,processes,books/s");
+    }
+
+    @Test
+    void refusesARepetitionPassedTwiceInTwoRuns() throws IOException {
+        Path first = designComparison("20261209-100000", 1, 20, 40, 50, 120, 3);
+        Path rerun = designComparison("20261209-150000", 1, 21, 41, 51, 121, 3);
+
+        assertThrows(IllegalArgumentException.class, () -> ComparisonTool.compare(List.of(first, rerun), GIT));
+    }
+
+    @Test
+    void removesItsRunWhenTheComparisonFailsHalfway() throws IOException {
+        Path run = designComparison("20261209-100000", 1, 20, 40, 50, 120, 3);
+        gzip(run.resolve("load").resolve(GRID_W4 + "-clients-32.csv.gz"), "sent_at,path,status\n");
+
+        assertThrows(IllegalArgumentException.class, () -> ComparisonTool.compare(List.of(run), GIT));
+
+        try (var paths = Files.list(runs)) {
+            assertEquals(List.of(run), paths.toList());
+        }
     }
 
     private Path designComparison(String startedAt, int repetition, double localW1, double gridW1, double localW2p4,
