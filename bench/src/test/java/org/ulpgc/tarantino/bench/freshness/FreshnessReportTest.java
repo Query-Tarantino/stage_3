@@ -12,10 +12,12 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FreshnessReportTest {
 
+    private static final String CONFIGURATION = "design=grid,config=W4";
     private static final Instant UPDATE = Instant.parse("2026-12-09T10:00:00Z");
     private static final Backend FIRST = new Backend("n1-w1", "n1", URI.create("http://10.0.0.11:7000"));
     private static final Backend SECOND = new Backend("n2-w1", "n2", URI.create("http://10.0.0.12:7000"));
@@ -25,7 +27,7 @@ class FreshnessReportTest {
             row(PRIDE, FIRST, -4),
             row(PRIDE, SECOND, 120),
             row(WAR, FIRST, 40),
-            new FreshnessRow(WAR, SECOND, Optional.of(UPDATE), Optional.empty()));
+            new FreshnessRow(WAR, SECOND, true, Optional.of(UPDATE), Optional.empty()));
 
     @TempDir
     Path run;
@@ -43,7 +45,10 @@ class FreshnessReportTest {
 
     @Test
     void keepsBothInstantsAndTheRawDifferenceOfEachBookAndBackend() throws IOException {
-        FreshnessReport.write(run, "design=grid,config=W4", ROWS);
+        FreshnessReport.start(run);
+        FreshnessReport.append(run, ROWS.subList(0, 2));
+        FreshnessReport.append(run, ROWS.subList(2, 4));
+        FreshnessReport.summarise(run, CONFIGURATION, ROWS);
 
         List<String> csv = Files.readAllLines(run.resolve(FreshnessReport.FILE_NAME));
         assertEquals(FreshnessRow.HEADER, csv.getFirst());
@@ -55,7 +60,28 @@ class FreshnessReportTest {
         assertTrue(summary.contains("freshness_failures,\"design=grid,config=W4\",1.00"));
     }
 
+    @Test
+    void readsBackTheRowsItWroteToSummariseARunAgain() throws IOException {
+        FreshnessReport.start(run);
+        FreshnessReport.append(run, ROWS);
+
+        List<FreshnessRow> read = FreshnessReport.read(run);
+
+        assertEquals(ROWS.stream().map(FreshnessRow::csvLine).toList(), read.stream().map(FreshnessRow::csvLine).toList());
+        assertEquals(FreshnessReport.perBook(ROWS), FreshnessReport.perBook(read));
+    }
+
+    @Test
+    void writesNoFreshnessWhenNoBackendShowedABookRatherThanZero() throws IOException {
+        FreshnessReport.summarise(run, CONFIGURATION, List.of(new FreshnessRow(WAR, FIRST, false, Optional.empty(), Optional.empty())));
+
+        String summary = Files.readString(run.resolve("summary.csv"));
+        assertFalse(summary.contains("index_freshness,"));
+        assertFalse(summary.contains("index_freshness_all,"));
+        assertTrue(summary.contains("freshness_failures,\"design=grid,config=W4\",0.00"));
+    }
+
     private static FreshnessRow row(FreshnessBook book, Backend backend, long millis) {
-        return new FreshnessRow(book, backend, Optional.of(UPDATE), Optional.of(UPDATE.plusMillis(millis)));
+        return new FreshnessRow(book, backend, true, Optional.of(UPDATE), Optional.of(UPDATE.plusMillis(millis)));
     }
 }

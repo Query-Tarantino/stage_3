@@ -5,19 +5,20 @@ import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * What {@code bench freshness} leaves in its run (SPEC §9): {@code freshness.csv}, one row per book and eligible
- * backend, and three rows of {@code summary.csv}. {@code index_freshness} pools the counted difference of every
- * backend that showed its book; {@code index_freshness_all} takes, for each book every eligible backend showed, the
- * last of them; {@code freshness_failures} counts the backends that gave up.
+ * backend, appended as each book finishes so a failure later keeps it, and the freshness rows of {@code summary.csv}.
+ * {@code index_freshness} pools the counted difference of every backend that showed its book; {@code index_freshness_all}
+ * takes, for each book every eligible backend showed, the last of them; {@code freshness_failures} counts the backends
+ * that gave up. A metric with no value is left out rather than written as 0.
  */
 public final class FreshnessReport {
 
@@ -33,12 +34,27 @@ public final class FreshnessReport {
     private FreshnessReport() {
     }
 
-    public static void write(Path runDirectory, String configuration, List<FreshnessRow> rows) throws IOException {
-        Files.write(runDirectory.resolve(FILE_NAME),
-                Stream.concat(Stream.of(FreshnessRow.HEADER), rows.stream().map(FreshnessRow::csvLine)).toList());
+    /** Starts {@code freshness.csv} with its header. */
+    public static void start(Path runDirectory) throws IOException {
+        Files.write(runDirectory.resolve(FILE_NAME), List.of(FreshnessRow.HEADER));
+    }
+
+    /** Appends the rows of one book to {@code freshness.csv}. */
+    public static void append(Path runDirectory, List<FreshnessRow> bookRows) throws IOException {
+        Files.write(runDirectory.resolve(FILE_NAME), bookRows.stream().map(FreshnessRow::csvLine).toList(),
+                StandardOpenOption.APPEND);
+    }
+
+    /** The rows of an existing {@code freshness.csv}. */
+    public static List<FreshnessRow> read(Path runDirectory) throws IOException {
+        return Files.readAllLines(runDirectory.resolve(FILE_NAME)).stream().skip(1).map(FreshnessRow::parse).toList();
+    }
+
+    /** Appends the freshness rows of {@code summary.csv} for the configuration. */
+    public static void summarise(Path runDirectory, String configuration, List<FreshnessRow> rows) throws IOException {
         Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
-        SummaryStats.appendToSummary(summary, INDEX_FRESHNESS, configuration, SummaryStats.calculate(perBackend(rows)), MILLISECONDS);
-        SummaryStats.appendToSummary(summary, INDEX_FRESHNESS_ALL, configuration, SummaryStats.calculate(perBook(rows)), MILLISECONDS);
+        appendIfAny(summary, INDEX_FRESHNESS, configuration, perBackend(rows));
+        appendIfAny(summary, INDEX_FRESHNESS_ALL, configuration, perBook(rows));
         SummaryStats.appendToSummary(summary, FRESHNESS_FAILURES, configuration,
                 SummaryStats.calculate(List.of(failures(rows))), BACKENDS);
     }
@@ -57,6 +73,12 @@ public final class FreshnessReport {
 
     static long failures(List<FreshnessRow> rows) {
         return rows.stream().filter(row -> FreshnessRow.NOT_VISIBLE.equals(row.outcome())).count();
+    }
+
+    private static void appendIfAny(Path summary, String metric, String configuration, List<Long> values) throws IOException {
+        if (!values.isEmpty()) {
+            SummaryStats.appendToSummary(summary, metric, configuration, SummaryStats.calculate(values), MILLISECONDS);
+        }
     }
 
     private static Optional<Duration> lastToShow(Collection<FreshnessRow> bookRows) {
