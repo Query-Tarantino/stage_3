@@ -8,7 +8,10 @@ import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.http.TarantinoServer;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.common.operations.ReplicaLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
+import org.ulpgc.tarantino.crawler.commands.ReplicateDocumentCommand;
 import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
@@ -41,7 +44,8 @@ class HttpPeerDocumentsTest {
     void returnsTheCopyTheTargetAcknowledgedAndStored() throws IOException {
         DatalakeStorage targetDatalake = new BatchBasedDatalakeAdapter(root);
         Javalin target = TarantinoServer.start(TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.WORKER),
-                List.of(), new DocumentRoutes(targetDatalake, "n3")::register);
+                List.of(), new DocumentRoutes(targetDatalake, "n3", List::of, new ReplicateDocumentCommand("n3", 1, List::of, peers,
+                        new ReplicaLog(new WorkerIdentity("n3-w1", "n3"))))::register);
         try {
             Optional<NodeCopy> copy = peers.send(worker(target.port()), DOCUMENT);
 

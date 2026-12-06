@@ -10,7 +10,11 @@ import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.http.TarantinoServer;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
+import org.ulpgc.tarantino.common.model.WorkerAddress;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.common.operations.ReplicaLog;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
+import org.ulpgc.tarantino.crawler.commands.ReplicateDocumentCommand;
 import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
@@ -22,6 +26,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,24 +40,27 @@ class DocumentRoutesTest {
     private static final BookText PRIDE = new BookText(1342, "Title: Pride and Prejudice", "body");
     private static final String PRIDE_SHA256 = "3883cd162f1449db7e8fe731d35f3a52d0913fab023b94030885fb651cef3fe0";
     private static final int PRIDE_BYTES = 30;
+    private static final Duration PEER_TIMEOUT = Duration.ofSeconds(2);
+    private static final int REPLICAS = 2;
 
     @TempDir
     Path root;
 
     private final HttpClient client = HttpClient.newHttpClient();
+    private final List<WorkerAddress> alive = new ArrayList<>();
+    private final List<Javalin> servers = new ArrayList<>();
     private DatalakeStorage datalake;
     private Javalin app;
 
     @BeforeEach
     void start() throws IOException {
-        datalake = new BatchBasedDatalakeAdapter(root);
-        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.WORKER);
-        app = TarantinoServer.start(config, List.of(), new DocumentRoutes(datalake, "n3")::register);
+        datalake = new BatchBasedDatalakeAdapter(root.resolve("n3"));
+        app = node("n3", datalake);
     }
 
     @AfterEach
     void stop() {
-        app.stop();
+        servers.forEach(Javalin::stop);
         client.close();
     }
 
@@ -103,7 +112,7 @@ class DocumentRoutesTest {
     @Test
     void servesTheDigestOfTheFilesAsTheyAreNotTheOneTheyWereStoredWith() throws IOException, InterruptedException {
         datalake.save(PRIDE);
-        Files.writeString(root.resolve("1/1342.body.txt"), "damaged");
+        Files.writeString(root.resolve("n3/1/1342.body.txt"), "damaged");
 
         HttpResponse<String> response = get("/internal/documents/1342");
 
@@ -128,6 +137,66 @@ class DocumentRoutesTest {
             assertEquals(404, response.statusCode());
             assertEquals("BOOK_NOT_FOUND", json(response.body()).get("code").asText());
         }
+    }
+
+    @Test
+    void sendsThisNodesCopyToAnAliveWorkerOfTheTargetAndAnswersWhatItAcknowledged() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+        DatalakeStorage target = new BatchBasedDatalakeAdapter(root.resolve("n4"));
+        alive.add(new WorkerAddress("n4-w1", "n4", "localhost", node("n4", target).port()));
+
+        HttpResponse<String> response = replicate(1342, "n4");
+
+        assertEquals(200, response.statusCode());
+        assertEquals(json(Map.of("book_id", 1342, "node", "n4", "sha256", PRIDE_SHA256, "bytes", PRIDE_BYTES)), json(response.body()));
+        assertEquals(Optional.of(PRIDE), target.read(1342));
+    }
+
+    @Test
+    void answersBookNotFoundWhenAskedToReplicateADocumentThisNodeDoesNotHold() throws IOException, InterruptedException {
+        HttpResponse<String> response = replicate(1342, "n4");
+
+        assertEquals(404, response.statusCode());
+        assertEquals("BOOK_NOT_FOUND", json(response.body()).get("code").asText());
+    }
+
+    @Test
+    void rejectsATargetWithoutAnAliveWorkerOrWithoutName() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+
+        assertInvalid("target", replicate(1342, "n9"));
+        assertInvalid("target", post("/internal/documents/1342/replicate", "{}"));
+    }
+
+    @Test
+    void answersUnavailableWhenTheTargetDoesNotAcknowledgeTheCopy() throws IOException, InterruptedException {
+        datalake.save(PRIDE);
+        alive.add(new WorkerAddress("n4-w1", "n4", "localhost", freePort()));
+
+        HttpResponse<String> response = replicate(1342, "n4");
+
+        assertEquals(503, response.statusCode());
+        assertEquals("DEPENDENCY_UNAVAILABLE", json(response.body()).get("code").asText());
+    }
+
+    private Javalin node(String node, DatalakeStorage nodeDatalake) throws IOException {
+        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.WORKER);
+        ReplicateDocumentCommand replicate = new ReplicateDocumentCommand(node, REPLICAS, () -> alive, new HttpPeerDocuments(PEER_TIMEOUT),
+                new ReplicaLog(new WorkerIdentity(node + "-w1", node)));
+        Javalin server = TarantinoServer.start(config, List.of(), new DocumentRoutes(nodeDatalake, node, () -> alive, replicate)::register);
+        servers.add(server);
+        return server;
+    }
+
+    private HttpResponse<String> replicate(int bookId, String target) throws IOException, InterruptedException {
+        return post("/internal/documents/" + bookId + "/replicate", TarantinoJson.mapper().writeValueAsString(Map.of("target", target)));
+    }
+
+    private HttpResponse<String> post(String path, String body) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + path))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static void assertInvalid(String parameter, HttpResponse<String> response) throws IOException {

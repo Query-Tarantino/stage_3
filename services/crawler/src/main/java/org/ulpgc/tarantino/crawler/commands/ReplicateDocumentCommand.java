@@ -46,7 +46,7 @@ public class ReplicateDocumentCommand {
         Map<String, WorkerAddress> others = firstAliveWorkerOfEachOtherNode();
         int needed = Math.min(replicas, others.size() + THIS_NODE) - THIS_NODE;
         List<String> copies = Placement.order(document.bookId(), others.keySet()).stream()
-                .filter(target -> acknowledged(others.get(target), document))
+                .filter(target -> copy(others.get(target), document).isPresent())
                 .limit(needed)
                 .toList();
         return copies.size() < needed ? Optional.empty() : Optional.of(Stream.concat(Stream.of(node), copies.stream()).toList());
@@ -58,11 +58,12 @@ public class ReplicateDocumentCommand {
                 .collect(Collectors.toMap(WorkerAddress::node, Function.identity(), (first, next) -> first, LinkedHashMap::new));
     }
 
-    private boolean acknowledged(WorkerAddress target, BookText document) {
+    /** Sends one copy to a worker of another node, and writes its {@code replica} line if that node acknowledged it. */
+    public Optional<NodeCopy> copy(WorkerAddress target, BookText document) {
         long started = System.nanoTime();
         Optional<NodeCopy> copy = peers.send(target, document);
         copy.ifPresent(acknowledged -> log.write(acknowledged.bookId(), target.node(), acknowledged.bytes(), acknowledged.sha256(),
                 (System.nanoTime() - started) / NANOS_PER_MILLI));
-        return copy.isPresent();
+        return copy;
     }
 }
