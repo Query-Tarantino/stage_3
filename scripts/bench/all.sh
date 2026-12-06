@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+readonly CALLER_DIRECTORY=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
 readonly WRONG_USAGE=2
@@ -22,6 +23,11 @@ readonly INVENTORY=cluster/inventory.env
 readonly BENCH=cluster/bench.sh
 readonly IMAGES=(querytarantino/tarantino-worker querytarantino/tarantino-control querytarantino/tarantino-gateway)
 readonly WORKER_IMAGE=querytarantino/tarantino-worker
+readonly BENCH_IMAGE=querytarantino/tarantino-bench
+readonly GIT_IMAGE=alpine/git
+readonly OFFICIAL_REPETITIONS=(3 5)
+readonly SHARED_PATHS=(common worker services cluster workload)
+readonly RUNS_HEADER=$'step\texit_code\truns'
 readonly MIRROR_VOLUME=mirror
 readonly CORPUS_SHA=workload/corpus.sha256
 readonly ALLOWED_VARIABLE=TARANTINO_REPETITIONS
@@ -47,15 +53,32 @@ read_flags() {
                 shift
                 ;;
             --course-client)
-                (( $# > 1 )) || usage
-                course_client_jar=$2
+                (( $# > 1 )) && [[ $2 != *[[:space:]]* ]] || usage
+                course_client_jar=$(absolute "$2")
                 shift
                 ;;
             *) usage ;;
         esac
         shift
     done
-    [[ $REPETITIONS =~ ^[1-9][0-9]*$ ]] || { echo "TARANTINO_REPETITIONS must be a positive integer" >&2; exit "$WRONG_USAGE"; }
+    [[ " ${OFFICIAL_REPETITIONS[*]} " == *" $REPETITIONS "* ]] \
+        || { echo "TARANTINO_REPETITIONS must be one of ${OFFICIAL_REPETITIONS[*]} (SPEC 9), not $REPETITIONS" >&2; exit "$WRONG_USAGE"; }
+}
+
+absolute() {
+    if [[ $1 == /* ]]; then
+        echo "$1"
+    else
+        echo "$CALLER_DIRECTORY/$1"
+    fi
+}
+
+repo_git() {
+    if command -v git > /dev/null; then
+        git "$@"
+    else
+        docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/git" -w /git "$GIT_IMAGE" -c safe.directory=/git "$@"
+    fi
 }
 
 selected_blocks() {
@@ -115,6 +138,7 @@ steps() {
     local block
     while read -r block; do
         if [[ $block == six && -z $only_block ]] && (( $(node_count) < SIX_NODES )); then
+            echo "skipped six: the session has $(node_count) nodes, not $SIX_NODES"
             continue
         fi
         steps_of "$block"
@@ -128,23 +152,38 @@ fault_runs() {
     done
 }
 
+compatible_fault_runs() {
+    local design=$1 run run_commit
+    while read -r run; do
+        run_commit=${run##*-}
+        if repo_git diff --quiet "$run_commit" HEAD -- "${SHARED_PATHS[@]}" 2> /dev/null; then
+            echo "$run"
+        else
+            echo "Left out of the fault summary: $run, whose commit differs under ${SHARED_PATHS[*]}" >&2
+        fi
+    done < <(fault_runs "$design" '[0-9a-f]*')
+}
+
 refusals() {
-    local commit lab_network overrides
-    commit=$(git rev-parse --short HEAD)
+    local commit full_commit lab_network overrides changes
+    commit=$(repo_git rev-parse --short HEAD) || { echo "git cannot read this clone"; return; }
+    full_commit=$(repo_git rev-parse HEAD)
     lab_network=$(grep -oE '[0-9]{8}-[0-9]{6}-lab-network-[0-9a-f]+' "$SESSION_ENV" 2>/dev/null | head -n 1)
     [[ $lab_network == *-"$commit" ]] || echo "the session in $SESSION_ENV was not started at $commit"
-    git fetch -q origin dev && git merge-base --is-ancestor HEAD origin/dev || echo "$commit is not on origin/dev"
-    [[ -z $(git status --porcelain -- ":(top,exclude)$RUNS_DIR") ]] || echo "git status shows changes outside $RUNS_DIR"
+    repo_git fetch -q origin dev && repo_git merge-base --is-ancestor HEAD origin/dev || echo "$commit is not on origin/dev"
+    changes=$(repo_git status --porcelain -- ":(top,exclude)$RUNS_DIR") || changes="git status failed"
+    [[ -z $changes ]] || echo "git status shows changes outside $RUNS_DIR"
     overrides=$(compgen -e | grep '^TARANTINO_' | grep -vx "$ALLOWED_VARIABLE" | tr '\n' ' ')
     [[ -z $overrides ]] || echo "the operator machine exports $overrides; unset them"
     [[ -x $BENCH ]] || echo "$BENCH is missing"
-    if steps | grep -qF "$COURSE_CLIENT.sh" && [[ ! -f $course_client_jar ]]; then
+    docker image inspect "$BENCH_IMAGE:$full_commit" > /dev/null 2>&1 || echo "this machine lacks $BENCH_IMAGE:$full_commit"
+    if [[ $(steps) == *"$COURSE_CLIENT.sh"* && ! -f $course_client_jar ]]; then
         echo "block behaviour needs --course-client <path to load-test.jar>"
     fi
     if [[ $only_block == six ]] && (( $(node_count) < SIX_NODES )); then
         echo "block six needs a session with $SIX_NODES nodes"
     fi
-    node_refusals "$(git rev-parse HEAD)"
+    node_refusals "$full_commit"
 }
 
 node_refusals() {
@@ -163,8 +202,12 @@ node_refusals() {
             ssh -n "${SSH_OPTIONS[@]}" "$address" docker image inspect "$image:$full_commit" > /dev/null 2>&1 \
                 || echo "$node lacks $image:$full_commit"
         done
-        mirror_checksums | ssh "${SSH_OPTIONS[@]}" "$address" docker run --rm -i -v "$MIRROR_VOLUME:/mirror:ro" -w /mirror \
-            "$WORKER_IMAGE:$full_commit" sha256sum -c --quiet > /dev/null 2>&1 \
+        if ! ssh -n "${SSH_OPTIONS[@]}" "$address" docker volume inspect "$MIRROR_VOLUME" > /dev/null 2>&1; then
+            echo "$node has no volume $MIRROR_VOLUME"
+            continue
+        fi
+        mirror_checksums | ssh "${SSH_OPTIONS[@]}" "$address" docker run --rm -i --network none --entrypoint sha256sum \
+            -v "$MIRROR_VOLUME:/mirror:ro" -w /mirror "$WORKER_IMAGE:$full_commit" -c --quiet > /dev/null 2>&1 \
             || echo "the mirror of $node does not match $CORPUS_SHA"
     done
 }
@@ -177,10 +220,18 @@ run_step() {
     local step=$1 runs_file=$2 before after exit_code new_runs design scope commit runs command
     before=$(ls -1 "$RUNS_DIR")
     echo "=== $step"
+    if [[ $step == skipped* ]]; then
+        printf '%s\t-\t-\n' "$step" >> "$runs_file"
+        return 0
+    fi
     if [[ $step == fault-summary* ]]; then
         read -r _ design scope <<< "$step"
-        commit=$([[ $scope == this-commit ]] && git rev-parse --short HEAD || echo '[0-9a-f]*')
-        mapfile -t runs < <(fault_runs "$design" "$commit")
+        if [[ $scope == this-commit ]]; then
+            commit=$(repo_git rev-parse --short HEAD)
+            mapfile -t runs < <(fault_runs "$design" "$commit")
+        else
+            mapfile -t runs < <(compatible_fault_runs "$design")
+        fi
         "$BENCH" fault-summary "${runs[@]}" < /dev/null
     else
         read -r -a command <<< "$step"
@@ -195,7 +246,7 @@ run_step() {
 
 main() {
     read_flags "$@"
-    local refused reason failed=0 run_id step
+    local refused reason failed=0 run_id step tee_process
     mapfile -t planned < <(steps)
     if $dry_run; then
         printf '%s\n' "${planned[@]}"
@@ -211,12 +262,16 @@ main() {
     fi
     $dry_run && exit 0
     run_id=$("$BENCH" manifest start "$RUNS_DIR" campaign 0 -- "$0" "$@" < /dev/null) || exit 1
+    echo "$RUNS_HEADER" > "$RUNS_DIR/$run_id/runs.txt"
     exec > >(tee -a "$RUNS_DIR/$run_id/log.txt") 2>&1
+    tee_process=$!
     for step in "${planned[@]}"; do
         run_step "$step" "$RUNS_DIR/$run_id/runs.txt" || failed=$((failed + 1))
     done
     "$BENCH" manifest finish "$RUNS_DIR/$run_id" < /dev/null
     echo "Campaign $run_id: ${#planned[@]} steps, $failed failed; see $RUNS_DIR/$run_id/runs.txt"
+    exec > /dev/null 2>&1
+    wait "$tee_process"
     (( failed == 0 ))
 }
 
