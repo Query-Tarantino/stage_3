@@ -13,7 +13,8 @@ import java.util.Optional;
  * The books {@code index-freshness} times (SPEC §9): the first {@value #BOOKS} of {@code workload/tranche2_ids.txt}, in
  * that order, whose term in {@code workload/expected/book-terms.json} is in at most {@value #MAX_BOOKS_WITH_TERM}
  * books of the corpus, so that one page of {@code limit=100} always holds the book. {@code book-terms.json} maps each
- * {@code book_id} to {@code {"term": …, "books": …}}.
+ * {@code book_id} of tranche 2 to {@code {"term": …, "books": …}}; a book of the tranche it lacks, or an entry without
+ * both fields, fails the selection instead of changing which books are timed.
  */
 public final class BookTerms {
 
@@ -47,7 +48,11 @@ public final class BookTerms {
     }
 
     private static Optional<FreshnessBook> qualifying(int bookId, JsonNode term) {
-        if (term == null || term.path(BOOKS_WITH_TERM).asInt(Integer.MAX_VALUE) > MAX_BOOKS_WITH_TERM) {
+        if (term == null || !term.path(TERM).isTextual() || term.path(TERM).asText().isBlank()
+                || !term.path(BOOKS_WITH_TERM).isInt()) {
+            throw new IllegalStateException("Book " + bookId + " of " + TRANCHE_2 + " has no term and count in " + BOOK_TERMS);
+        }
+        if (term.path(BOOKS_WITH_TERM).asInt() > MAX_BOOKS_WITH_TERM) {
             return Optional.empty();
         }
         return Optional.of(new FreshnessBook(bookId, term.path(TERM).asText()));
