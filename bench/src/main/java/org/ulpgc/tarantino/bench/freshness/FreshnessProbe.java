@@ -35,9 +35,15 @@ public final class FreshnessProbe {
         this.giveUp = giveUp;
     }
 
-    /** One row per eligible backend; the next book may start once this returns. */
+    /**
+     * One row per eligible backend; the next book may start once this returns. With no eligible backend the book is
+     * not ingested and this fails, since nothing could show it.
+     */
     public List<FreshnessRow> measure(FreshnessBook book) {
         List<Backend> eligible = cluster.workers().stream().filter(cluster::ready).toList();
+        if (eligible.isEmpty()) {
+            throw new IllegalStateException("No worker answers 200 on /ready/query, so book " + book.bookId() + " was not ingested");
+        }
         Update update = new Update();
         try (ExecutorService pollers = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Optional<Instant>>> answers = eligible.stream()
@@ -94,7 +100,7 @@ public final class FreshnessProbe {
             Thread.currentThread().interrupt();
             return Optional.empty();
         } catch (ExecutionException failed) {
-            return Optional.empty();
+            throw new IllegalStateException("A backend's poller failed", failed.getCause());
         }
     }
 

@@ -88,6 +88,34 @@ class FreshnessProbeTest {
         assertTimeoutPreemptively(WITHIN, () -> assertThrows(IllegalStateException.class, () -> probe(cluster).measure(BOOK)));
     }
 
+    @Test
+    void aBookWithNoEligibleBackendIsNotIngested() {
+        StubCluster cluster = new StubCluster(1, Map.of()) {
+            @Override
+            public boolean ready(Backend backend) {
+                return false;
+            }
+        };
+
+        assertThrows(IllegalStateException.class, () -> probe(cluster).measure(BOOK));
+        assertEquals(List.of(), cluster.ingested);
+    }
+
+    @Test
+    void aPollerThatBreaksFailsTheBookInsteadOfCountingAsNotVisible() {
+        StubCluster cluster = new StubCluster(1, Map.of(FIRST, 1)) {
+            @Override
+            public boolean shows(Backend backend, String term, int bookId) {
+                if (backend.equals(SECOND)) {
+                    throw new IllegalStateException("bug in the poller");
+                }
+                return super.shows(backend, term, bookId);
+            }
+        };
+
+        assertTimeoutPreemptively(WITHIN, () -> assertThrows(IllegalStateException.class, () -> probe(cluster).measure(BOOK)));
+    }
+
     private static FreshnessProbe probe(FreshnessCluster cluster) {
         return new FreshnessProbe(cluster, Clock.systemUTC(), POLL, GIVE_UP);
     }
