@@ -28,14 +28,13 @@ readonly SESSION_ENV="$HOME/tarantino/session.env"
 readonly INVENTORY=cluster/inventory.env
 readonly BENCH=cluster/bench.sh
 readonly IMAGES=(querytarantino/tarantino-worker querytarantino/tarantino-control querytarantino/tarantino-gateway)
-readonly WORKER_IMAGE=querytarantino/tarantino-worker
 readonly BENCH_IMAGE=querytarantino/tarantino-bench
 readonly GIT_IMAGE=alpine/git:v2.56.1
 readonly OFFICIAL_REPETITIONS=(3 5)
 readonly SHARED_PATHS=(common worker services cluster workload)
 readonly RUNS_HEADER=$'step\texit_code\truns'
 readonly TEE_WAIT_SECONDS=30
-readonly MIRROR_VOLUME=mirror
+readonly SYNC_MIRROR=cluster/sync-mirror.sh
 readonly CORPUS_SHA=workload/corpus.sha256
 readonly ALLOWED_VARIABLE=TARANTINO_REPETITIONS
 readonly SSH_OPTIONS=(-o BatchMode=yes -o ConnectTimeout=5)
@@ -177,7 +176,7 @@ refusals() {
     local commit full_commit lab_network overrides changes
     commit=$(repo_git rev-parse --short HEAD) || { echo "git cannot read this clone"; return; }
     full_commit=$(repo_git rev-parse HEAD)
-    lab_network=$(grep -oE '[0-9]{8}-[0-9]{6}-lab-network-[0-9a-f]+' "$SESSION_ENV" 2>/dev/null | head -n 1)
+    lab_network=$(source "$SESSION_ENV" 2> /dev/null && echo "${LAB_NETWORK_RUN_ID:-}")
     [[ $lab_network == *-"$commit" ]] || echo "the session in $SESSION_ENV was not started at $commit"
     repo_git fetch -q origin dev && repo_git merge-base --is-ancestor HEAD origin/dev || echo "$commit is not on origin/dev"
     changes=$(repo_git status --porcelain -- ":(top,exclude)$RUNS_DIR") || changes="git status failed"
@@ -211,18 +210,12 @@ node_refusals() {
             ssh -n "${SSH_OPTIONS[@]}" "$address" docker image inspect "$image:$full_commit" > /dev/null 2>&1 \
                 || echo "$node lacks $image:$full_commit"
         done
-        if ! ssh -n "${SSH_OPTIONS[@]}" "$address" docker volume inspect "$MIRROR_VOLUME" > /dev/null 2>&1; then
-            echo "$node has no volume $MIRROR_VOLUME"
-            continue
-        fi
-        mirror_checksums | ssh "${SSH_OPTIONS[@]}" "$address" docker run --rm -i --network none --entrypoint sha256sum \
-            -v "$MIRROR_VOLUME:/mirror:ro" -w /mirror "$WORKER_IMAGE:$full_commit" -c --quiet > /dev/null 2>&1 \
-            || echo "the mirror of $node does not match $CORPUS_SHA"
     done
-}
-
-mirror_checksums() {
-    awk '{print $2 "  " $1 "/pg" $1 ".txt"}' "$CORPUS_SHA"
+    if [[ ! -x $SYNC_MIRROR ]]; then
+        echo "$SYNC_MIRROR is missing"
+    elif ! "$SYNC_MIRROR" --check < /dev/null > /dev/null 2>&1; then
+        echo "$SYNC_MIRROR --check finds a mirror that does not match $CORPUS_SHA"
+    fi
 }
 
 run_step() {
