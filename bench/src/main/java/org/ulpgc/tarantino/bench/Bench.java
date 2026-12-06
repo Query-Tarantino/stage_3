@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.bench;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.charts.ChartsTool;
+import org.ulpgc.tarantino.bench.comparison.ComparisonTool;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
 import org.ulpgc.tarantino.bench.coordination.CoordinationTool;
 import org.ulpgc.tarantino.bench.corpus.CorpusTool;
@@ -50,6 +51,7 @@ public final class Bench {
             Map.entry("ingest-workers", WorkersTool::run),
             Map.entry("index-throughput", IndexTool::run),
             Map.entry("charts", ChartsTool::run),
+            Map.entry("comparison", ComparisonTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),
             Map.entry("recovery", RecoveryTool::recovery),
