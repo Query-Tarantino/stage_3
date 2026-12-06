@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.bench.comparison;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -13,11 +14,16 @@ import java.util.regex.Pattern;
 enum Experiment {
 
     DESIGN_COMPARISON("design-comparison", null, null),
-    GRID_BACKUPS("grid-backups", "grid", "backups"),
+    GRID_BACKUPS("grid-backups", Experiment.GRID, "backups"),
     INDEX_BATCH("index-batch", null, "batch"),
-    DOC_REPLICAS("doc-replicas", "local", "replicas");
+    DOC_REPLICAS("doc-replicas", Experiment.LOCAL, "replicas");
 
+    static final String BASELINE = "W1";
     static final String BASE_CONFIGURATION = "W4";
+    static final String PROCESS_SCALING = "W2P4";
+    static final List<String> CONFIGURATIONS = List.of(BASELINE, "W2", "W3", BASE_CONFIGURATION, PROCESS_SCALING);
+    static final String GRID = "grid";
+    static final String LOCAL = "local";
 
     private static final Pattern RUN_ID = Pattern.compile("\\d{8}-\\d{6}-(.+)-[0-9a-f]{7,40}");
 

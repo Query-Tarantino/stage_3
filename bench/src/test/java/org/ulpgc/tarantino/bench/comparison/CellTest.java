@@ -35,7 +35,8 @@ class CellTest {
     }
 
     @Test
-    void refusesAVariantWhoseDesignItCannotTell() {
+    void refusesARowWhoseDesignOrConfigurationItCannotTell() {
         assertThrows(IllegalArgumentException.class, () -> Cell.of(Experiment.INDEX_BATCH, "batch=100"));
+        assertThrows(IllegalArgumentException.class, () -> Cell.of(Experiment.DESIGN_COMPARISON, "design=local,clients=32"));
     }
 }
