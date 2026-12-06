@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.bench.comparison;
 
+import org.ulpgc.tarantino.bench.manifest.Manifest;
+import org.ulpgc.tarantino.bench.manifest.Trial;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.io.IOException;
@@ -7,17 +9,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Reads the runs of block {@code comparison}. {@code all.sh} runs each script with {@code --repetition <n>}, so each
  * run holds one repetition of each of its configurations and the mean of a {@code summary.csv} row is that repetition's
- * value (SPEC §9).
+ * value (SPEC §9). A run whose manifest has two repetitions of one configuration, a row it cannot read, or runs from
+ * more than one commit, which no block may mix, fail instead of being counted.
  */
 final class BlockRuns {
 
     private static final Pattern ROW = Pattern.compile("([^,]+),\"([^\"]*)\",([^,]+),[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(.*)");
+    private static final Pattern TRIAL = Pattern.compile("(.+)-rep-([1-9]\\d*)");
+    private static final int METRIC = 1;
+    private static final int CONFIGURATION = 2;
+    private static final int MEAN = 3;
+    private static final int UNIT = 4;
 
     private BlockRuns() {
     }
@@ -30,18 +41,46 @@ final class BlockRuns {
         return measurements;
     }
 
+    /** The one commit every run of the block came from. */
+    static String commit(List<Path> runDirectories) {
+        Set<String> commits = runDirectories.stream().map(run -> Manifest.readFrom(run).git().commit()).collect(Collectors.toSet());
+        if (commits.size() != 1) {
+            throw new IllegalArgumentException("The runs come from the commits " + commits + "; a block runs from one");
+        }
+        return commits.iterator().next();
+    }
+
     static List<Measurement> read(Path runDirectory) throws IOException {
         Experiment experiment = Experiment.ofRun(runDirectory.getFileName().toString());
+        requireOneRepetition(runDirectory);
         Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
         if (!Files.exists(summary)) {
             throw new IllegalArgumentException("Run " + runDirectory + " has no " + SummaryStats.FILE_NAME);
         }
-        return Files.readAllLines(summary).stream()
-                .skip(1)
-                .map(ROW::matcher)
-                .filter(Matcher::matches)
-                .map(row -> Measurement.ofValue(Cell.of(experiment, row.group(2)), row.group(1), row.group(4).strip(),
-                        Double.parseDouble(row.group(3))))
-                .toList();
+        return Files.readAllLines(summary).stream().skip(1).map(line -> measurement(experiment, runDirectory, line)).toList();
+    }
+
+    private static Measurement measurement(Experiment experiment, Path runDirectory, String line) {
+        Matcher row = ROW.matcher(line);
+        if (!row.matches()) {
+            throw new IllegalArgumentException("Unreadable row of " + runDirectory.resolve(SummaryStats.FILE_NAME) + ": " + line);
+        }
+        return Measurement.ofValue(Cell.of(experiment, row.group(CONFIGURATION)), row.group(METRIC), row.group(UNIT).strip(),
+                Double.parseDouble(row.group(MEAN)));
+    }
+
+    private static void requireOneRepetition(Path runDirectory) {
+        List<String> trials = Manifest.readFrom(runDirectory).trials().stream().map(Trial::name).toList();
+        if (trials.isEmpty()) {
+            throw new IllegalArgumentException("Run " + runDirectory + " records no trials in its manifest");
+        }
+        Map<String, Set<String>> repetitions = trials.stream().map(TRIAL::matcher).filter(Matcher::matches)
+                .collect(Collectors.groupingBy(trial -> trial.group(1), Collectors.mapping(trial -> trial.group(2), Collectors.toSet())));
+        repetitions.forEach((configuration, numbers) -> {
+            if (numbers.size() > 1) {
+                throw new IllegalArgumentException("Run " + runDirectory + " holds repetitions " + numbers + " of " + configuration
+                        + "; bench comparison reads runs of one repetition, as all.sh makes them");
+            }
+        });
     }
 }
