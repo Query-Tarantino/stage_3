@@ -11,8 +11,12 @@ public interface FreshnessCluster {
     /** Whether {@code GET /ready/query} of the worker answers {@code 200}: an eligible backend. */
     boolean ready(Backend backend);
 
-    /** {@code POST /ingest/{book_id}} through the gateway; fails unless it answers {@code 200} or {@code 202}. */
-    void ingest(int bookId);
+    /**
+     * {@code POST /ingest/{book_id}} through the gateway; whether it queued the book as new, a {@code 202} with the
+     * state {@code QUEUED} (SPEC §6.2). Any other answer, such as the {@code 200} of a book ingested before, means the
+     * update cannot be timed.
+     */
+    boolean ingest(int bookId);
 
     /** Whether {@code GET /index/status/{book_id}} through the gateway reads {@code PUBLISHED}. */
     boolean published(int bookId);

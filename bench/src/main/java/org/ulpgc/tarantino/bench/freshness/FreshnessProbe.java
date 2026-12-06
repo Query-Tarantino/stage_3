@@ -18,7 +18,8 @@ import java.util.stream.IntStream;
  * {@code /ready/query} answers {@code 200}; one thread per backend asks its own address for the book's term every
  * poll, from just before {@code POST /ingest}, while another reads {@code /index/status} until it says
  * {@code PUBLISHED}, the acknowledged update. A backend gives up {@code giveUp} after that update, and the update
- * itself {@code giveUp} after the {@code POST}. Every instant comes from one clock, the operator machine's.
+ * itself {@code giveUp} after the {@code POST}. A book the ingest did not queue as new is not timed. Every instant
+ * comes from one clock, the operator machine's.
  */
 public final class FreshnessProbe {
 
@@ -42,15 +43,20 @@ public final class FreshnessProbe {
             List<Future<Optional<Instant>>> answers = eligible.stream()
                     .map(backend -> pollers.submit(() -> firstAnswer(backend, book, update)))
                     .toList();
+            boolean ingested = false;
             try {
                 Instant posted = clock.instant();
-                cluster.ingest(book.bookId());
-                update.settle(until(() -> cluster.published(book.bookId()), posted.plus(giveUp)));
+                ingested = cluster.ingest(book.bookId());
+                if (ingested) {
+                    update.settle(until(() -> cluster.published(book.bookId()), posted.plus(giveUp)));
+                }
             } finally {
                 update.settleIfUnknown();
             }
+            boolean queued = ingested;
             return IntStream.range(0, eligible.size())
-                    .mapToObj(index -> new FreshnessRow(book, eligible.get(index), update.acknowledgedAt(), answer(answers.get(index))))
+                    .mapToObj(index -> new FreshnessRow(book, eligible.get(index), queued, update.acknowledgedAt(),
+                            queued ? answer(answers.get(index)) : Optional.empty()))
                     .toList();
         }
     }
@@ -88,7 +94,7 @@ public final class FreshnessProbe {
             Thread.currentThread().interrupt();
             return Optional.empty();
         } catch (ExecutionException failed) {
-            throw new IllegalStateException("A backend's poller failed", failed.getCause());
+            return Optional.empty();
         }
     }
 

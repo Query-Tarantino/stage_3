@@ -1,11 +1,11 @@
 package org.ulpgc.tarantino.bench.freshness;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.BookStatus;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -15,13 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.StreamSupport;
 
 /**
  * {@link FreshnessCluster} over HTTP: {@code /control/workers}, {@code /ingest} and {@code /index/status} through the
  * operational port of a gateway, and {@code /ready/query} and {@code /search} at each worker's own address (SPEC §6).
- * A request that fails or times out reads as "not yet", so a poll simply asks again.
+ * A request that fails, times out or gets an unreadable body reads as "not yet", so a poll simply asks again.
  */
 public final class HttpFreshnessCluster implements FreshnessCluster {
 
@@ -30,8 +29,22 @@ public final class HttpFreshnessCluster implements FreshnessCluster {
     static final int SEARCH_LIMIT = 100;
 
     private static final int OK = 200;
-    private static final Set<Integer> ACCEPTED = Set.of(OK, 202);
+    private static final int ACCEPTED = 202;
     private static final String HTTP = "http://";
+    private static final String WORKERS_ROUTE = "/control/workers";
+    private static final String READY_ROUTE = "/ready/query";
+    private static final String INGEST_ROUTE = "/ingest/";
+    private static final String STATUS_ROUTE = "/index/status/";
+    private static final String SEARCH_ROUTE = "/search?q=%s&limit=%d";
+    private static final String WORKERS = "workers";
+    private static final String WORKER_ID = "worker_id";
+    private static final String NODE = "node";
+    private static final String HOST = "host";
+    private static final String PORT = "port";
+    private static final String ALIVE = "alive";
+    private static final String STATUS = "status";
+    private static final String RESULTS = "results";
+    private static final String BOOK_ID = "book_id";
 
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
     private final URI gateway;
@@ -43,48 +56,47 @@ public final class HttpFreshnessCluster implements FreshnessCluster {
 
     @Override
     public List<Backend> workers() {
-        JsonNode workers = json(get(gateway.resolve("/control/workers")).filter(response -> response.statusCode() == OK)
-                .orElseThrow(() -> new IllegalStateException("GET /control/workers did not answer 200 at " + gateway)));
-        return StreamSupport.stream(workers.path("workers").spliterator(), false)
-                .filter(worker -> worker.path("alive").asBoolean())
-                .map(worker -> new Backend(worker.path("worker_id").asText(), worker.path("node").asText(),
-                        URI.create(HTTP + worker.path("host").asText() + ":" + worker.path("port").asInt())))
+        HttpResponse<String> response = get(gateway.resolve(WORKERS_ROUTE)).filter(answer -> answer.statusCode() == OK)
+                .orElseThrow(() -> new IllegalStateException("GET " + WORKERS_ROUTE + " did not answer 200 at " + gateway));
+        return StreamSupport.stream(json(response).path(WORKERS).spliterator(), false)
+                .filter(worker -> worker.path(ALIVE).asBoolean())
+                .map(worker -> new Backend(worker.path(WORKER_ID).asText(), worker.path(NODE).asText(),
+                        URI.create(HTTP + worker.path(HOST).asText() + ":" + worker.path(PORT).asInt())))
                 .toList();
     }
 
     @Override
     public boolean ready(Backend backend) {
-        return get(backend.address().resolve("/ready/query")).map(response -> response.statusCode() == OK).orElse(false);
+        return get(backend.address().resolve(READY_ROUTE)).map(response -> response.statusCode() == OK).orElse(false);
     }
 
     @Override
-    public void ingest(int bookId) {
-        HttpRequest request = HttpRequest.newBuilder(gateway.resolve("/ingest/" + bookId))
+    public boolean ingest(int bookId) {
+        HttpRequest request = HttpRequest.newBuilder(gateway.resolve(INGEST_ROUTE + bookId))
                 .timeout(REQUEST_TIMEOUT)
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
-        int status = send(request).map(HttpResponse::statusCode)
-                .orElseThrow(() -> new IllegalStateException("POST /ingest/" + bookId + " got no answer at " + gateway));
-        if (!ACCEPTED.contains(status)) {
-            throw new IllegalStateException("POST /ingest/" + bookId + " answered " + status + " at " + gateway);
-        }
+        return send(request)
+                .filter(response -> response.statusCode() == ACCEPTED)
+                .map(response -> BookStatus.QUEUED.name().equals(json(response).path(STATUS).asText()))
+                .orElse(false);
     }
 
     @Override
     public boolean published(int bookId) {
-        return get(gateway.resolve("/index/status/" + bookId))
+        return get(gateway.resolve(STATUS_ROUTE + bookId))
                 .filter(response -> response.statusCode() == OK)
-                .map(response -> BookStatus.PUBLISHED.name().equals(json(response).path("status").asText()))
+                .map(response -> BookStatus.PUBLISHED.name().equals(json(response).path(STATUS).asText()))
                 .orElse(false);
     }
 
     @Override
     public boolean shows(Backend backend, String term, int bookId) {
-        URI search = backend.address().resolve("/search?q=" + URLEncoder.encode(term, StandardCharsets.UTF_8) + "&limit=" + SEARCH_LIMIT);
+        URI search = backend.address().resolve(SEARCH_ROUTE.formatted(URLEncoder.encode(term, StandardCharsets.UTF_8), SEARCH_LIMIT));
         return get(search)
                 .filter(response -> response.statusCode() == OK)
-                .map(response -> StreamSupport.stream(json(response).path("results").spliterator(), false)
-                        .anyMatch(result -> result.path("book_id").asInt() == bookId))
+                .map(response -> StreamSupport.stream(json(response).path(RESULTS).spliterator(), false)
+                        .anyMatch(result -> result.path(BOOK_ID).asInt() == bookId))
                 .orElse(false);
     }
 
@@ -107,7 +119,7 @@ public final class HttpFreshnessCluster implements FreshnessCluster {
         try {
             return TarantinoJson.mapper().readTree(response.body());
         } catch (IOException unreadable) {
-            throw new UncheckedIOException("Unreadable body from " + response.uri(), unreadable);
+            return MissingNode.getInstance();
         }
     }
 }

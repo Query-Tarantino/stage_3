@@ -26,9 +26,9 @@ class FreshnessProbeTest {
     private static final Duration WITHIN = Duration.ofSeconds(5);
     private static final Duration LAST_POLLS = Duration.ofMillis(50);
     private static final FreshnessBook BOOK = new FreshnessBook(1342, "elizabeth");
-    private static final Backend FIRST = backend("n1-w1");
-    private static final Backend SECOND = backend("n2-w1");
-    private static final Backend UNREADY = backend("n3-w1");
+    static final Backend FIRST = backend("n1-w1");
+    static final Backend SECOND = backend("n2-w1");
+    static final Backend UNREADY = backend("n3-w1");
 
     @Test
     void timesEveryEligibleBackendFromTheAcknowledgedUpdateToItsFirstCorrectAnswer() {
@@ -63,11 +63,25 @@ class FreshnessProbeTest {
     }
 
     @Test
-    void aRefusedIngestStopsThePollersInsteadOfWaitingForThem() {
+    void aBookTheIngestDidNotQueueAsNewIsNotTimed() {
+        StubCluster cluster = new StubCluster(1, Map.of(FIRST, 1, SECOND, 1)) {
+            @Override
+            public boolean ingest(int bookId) {
+                return false;
+            }
+        };
+
+        List<FreshnessRow> rows = assertTimeoutPreemptively(WITHIN, () -> probe(cluster).measure(BOOK));
+
+        assertTrue(rows.stream().allMatch(row -> FreshnessRow.NOT_INGESTED.equals(row.outcome())));
+    }
+
+    @Test
+    void aFailingIngestStopsThePollersInsteadOfWaitingForThem() {
         StubCluster cluster = new StubCluster(1, Map.of()) {
             @Override
-            public void ingest(int bookId) {
-                throw new IllegalStateException("503");
+            public boolean ingest(int bookId) {
+                throw new IllegalStateException("no gateway");
             }
         };
 
@@ -78,12 +92,12 @@ class FreshnessProbeTest {
         return new FreshnessProbe(cluster, Clock.systemUTC(), POLL, GIVE_UP);
     }
 
-    private static Backend backend(String workerId) {
+    static Backend backend(String workerId) {
         return new Backend(workerId, workerId.substring(0, 2), URI.create("http://" + workerId + ":7000"));
     }
 
     /** Publishes the book on a given status poll and shows it at each backend on a given search after that. */
-    private static class StubCluster implements FreshnessCluster {
+    static class StubCluster implements FreshnessCluster {
 
         final List<String> ingested = new CopyOnWriteArrayList<>();
         final List<Backend> searchedBy = new CopyOnWriteArrayList<>();
@@ -109,8 +123,9 @@ class FreshnessProbeTest {
         }
 
         @Override
-        public void ingest(int bookId) {
+        public boolean ingest(int bookId) {
             ingested.add("ingest " + bookId);
+            return true;
         }
 
         @Override

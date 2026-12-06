@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HttpFreshnessClusterTest {
@@ -71,12 +70,14 @@ class HttpFreshnessClusterTest {
     }
 
     @Test
-    void ingestsThroughTheGatewayAndFailsOnAnyOtherAnswer() {
-        cluster.ingest(1342);
+    void anIngestCountsOnlyWhenItQueuedTheBookAsNew() {
+        assertTrue(cluster.ingest(1342));
         assertTrue(asked.contains("POST /ingest/1342"));
 
+        ingestStatus.set(200);
+        assertFalse(cluster.ingest(1342));
         ingestStatus.set(503);
-        assertThrows(IllegalStateException.class, () -> cluster.ingest(1342));
+        assertFalse(cluster.ingest(1342));
     }
 
     @Test
