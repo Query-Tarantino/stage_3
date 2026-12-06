@@ -8,23 +8,28 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads the runs of block {@code comparison}. {@code all.sh} runs each script with {@code --repetition <n>}, so each
  * run holds one repetition of each of its configurations and the mean of a {@code summary.csv} row is that repetition's
- * value (SPEC §9). A run whose manifest has two repetitions of one configuration, a row it cannot read, or runs from
- * more than one commit, which no block may mix, fail instead of being counted.
+ * value (SPEC §9). Its trials are the folders of {@code logs/<trial>/} and the trials its manifest records. A run with
+ * two repetitions of one configuration, a trial passed twice in two runs, a row it cannot read, or runs from more than
+ * one commit, which no block may mix, fail instead of being counted.
  */
 final class BlockRuns {
 
     private static final Pattern ROW = Pattern.compile("([^,]+),\"([^\"]*)\",([^,]+),[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(.*)");
     private static final Pattern TRIAL = Pattern.compile("(.+)-rep-([1-9]\\d*)");
+    private static final String LOGS = "logs";
     private static final int METRIC = 1;
     private static final int CONFIGURATION = 2;
     private static final int MEAN = 3;
@@ -34,6 +39,7 @@ final class BlockRuns {
     }
 
     static List<Measurement> read(List<Path> runDirectories) throws IOException {
+        requireEachTrialOnce(runDirectories);
         List<Measurement> measurements = new ArrayList<>();
         for (Path run : runDirectories) {
             measurements.addAll(read(run));
@@ -50,7 +56,7 @@ final class BlockRuns {
         return commits.iterator().next();
     }
 
-    static List<Measurement> read(Path runDirectory) throws IOException {
+    private static List<Measurement> read(Path runDirectory) throws IOException {
         Experiment experiment = Experiment.ofRun(runDirectory.getFileName().toString());
         requireOneRepetition(runDirectory);
         Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
@@ -69,10 +75,39 @@ final class BlockRuns {
                 Double.parseDouble(row.group(MEAN)));
     }
 
-    private static void requireOneRepetition(Path runDirectory) {
-        List<String> trials = Manifest.readFrom(runDirectory).trials().stream().map(Trial::name).toList();
+    /** The trials of a run: its {@code logs/<trial>/} folders and the trials its manifest records. */
+    static Set<String> trials(Path runDirectory) throws IOException {
+        Set<String> trials = new TreeSet<>();
+        Manifest.readFrom(runDirectory).trials().stream().map(Trial::name).forEach(trials::add);
+        Path logs = runDirectory.resolve(LOGS);
+        if (Files.isDirectory(logs)) {
+            try (Stream<Path> folders = Files.list(logs)) {
+                folders.filter(Files::isDirectory).map(folder -> folder.getFileName().toString())
+                        .filter(trial -> TRIAL.matcher(trial).matches()).forEach(trials::add);
+            }
+        }
+        return trials;
+    }
+
+    private static void requireEachTrialOnce(List<Path> runDirectories) throws IOException {
+        Map<String, List<Path>> runsByTrial = new HashMap<>();
+        for (Path run : runDirectories) {
+            for (String trial : trials(run)) {
+                runsByTrial.computeIfAbsent(Experiment.ofRun(run.getFileName().toString()).experimentName() + "/" + trial,
+                        key -> new ArrayList<>()).add(run);
+            }
+        }
+        runsByTrial.forEach((trial, runs) -> {
+            if (runs.size() > 1) {
+                throw new IllegalArgumentException("Trial " + trial + " is in " + runs + "; pass one run of each repetition");
+            }
+        });
+    }
+
+    private static void requireOneRepetition(Path runDirectory) throws IOException {
+        Set<String> trials = trials(runDirectory);
         if (trials.isEmpty()) {
-            throw new IllegalArgumentException("Run " + runDirectory + " records no trials in its manifest");
+            throw new IllegalArgumentException("Run " + runDirectory + " has no trials in logs/ or in its manifest");
         }
         Map<String, Set<String>> repetitions = trials.stream().map(TRIAL::matcher).filter(Matcher::matches)
                 .collect(Collectors.groupingBy(trial -> trial.group(1), Collectors.mapping(trial -> trial.group(2), Collectors.toSet())));
