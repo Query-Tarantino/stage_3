@@ -119,21 +119,26 @@ final class RemoteTasks {
     static Optional<Cell> gridCell(Experiment experiment, String trial, String phase) {
         Matcher designComparison = DESIGN_COMPARISON_TRIAL.matcher(trial);
         if (experiment == Experiment.DESIGN_COMPARISON && designComparison.matches()) {
-            return Optional.of(new Cell(experiment, Experiment.GRID,
-                    String.join(COLUMN_SEPARATOR, designComparison.group(1), phaseFactor(phase))));
+            return Optional.of(Cell.of(experiment, Experiment.GRID, designComparison.group(1), phaseFactors(phase, Map.of())));
         }
         Matcher gridBackups = GRID_BACKUPS_TRIAL.matcher(trial);
         if (experiment == Experiment.GRID_BACKUPS && gridBackups.matches()) {
-            return Optional.of(new Cell(experiment, Experiment.GRID, String.join(COLUMN_SEPARATOR, Experiment.BASE_CONFIGURATION,
-                    BACKUPS_FACTOR + ASSIGNMENT + gridBackups.group(1), phaseFactor(phase))));
+            return Optional.of(Cell.of(experiment, Experiment.GRID, Experiment.BASE_CONFIGURATION,
+                    phaseFactors(phase, Map.of(BACKUPS_FACTOR, gridBackups.group(1)))));
         }
         return Optional.empty();
     }
 
-    /** {@code clients=32} for a phase named {@code clients-32}, and {@code phase=<name>} for any other. */
-    static String phaseFactor(String phase) {
+    /** The trial's other factors and the phase's: {@code clients=32} for a phase named {@code clients-32}, {@code phase=<name>} otherwise. */
+    static Map<String, String> phaseFactors(String phase, Map<String, String> trialFactors) {
+        Map<String, String> factors = new HashMap<>(trialFactors);
         Matcher clients = CLIENTS_PHASE.matcher(phase);
-        return clients.matches() ? CLIENTS_FACTOR + ASSIGNMENT + clients.group(1) : PHASE_FACTOR + ASSIGNMENT + phase;
+        if (clients.matches()) {
+            factors.put(CLIENTS_FACTOR, clients.group(1));
+        } else {
+            factors.put(PHASE_FACTOR, phase);
+        }
+        return factors;
     }
 
     private static List<Measurement> writePhase(Path run, Path loadFile, String trialPhase, String trial, Cell cell,

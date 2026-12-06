@@ -30,6 +30,11 @@ record Cell(Experiment experiment, String design, String configuration) {
         return new Cell(experiment, design, label(configuration, factors));
     }
 
+    /** The cell of a trial named by its parts, for the values a tool derives from a trial rather than from a summary row. */
+    static Cell of(Experiment experiment, String design, String configuration, Map<String, String> others) {
+        return new Cell(experiment, design, label(configuration, others));
+    }
+
     /** The {@code design-comparison} cell a variant is compared with: the same design and its configuration without the variant's factor. */
     Cell base() {
         Map<String, String> factors = factors(otherFactors());
