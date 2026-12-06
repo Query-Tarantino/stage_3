@@ -13,6 +13,8 @@ import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.AliveWorkers;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
+import java.io.UncheckedIOException;
+
 /**
  * The documents of this node (SPEC §4.6 and §6.8): another node sends a copy with {@code PUT}, which is checked against
  * its digest before anything is written, and reads this node's copy, or only its digest, with {@code GET}. The digest
@@ -46,7 +48,10 @@ public class DocumentRoutes {
         app.post(DOCUMENT + "/replicate", this::replicate);
     }
 
-    /** Writes the copy only if its digest is the one of its content, and answers {@code 201} also when the node already had it. */
+    /**
+     * Writes the copy only if its digest is the one of its content, answers {@code 201} also when the node already had it,
+     * and {@code 503} when this node cannot write it.
+     */
     private void store(Context context) {
         int bookId = BookIds.parse(context.pathParam(BookIds.PARAMETER));
         CopyBody copy = context.bodyAsClass(CopyBody.class);
@@ -54,7 +59,11 @@ public class DocumentRoutes {
         if (!document.sha256().equals(required(SHA256, copy.sha256()))) {
             throw new ProblemException(ProblemCode.INVALID_PARAMETER, SHA256, "sha256 is not the digest of the header and body");
         }
-        datalake.save(document);
+        try {
+            datalake.save(document);
+        } catch (UncheckedIOException e) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Node " + node + " could not write book " + bookId);
+        }
         context.status(HttpStatus.CREATED).json(digestOf(document));
     }
 

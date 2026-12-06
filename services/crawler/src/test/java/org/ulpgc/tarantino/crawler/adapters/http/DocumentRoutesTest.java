@@ -100,6 +100,18 @@ class DocumentRoutesTest {
     }
 
     @Test
+    void answersUnavailableWhenThisNodeCannotWriteTheCopy() throws IOException, InterruptedException {
+        Files.createDirectories(root.resolve("n3"));
+        Files.writeString(root.resolve("n3/1"), "a file where the folder of the book goes");
+
+        HttpResponse<String> response = put(1342, copy(PRIDE.header(), PRIDE.body(), PRIDE_SHA256));
+
+        assertEquals(503, response.statusCode());
+        assertEquals("DEPENDENCY_UNAVAILABLE", json(response.body()).get("code").asText());
+        assertEquals(Optional.of("5"), response.headers().firstValue("Retry-After"));
+    }
+
+    @Test
     void servesThisNodesCopyWithTheDigestOfItsFiles() throws IOException, InterruptedException {
         datalake.save(PRIDE);
 
