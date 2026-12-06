@@ -8,7 +8,7 @@ import java.util.Optional;
 /**
  * The difference of two means over repetitions, {@code second - first}, with the half-width of its 95 % CI by Welch's
  * t with the Welch–Satterthwaite degrees of freedom. It differs only when the CI is known and smaller than the
- * difference; otherwise it is inconclusive (SPEC §9 and PDF §4.3).
+ * difference; otherwise it is inconclusive (SPEC §9).
  */
 record Difference(double firstMean, double secondMean, Optional<Double> ci95) {
 

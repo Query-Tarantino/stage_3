@@ -15,25 +15,24 @@ import java.util.stream.Stream;
 /**
  * The three tables of {@code bench comparison} (SPEC §9), from one value per repetition of every cell and metric.
  * {@code comparison.csv} has the {@code summary.csv} columns with {@code design} and {@code configuration} in front,
- * over the repetitions of {@code design-comparison} and {@code grid-backups}; its percentiles are nearest-rank over
- * those repetition values. {@code pairs.csv} puts {@code local} against {@code grid} in each configuration, and each
- * variant against the {@code W4} trials of {@code design-comparison} of its design. {@code scaling.csv} divides each
- * configuration's mean by that of {@code W1}, with {@code W2P4} as process scaling.
+ * over the repetitions of {@code design-comparison} and {@code grid-backups}: the mean, standard deviation and CI over
+ * the repetition values, and the percentiles nearest-rank over the pooled raw values, left empty for a metric without
+ * them. {@code pairs.csv} puts {@code local} against {@code grid} in each configuration, and each variant against the
+ * {@code W4} trials of {@code design-comparison} of its design. {@code scaling.csv} divides the mean of each
+ * configuration but {@code W1} by that of {@code W1}, as scaling by machines or, for {@code W2P4}, by processes; the
+ * ratio is empty when the mean of {@code W1} is 0.
  */
 final class ComparisonTables {
 
     static final String COMPARISON_HEADER = "design,configuration,metric,repetitions,mean,std_dev,ci_95,p50,p95,p99,unit";
     static final String PAIRS_HEADER = "experiment,design,configuration,metric,first,second,first_mean,second_mean,difference,ci_95,differ,unit";
     static final String SCALING_HEADER = "design,configuration,metric,mean,w1_mean,ratio,kind,unit";
-    static final String LOCAL = "local";
-    static final String GRID = "grid";
-    static final String BASELINE = "W1";
-    static final String PROCESS_SCALING = "W2P4";
 
-    private static final List<String> CONFIGURATIONS = List.of(BASELINE, "W2", "W3", "W4", PROCESS_SCALING);
-    private static final String BASELINE_KIND = "baseline";
     private static final String MACHINES = "machines";
     private static final String PROCESSES = "processes";
+    private static final String COLUMN_SEPARATOR = ",";
+    private static final String NUMBER = "%.2f";
+    private static final String QUOTE = "\"";
     private static final Comparator<Key> ORDER = Comparator
             .comparing((Key key) -> key.cell().experiment())
             .thenComparing(key -> configurationOrder(key.cell().configurationName()))
@@ -48,10 +47,9 @@ final class ComparisonTables {
     }
 
     static ComparisonTables of(List<Measurement> measurements) {
-        Map<Key, Series> series = measurements.stream().collect(Collectors.groupingBy(
+        return new ComparisonTables(measurements.stream().collect(Collectors.groupingBy(
                 measurement -> new Key(measurement.cell(), measurement.metric()), () -> new TreeMap<>(ORDER),
-                Collectors.collectingAndThen(Collectors.toList(), Series::of)));
-        return new ComparisonTables(series);
+                Collectors.collectingAndThen(Collectors.toList(), Series::of))));
     }
 
     List<String> comparison() {
@@ -63,36 +61,41 @@ final class ComparisonTables {
 
     List<String> pairs() {
         Stream<String> designs = series.keySet().stream()
-                .filter(key -> key.cell().experiment() == Experiment.DESIGN_COMPARISON && LOCAL.equals(key.cell().design()))
-                .flatMap(local -> pairLine(local, local.withDesign(GRID), LOCAL, GRID).stream());
+                .filter(key -> key.cell().experiment() == Experiment.DESIGN_COMPARISON && Experiment.LOCAL.equals(key.cell().design()))
+                .flatMap(local -> pairLine(local, local.withDesign(Experiment.GRID), "", Experiment.LOCAL, Experiment.GRID).stream());
         Stream<String> variants = series.keySet().stream()
                 .filter(key -> key.cell().experiment().isVariant())
-                .flatMap(variant -> pairLine(variant.ofBase(), variant, variant.ofBase().cell().configuration(),
-                        variant.cell().configuration()).stream());
+                .flatMap(variant -> pairLine(variant.ofBase(), variant, variant.cell().design(),
+                        variant.ofBase().cell().configuration(), variant.cell().configuration()).stream());
         return lines(PAIRS_HEADER, Stream.concat(designs, variants));
     }
 
     List<String> scaling() {
         return lines(SCALING_HEADER, series.keySet().stream()
                 .filter(key -> key.cell().experiment() == Experiment.DESIGN_COMPARISON)
+                .filter(key -> !Experiment.BASELINE.equals(key.cell().configurationName()))
                 .flatMap(key -> scalingLine(key).stream()));
     }
 
     private String comparisonLine(Key key, Series values) {
-        SummaryStats.Metrics metrics = SummaryStats.calculate(values.values());
-        return String.join(",", key.cell().design(), quoted(key.cell().configuration()), key.metric(),
+        boolean pooled = !values.pooled().isEmpty();
+        SummaryStats.Metrics metrics = pooled
+                ? SummaryStats.overRepetitions(values.values(), values.pooled())
+                : SummaryStats.calculate(values.values());
+        return String.join(COLUMN_SEPARATOR, key.cell().design(), quoted(key.cell().configuration()), key.metric(),
                 String.valueOf(metrics.count()), number(metrics.mean()), number(metrics.stdDev()), number(metrics.ci95()),
-                number(metrics.p50()), number(metrics.p95()), number(metrics.p99()), values.unit());
+                pooled ? number(metrics.p50()) : "", pooled ? number(metrics.p95()) : "", pooled ? number(metrics.p99()) : "",
+                values.unit());
     }
 
-    private Optional<String> pairLine(Key firstKey, Key secondKey, String first, String second) {
+    private Optional<String> pairLine(Key firstKey, Key secondKey, String design, String first, String second) {
         Series firstValues = series.get(firstKey);
         Series secondValues = series.get(secondKey);
         if (firstValues == null || secondValues == null) {
             return Optional.empty();
         }
         Difference difference = Difference.of(firstValues.values(), secondValues.values());
-        return Optional.of(String.join(",", secondKey.cell().experiment().experimentName(), secondKey.cell().design(),
+        return Optional.of(String.join(COLUMN_SEPARATOR, secondKey.cell().experiment().experimentName(), design,
                 quoted(secondKey.cell().configuration()), secondKey.metric(), quoted(first), quoted(second),
                 number(difference.firstMean()), number(difference.secondMean()), number(difference.difference()),
                 difference.ci95().map(ComparisonTables::number).orElse(""), difference.verdict(), secondValues.unit()));
@@ -105,22 +108,15 @@ final class ComparisonTables {
         }
         double mean = mean(series.get(key).values());
         double baselineMean = mean(baseline.values());
-        return Optional.of(String.join(",", key.cell().design(), quoted(key.cell().configuration()), key.metric(),
-                number(mean), number(baselineMean), number(mean / baselineMean), kind(key.cell().configurationName()),
-                baseline.unit()));
-    }
-
-    private static String kind(String configuration) {
-        return switch (configuration) {
-            case BASELINE -> BASELINE_KIND;
-            case PROCESS_SCALING -> PROCESSES;
-            default -> MACHINES;
-        };
+        String ratio = baselineMean == 0 ? "" : number(mean / baselineMean);
+        String kind = Experiment.PROCESS_SCALING.equals(key.cell().configurationName()) ? PROCESSES : MACHINES;
+        return Optional.of(String.join(COLUMN_SEPARATOR, key.cell().design(), quoted(key.cell().configuration()), key.metric(),
+                number(mean), number(baselineMean), ratio, kind, baseline.unit()));
     }
 
     private static int configurationOrder(String configuration) {
-        int order = CONFIGURATIONS.indexOf(configuration);
-        return order < 0 ? CONFIGURATIONS.size() : order;
+        int order = Experiment.CONFIGURATIONS.indexOf(configuration);
+        return order < 0 ? Experiment.CONFIGURATIONS.size() : order;
     }
 
     private static List<String> lines(String header, Stream<String> rows) {
@@ -135,11 +131,11 @@ final class ComparisonTables {
     }
 
     private static String number(double value) {
-        return String.format(Locale.ROOT, "%.2f", value);
+        return String.format(Locale.ROOT, NUMBER, value);
     }
 
     private static String quoted(String text) {
-        return "\"" + text + "\"";
+        return QUOTE + text + QUOTE;
     }
 
     record Key(Cell cell, String metric) {
@@ -153,16 +149,15 @@ final class ComparisonTables {
         }
 
         Key atBaseline() {
-            String others = cell.otherFactors();
-            String configuration = others.isEmpty() ? BASELINE : BASELINE + "," + others;
-            return new Key(new Cell(cell.experiment(), cell.design(), configuration), metric);
+            return new Key(cell.at(Experiment.BASELINE), metric);
         }
     }
 
-    record Series(String unit, List<Double> values) {
+    record Series(String unit, List<Double> values, List<Double> pooled) {
 
         static Series of(List<Measurement> measurements) {
-            return new Series(measurements.getFirst().unit(), measurements.stream().map(Measurement::value).toList());
+            return new Series(measurements.getFirst().unit(), measurements.stream().map(Measurement::value).toList(),
+                    measurements.stream().flatMap(measurement -> measurement.pooled().stream()).toList());
         }
     }
 }
