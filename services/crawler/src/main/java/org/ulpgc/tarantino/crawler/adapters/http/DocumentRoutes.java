@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.common.http.BookIds;
 import org.ulpgc.tarantino.common.http.ProblemException;
 import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.crawler.model.book.BookText;
+import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
 /**
@@ -38,7 +39,7 @@ public class DocumentRoutes {
     /** Writes the copy only if its digest is the one of its content, and answers {@code 201} also when the node already had it. */
     private void store(Context context) {
         int bookId = BookIds.parse(context.pathParam(BookIds.PARAMETER));
-        CopyRequest copy = context.bodyAsClass(CopyRequest.class);
+        CopyBody copy = context.bodyAsClass(CopyBody.class);
         BookText document = new BookText(bookId, required(HEADER, copy.header()), required(BODY, copy.body()));
         if (!document.sha256().equals(required(SHA256, copy.sha256()))) {
             throw new ProblemException(ProblemCode.INVALID_PARAMETER, SHA256, "sha256 is not the digest of the header and body");
@@ -62,8 +63,8 @@ public class DocumentRoutes {
                 .orElseThrow(() -> new ProblemException(ProblemCode.BOOK_NOT_FOUND, "Node " + node + " does not hold book " + bookId));
     }
 
-    private NodeDigest digestOf(BookText document) {
-        return new NodeDigest(document.bookId(), node, document.sha256(), document.bytes());
+    private NodeCopy digestOf(BookText document) {
+        return new NodeCopy(document.bookId(), node, document.sha256(), document.bytes());
     }
 
     private static String required(String parameter, String value) {
@@ -73,12 +74,6 @@ public class DocumentRoutes {
         return value;
     }
 
-    private record CopyRequest(String header, String body, String sha256) {
-    }
-
     private record DocumentCopy(int bookId, String header, String body, String sha256) {
-    }
-
-    private record NodeDigest(int bookId, String node, String sha256, int bytes) {
     }
 }
