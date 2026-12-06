@@ -25,7 +25,7 @@ class CellTest {
 
     @Test
     void comparesAVariantWithTheW4CellOfDesignComparisonOfItsDesign() {
-        Cell backups = Cell.of(Experiment.GRID_BACKUPS, "backups=0,clients=32");
+        Cell backups = Cell.of(Experiment.GRID_BACKUPS, "clients=32,backups=0");
         Cell batch = Cell.of(Experiment.INDEX_BATCH, "batch=100,design=local");
 
         assertEquals(new Cell(Experiment.GRID_BACKUPS, "grid", "W4,backups=0,clients=32"), backups);

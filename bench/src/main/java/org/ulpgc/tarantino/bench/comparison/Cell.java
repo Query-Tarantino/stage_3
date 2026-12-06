@@ -7,7 +7,8 @@ import java.util.stream.Collectors;
 /**
  * One design and one configuration of block {@code comparison}: {@code configuration} is the configuration of the trial,
  * as {@code W4}, followed by any other factor of its {@code summary.csv} row, as {@code W4,clients=32} or
- * {@code W4,backups=0}. A {@code design-comparison} row must name both its design and its configuration; a variant runs
+ * {@code W4,backups=0}, the other factors in alphabetical order so that their order in a row cannot split a cell. A
+ * {@code design-comparison} row must name both its design and its configuration; a variant runs
  * at {@code W4}, and its design is the one its experiment fixes or the one its row names.
  */
 record Cell(Experiment experiment, String design, String configuration) {
@@ -77,6 +78,7 @@ record Cell(Experiment experiment, String design, String configuration) {
             return configuration;
         }
         return configuration + FACTOR_SEPARATOR + others.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
                 .map(factor -> factor.getKey() + ASSIGNMENT + factor.getValue())
                 .collect(Collectors.joining(FACTOR_SEPARATOR));
     }
