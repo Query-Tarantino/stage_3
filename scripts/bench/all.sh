@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+readonly WRONG_USAGE=2
+
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    echo "all.sh needs Bash 4.4 or later" >&2
+    exit "$WRONG_USAGE"
+fi
+
 readonly CALLER_DIRECTORY=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
-readonly WRONG_USAGE=2
 readonly BLOCKS=(comparison behaviour faults six)
 readonly DESIGNS=(local grid)
 readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
@@ -24,10 +30,11 @@ readonly BENCH=cluster/bench.sh
 readonly IMAGES=(querytarantino/tarantino-worker querytarantino/tarantino-control querytarantino/tarantino-gateway)
 readonly WORKER_IMAGE=querytarantino/tarantino-worker
 readonly BENCH_IMAGE=querytarantino/tarantino-bench
-readonly GIT_IMAGE=alpine/git
+readonly GIT_IMAGE=alpine/git:v2.56.1
 readonly OFFICIAL_REPETITIONS=(3 5)
 readonly SHARED_PATHS=(common worker services cluster workload)
 readonly RUNS_HEADER=$'step\texit_code\truns'
+readonly TEE_WAIT_SECONDS=30
 readonly MIRROR_VOLUME=mirror
 readonly CORPUS_SHA=workload/corpus.sha256
 readonly ALLOWED_VARIABLE=TARANTINO_REPETITIONS
@@ -156,7 +163,9 @@ compatible_fault_runs() {
     local design=$1 run run_commit
     while read -r run; do
         run_commit=${run##*-}
-        if repo_git diff --quiet "$run_commit" HEAD -- "${SHARED_PATHS[@]}" 2> /dev/null; then
+        if ! repo_git cat-file -e "$run_commit^{commit}" 2> /dev/null; then
+            echo "Left out of the fault summary: $run, whose commit $run_commit is not in this clone" >&2
+        elif repo_git diff --quiet "$run_commit" HEAD -- "${SHARED_PATHS[@]}" 2> /dev/null; then
             echo "$run"
         else
             echo "Left out of the fault summary: $run, whose commit differs under ${SHARED_PATHS[*]}" >&2
@@ -244,6 +253,14 @@ run_step() {
     return "$exit_code"
 }
 
+wait_for_log() {
+    local waited
+    for (( waited = 0; waited < TEE_WAIT_SECONDS; waited++ )); do
+        kill -0 "$1" 2> /dev/null || return 0
+        sleep 1
+    done
+}
+
 main() {
     read_flags "$@"
     local refused reason failed=0 run_id step tee_process
@@ -271,7 +288,7 @@ main() {
     "$BENCH" manifest finish "$RUNS_DIR/$run_id" < /dev/null
     echo "Campaign $run_id: ${#planned[@]} steps, $failed failed; see $RUNS_DIR/$run_id/runs.txt"
     exec > /dev/null 2>&1
-    wait "$tee_process"
+    wait_for_log "$tee_process"
     (( failed == 0 ))
 }
 
