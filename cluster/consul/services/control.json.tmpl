@@ -1,0 +1,18 @@
+{
+  "ID": "control-${TARANTINO_NODE}",
+  "Name": "tarantino-control",
+  "Address": "${TARANTINO_ADVERTISE_HOST}",
+  "Port": 7004,
+  "Meta": {
+    "worker_id": "control-${TARANTINO_NODE}",
+    "node": "${TARANTINO_NODE}",
+    "design": "${TARANTINO_INDEX_DESIGN}"
+  },
+  "Check": {
+    "HTTP": "http://${TARANTINO_ADVERTISE_HOST}:7004/health",
+    "Method": "GET",
+    "Interval": "${TARANTINO_CHECK_SECONDS}s",
+    "Timeout": "1s",
+    "DeregisterCriticalServiceAfter": "10m"
+  }
+}
