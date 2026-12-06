@@ -21,7 +21,9 @@ import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoBatchLoader;
 import org.ulpgc.tarantino.query.model.BatchSegment;
+import org.ulpgc.tarantino.query.model.BookDetails;
 import org.ulpgc.tarantino.query.model.LocalIndexCopy;
+import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.model.TermPostings;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -106,12 +109,33 @@ class IndexContractTest {
 
     @ParameterizedTest
     @MethodSource("designs")
+    void readsBackTheMetadataOfEveryBookAsItWasWritten(DesignUnderTest designUnderTest) throws IOException {
+        try (Design design = designUnderTest.open(mongo)) {
+            design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
+            design.publish(SECOND, SECOND_BOOKS, SECOND_FREQUENCIES);
+            List<BookMetadata> books = Stream.concat(FIRST_BOOKS.stream(), SECOND_BOOKS.stream()).toList();
+            List<Integer> bookIds = books.stream().map(BookMetadata::bookId).toList();
+
+            assertEquals(books.stream().map(IndexContractTest::result).collect(Collectors.toSet()),
+                    Set.copyOf(design.metadata().results(GENERATION, bookIds)));
+            assertEquals(books.stream().map(IndexContractTest::details).map(Optional::of).toList(),
+                    bookIds.stream().map(bookId -> design.metadata().bookDetails(GENERATION, bookId)).toList());
+            assertEquals(books.stream().collect(Collectors.toMap(BookMetadata::bookId, IndexContractTest::filter)),
+                    design.filters(bookIds));
+            assertEquals(Optional.empty(), design.metadata().bookDetails(GENERATION, 11));
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("designs")
     void readsBackTheSameWhenABatchIsWrittenTwice(DesignUnderTest designUnderTest) throws IOException {
         try (Design design = designUnderTest.open(mongo)) {
             design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
             design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
 
             assertEquals(written(FIRST_FREQUENCIES), byTerm(design.postings().postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
+            assertEquals(FIRST_BOOKS.stream().map(IndexContractTest::result).collect(Collectors.toSet()),
+                    Set.copyOf(design.metadata().results(GENERATION, FIRST_BOOKS.stream().map(BookMetadata::bookId).toList())));
         }
     }
 
@@ -147,6 +171,23 @@ class IndexContractTest {
         Map<Integer, Map<String, Integer>> merged = new HashMap<>(first);
         merged.putAll(second);
         return merged;
+    }
+
+    private static SearchResult result(BookMetadata book) {
+        return new SearchResult(book.bookId(), book.title(), book.author(), firstLanguage(book), book.year());
+    }
+
+    private static BookDetails details(BookMetadata book) {
+        return new BookDetails(book.bookId(), book.title(), book.author(), firstLanguage(book), book.languages(),
+                book.year(), book.originalYear());
+    }
+
+    private static BookFilter filter(BookMetadata book) {
+        return new BookFilter(book.authorTerms(), book.languages(), book.year());
+    }
+
+    private static String firstLanguage(BookMetadata book) {
+        return book.languages().stream().findFirst().orElse(null);
     }
 
     @FunctionalInterface
