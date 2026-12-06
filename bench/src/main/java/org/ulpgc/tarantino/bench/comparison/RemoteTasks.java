@@ -22,15 +22,16 @@ import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
 /**
- * The effect of remote access in design {@code grid}, as {@code spec-f1-close} defines it (SPEC 2.1 §4.8 and §9): for
+ * The effect of remote access in design {@code grid} (SPEC §4.8 and §9): for
  * each search phase of a grid trial of {@code design-comparison} or {@code grid-backups}, every {@code term-postings-rpc}
  * line its coordinating workers wrote for the traced requests of that phase, correlated by {@code (request_id, term)}
  * with the {@code term-postings} line of the member that ran the task. The requests of a phase are the
  * {@code request_id}s of {@code load/<trial>-<phase>.csv.gz}, and the lines come from {@code logs/<trial>/}. It writes
  * {@code tasks/<trial>-<phase>.csv} and gives, for that repetition, {@code local_task_roundtrip_us},
- * {@code remote_task_roundtrip_us} and {@code remote_task_exec_us} over the tasks with {@code status=ok}, with their raw
- * values for the percentiles, {@code remote_task_share} among them, and {@code task_failures}, the tasks with another
- * status, which are kept out of the latencies.
+ * {@code remote_task_roundtrip_us} and {@code remote_task_exec_us} over the correlated pairs with {@code status=ok},
+ * with their raw values for the percentiles, and {@code remote_task_share} among them. What stays out of them is
+ * counted apart: {@code task_failures}, the calls with another status, and {@code task_orphans}, a call with
+ * {@code status=ok} whose execution line is missing or an execution line no call matches.
  */
 final class RemoteTasks {
 
@@ -42,6 +43,7 @@ final class RemoteTasks {
     static final String REMOTE_TASK_EXEC_US = "remote_task_exec_us";
     static final String REMOTE_TASK_SHARE = "remote_task_share";
     static final String TASK_FAILURES = "task_failures";
+    static final String TASK_ORPHANS = "task_orphans";
 
     private static final Pattern DESIGN_COMPARISON_TRIAL = Pattern.compile("design-grid-config-([A-Za-z0-9]+)-rep-[1-9]\\d*");
     private static final Pattern GRID_BACKUPS_TRIAL = Pattern.compile("backups-(\\d+)-rep-[1-9]\\d*");
@@ -147,14 +149,16 @@ final class RemoteTasks {
                 .filter(line -> RPC.equals(line.get(NAME)))
                 .map(call -> new Task(call, Optional.ofNullable(executions.get(taskKey(call)))))
                 .toList();
+        Set<String> called = tasks.stream().map(task -> taskKey(task.call())).collect(Collectors.toSet());
+        long uncalledExecutions = executions.keySet().stream().filter(key -> !called.contains(key)).count();
         Files.createDirectories(tasksDirectory);
         Files.write(tasksDirectory.resolve(trialPhase + CSV),
                 Stream.concat(Stream.of(HEADER), tasks.stream().map(Task::csvLine)).toList());
-        return measurements(cell, tasks);
+        return measurements(cell, tasks, uncalledExecutions);
     }
 
-    private static List<Measurement> measurements(Cell cell, List<Task> tasks) {
-        List<Task> completed = tasks.stream().filter(Task::ok).toList();
+    private static List<Measurement> measurements(Cell cell, List<Task> tasks, long uncalledExecutions) {
+        List<Task> completed = tasks.stream().filter(Task::ok).filter(Task::correlated).toList();
         List<Measurement> measurements = new ArrayList<>();
         latency(cell, LOCAL_TASK_ROUNDTRIP_US, completed, task -> !task.remote(), Task::roundtripMicros).ifPresent(measurements::add);
         latency(cell, REMOTE_TASK_ROUNDTRIP_US, completed, Task::remote, Task::roundtripMicros).ifPresent(measurements::add);
@@ -163,8 +167,11 @@ final class RemoteTasks {
             double share = HUNDRED * completed.stream().filter(Task::remote).count() / completed.size();
             measurements.add(Measurement.ofValue(cell, REMOTE_TASK_SHARE, PERCENT, share));
         }
-        if (!tasks.isEmpty()) {
-            measurements.add(Measurement.ofValue(cell, TASK_FAILURES, TASKS, tasks.size() - completed.size()));
+        if (!tasks.isEmpty() || uncalledExecutions > 0) {
+            long failures = tasks.stream().filter(task -> !task.ok()).count();
+            long orphans = tasks.stream().filter(Task::ok).filter(task -> !task.correlated()).count() + uncalledExecutions;
+            measurements.add(Measurement.ofValue(cell, TASK_FAILURES, TASKS, failures));
+            measurements.add(Measurement.ofValue(cell, TASK_ORPHANS, TASKS, orphans));
         }
         return measurements;
     }
@@ -232,6 +239,10 @@ final class RemoteTasks {
 
         boolean remote() {
             return TRUE.equals(call.get(REMOTE));
+        }
+
+        boolean correlated() {
+            return execution.isPresent();
         }
 
         Optional<Double> roundtripMicros() {
