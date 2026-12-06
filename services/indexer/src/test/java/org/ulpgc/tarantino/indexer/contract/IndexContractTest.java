@@ -39,7 +39,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -60,6 +59,8 @@ class IndexContractTest {
 
     private static final Batch FIRST = new Batch(new ObjectId().toHexString(), "first-claim", GENERATION);
     private static final Batch SECOND = new Batch(new ObjectId().toHexString(), "second-claim", GENERATION);
+    private static final int NEXT_GENERATION = GENERATION + 1;
+    private static final Batch REBUILT = new Batch(new ObjectId().toHexString(), "rebuild-claim", NEXT_GENERATION);
     private static final List<BookMetadata> FIRST_BOOKS = List.of(
             new BookMetadata(1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"), List.of("en"),
                     List.of("English"), 1998, 1813),
@@ -87,7 +88,7 @@ class IndexContractTest {
         try (Design design = designUnderTest.open(mongo)) {
             design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
 
-            assertEquals(written(FIRST_FREQUENCIES), byTerm(design.postings().postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
+            assertEquals(written(FIRST_FREQUENCIES), byTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
         }
     }
 
@@ -99,11 +100,11 @@ class IndexContractTest {
             design.publish(SECOND, SECOND_BOOKS, SECOND_FREQUENCIES);
 
             assertEquals(booksByTerm(FIRST_FREQUENCIES),
-                    booksByTerm(design.postings().postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
+                    booksByTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
             assertEquals(booksByTerm(SECOND_FREQUENCIES),
-                    booksByTerm(design.postings().postings(GENERATION, TERMS, List.of(SECOND.batchId()))));
+                    booksByTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(SECOND.batchId()))));
             assertEquals(booksByTerm(merged(FIRST_FREQUENCIES, SECOND_FREQUENCIES)),
-                    booksByTerm(design.postings().postings(GENERATION, TERMS, List.of(FIRST.batchId(), SECOND.batchId()))));
+                    booksByTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(FIRST.batchId(), SECOND.batchId()))));
         }
     }
 
@@ -117,12 +118,12 @@ class IndexContractTest {
             List<Integer> bookIds = books.stream().map(BookMetadata::bookId).toList();
 
             assertEquals(books.stream().map(IndexContractTest::result).collect(Collectors.toSet()),
-                    Set.copyOf(design.metadata().results(GENERATION, bookIds)));
+                    Set.copyOf(design.metadata(GENERATION).results(GENERATION, bookIds)));
             assertEquals(books.stream().map(IndexContractTest::details).map(Optional::of).toList(),
-                    bookIds.stream().map(bookId -> design.metadata().bookDetails(GENERATION, bookId)).toList());
+                    bookIds.stream().map(bookId -> design.metadata(GENERATION).bookDetails(GENERATION, bookId)).toList());
             assertEquals(books.stream().collect(Collectors.toMap(BookMetadata::bookId, IndexContractTest::filter)),
-                    design.filters(bookIds));
-            assertEquals(Optional.empty(), design.metadata().bookDetails(GENERATION, 11));
+                    design.filters(GENERATION, bookIds));
+            assertEquals(Optional.empty(), design.metadata(GENERATION).bookDetails(GENERATION, 11));
         }
     }
 
@@ -133,9 +134,25 @@ class IndexContractTest {
             design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
             design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
 
-            assertEquals(written(FIRST_FREQUENCIES), byTerm(design.postings().postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
+            assertEquals(written(FIRST_FREQUENCIES), byTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(FIRST.batchId()))));
             assertEquals(FIRST_BOOKS.stream().map(IndexContractTest::result).collect(Collectors.toSet()),
-                    Set.copyOf(design.metadata().results(GENERATION, FIRST_BOOKS.stream().map(BookMetadata::bookId).toList())));
+                    Set.copyOf(design.metadata(GENERATION).results(GENERATION, FIRST_BOOKS.stream().map(BookMetadata::bookId).toList())));
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("designs")
+    void readsEachGenerationApartFromTheOther(DesignUnderTest designUnderTest) throws IOException {
+        try (Design design = designUnderTest.open(mongo)) {
+            design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
+            design.publish(REBUILT, SECOND_BOOKS, SECOND_FREQUENCIES);
+
+            assertEquals(Map.of(), booksByTerm(design.postings(GENERATION).postings(GENERATION, TERMS, List.of(REBUILT.batchId()))));
+            assertEquals(booksByTerm(SECOND_FREQUENCIES),
+                    booksByTerm(design.postings(NEXT_GENERATION).postings(NEXT_GENERATION, TERMS, List.of(REBUILT.batchId()))));
+            assertEquals(Optional.empty(), design.metadata(GENERATION).bookDetails(GENERATION, 2600));
+            assertEquals(Optional.of(details(SECOND_BOOKS.getFirst())), design.metadata(NEXT_GENERATION).bookDetails(NEXT_GENERATION, 2600));
+            assertEquals(Optional.empty(), design.metadata(NEXT_GENERATION).bookDetails(NEXT_GENERATION, 1342));
         }
     }
 
@@ -200,12 +217,14 @@ class IndexContractTest {
 
         IndexWriter writer();
 
-        PostingsReader postings();
+        /** The postings reader of a search instance whose state is on the generation. */
+        PostingsReader postings(int generation);
 
-        MetadataReader metadata();
+        /** The metadata reader of a search instance whose state is on the generation. */
+        MetadataReader metadata(int generation);
 
         /** The filter fields of the books, as this design's {@code query} reads them into its state. */
-        Map<Integer, BookFilter> filters(List<Integer> bookIds);
+        Map<Integer, BookFilter> filters(int generation, List<Integer> bookIds);
 
         /** What {@code query} does once the batch is published, before any search reads it. */
         void load(Batch batch, List<Integer> bookIds);
@@ -226,8 +245,8 @@ class IndexContractTest {
 
         private final MongoIndexWriter writer;
         private final MongoBatchLoader loader;
-        private final AtomicReference<LocalIndexCopy> copy = new AtomicReference<>(LocalIndexCopy.empty(GENERATION));
-        private final Map<Integer, BookFilter> filters = new ConcurrentHashMap<>();
+        private final Map<Integer, LocalIndexCopy> copies = new ConcurrentHashMap<>();
+        private final Map<Integer, Map<Integer, BookFilter>> filters = new ConcurrentHashMap<>();
 
         LocalDesign(TemporaryMongoDatabase mongo) {
             this.writer = new MongoIndexWriter(MongoDatabases.database(mongo.uri()));
@@ -240,30 +259,36 @@ class IndexContractTest {
         }
 
         @Override
-        public PostingsReader postings() {
-            return new LocalPostingsReader(() -> Optional.of(copy.get()), READER);
+        public PostingsReader postings(int generation) {
+            return new LocalPostingsReader(() -> Optional.of(copy(generation)), READER);
         }
 
         @Override
-        public MetadataReader metadata() {
-            return new LocalMetadataReader(() -> Optional.of(copy.get()));
+        public MetadataReader metadata(int generation) {
+            return new LocalMetadataReader(() -> Optional.of(copy(generation)));
         }
 
         @Override
-        public Map<Integer, BookFilter> filters(List<Integer> bookIds) {
-            return bookIds.stream().collect(Collectors.toMap(bookId -> bookId, filters::get));
+        public Map<Integer, BookFilter> filters(int generation, List<Integer> bookIds) {
+            Map<Integer, BookFilter> ofGeneration = filters.getOrDefault(generation, Map.of());
+            return bookIds.stream().collect(Collectors.toMap(bookId -> bookId, ofGeneration::get));
         }
 
         @Override
         public void load(Batch batch, List<Integer> bookIds) {
             BatchSegment segment = loader.load(batch.generation(), batch.batchId(), bookIds);
-            copy.updateAndGet(current -> current.withBatches(Map.of(batch.batchId(), segment)));
-            filters.putAll(segment.filters());
+            copies.merge(batch.generation(), LocalIndexCopy.empty(batch.generation()).withBatches(Map.of(batch.batchId(), segment)),
+                    (current, added) -> current.withBatches(added.segments()));
+            filters.computeIfAbsent(batch.generation(), generation -> new ConcurrentHashMap<>()).putAll(segment.filters());
         }
 
         @Override
         public void close() {
-            copy.set(LocalIndexCopy.empty(GENERATION));
+            copies.clear();
+        }
+
+        private LocalIndexCopy copy(int generation) {
+            return copies.getOrDefault(generation, LocalIndexCopy.empty(generation));
         }
     }
 
@@ -286,18 +311,18 @@ class IndexContractTest {
         }
 
         @Override
-        public PostingsReader postings() {
+        public PostingsReader postings(int generation) {
             return new GridPostingsReader(members::second, PEER_TIMEOUT);
         }
 
         @Override
-        public MetadataReader metadata() {
+        public MetadataReader metadata(int generation) {
             return metadata;
         }
 
         @Override
-        public Map<Integer, BookFilter> filters(List<Integer> bookIds) {
-            return metadata.filters(GENERATION, bookIds);
+        public Map<Integer, BookFilter> filters(int generation, List<Integer> bookIds) {
+            return metadata.filters(generation, bookIds);
         }
 
         @Override
