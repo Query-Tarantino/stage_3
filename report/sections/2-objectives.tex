@@ -112,8 +112,8 @@ MongoDB, and that an update becomes visible on each instance only once that inst
 partitioned by term, with synchronous backups on other nodes, and MongoDB only keeps the batch document. A search sends
 one task per term to the member that owns it, and the worker that received the request intersects and ranks the
 results. Each member holds only its share of the index and of the backups, and an update needs no distribution, but a
-search costs up to one network round trip per term (none for a term the receiving worker owns), and a loss beyond the backups is repaired by rebuilding the index
-from the documents (\spec{11.3}).
+search costs up to one network round trip per term (none for a term the receiving worker owns), and a loss beyond
+the backups is repaired by rebuilding the index from the documents (\spec{11.3}).
 
 \begin{table}[htbp]
 \centering
