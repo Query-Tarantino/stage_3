@@ -183,7 +183,7 @@ refusals() {
     [[ -z $changes ]] || echo "git status shows changes outside $RUNS_DIR"
     overrides=$(compgen -e | grep '^TARANTINO_' | grep -vx "$ALLOWED_VARIABLE" | tr '\n' ' ')
     [[ -z $overrides ]] || echo "the operator machine exports $overrides; unset them"
-    [[ -x $BENCH ]] || echo "$BENCH is missing"
+    [[ -x $BENCH ]] || echo "$BENCH is missing or not executable"
     docker image inspect "$BENCH_IMAGE:$full_commit" > /dev/null 2>&1 || echo "this machine lacks $BENCH_IMAGE:$full_commit"
     if [[ $(steps) == *"$COURSE_CLIENT.sh"* && ! -f $course_client_jar ]]; then
         echo "block behaviour needs --course-client <path to load-test.jar>"
@@ -212,9 +212,9 @@ node_refusals() {
         done
     done
     if [[ ! -x $SYNC_MIRROR ]]; then
-        echo "$SYNC_MIRROR is missing"
-    elif ! "$SYNC_MIRROR" --check < /dev/null > /dev/null 2>&1; then
-        echo "$SYNC_MIRROR --check finds a mirror that does not match $CORPUS_SHA"
+        echo "$SYNC_MIRROR is missing or not executable"
+    elif ! "$SYNC_MIRROR" --check < /dev/null > /dev/null; then
+        echo "$SYNC_MIRROR --check finds a mirror that does not match $CORPUS_SHA; its errors above name the node"
     fi
 }
 
