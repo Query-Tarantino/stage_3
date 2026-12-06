@@ -17,10 +17,10 @@ index designs are deployed, measured and compared under a rule fixed before the 
 \item \textbf{Two index designs behind the same ports.} \code{local}, a complete index copy in every search instance, and
   \code{grid}, one index partitioned by term in the memory of the workers. Only the factories read
   \code{TARANTINO_INDEX_DESIGN}; the batch loop and the search algorithm never ask which design runs (\spec{11.1}).
-\item \textbf{Data that survives the loss of a node.} From \code{W2} on, every document on more than one node and every
-  queue item and grid partition with a synchronous backup on another node (\code{W1}, one node, has neither); MongoDB as
-  a replica set with majority writes; and every job held by a lease that \code{control} takes back when it expires
-  (\spec{4.6}, \spec{4.2}, \spec{5.3}).
+\item \textbf{Data that survives the loss of a node.} From \code{W2} on, with the default two copies and one backup,
+  every document on more than one node and every queue item and grid partition with a synchronous backup on another
+  node (\code{W1}, one node, has neither); MongoDB as a replica set with majority writes; and every job held by a lease
+  that \code{control} takes back when it expires (\spec{4.6}, \spec{4.2}, \spec{5.3}).
 \item \textbf{Routing by readiness.} A search reaches only an instance whose index state is loaded and recent, and the
   gateway retries a refused search on another one (\spec{12}).
 \item \textbf{A comparison that can be traced.} Every figure names its run, every run keeps its command, commit,
@@ -49,7 +49,8 @@ the crash points, the \code{bench} tools for manifests, statistics, coordination
 recovery scripts, which become the process-failure matrix \\
 Left in Stage~2 & The coordination modes \mode{activemq}, \mode{activemq-persistent}, \mode{polling} and
 \mode{orchestrator}, with their code and experiments; the single-host Compose file, nginx with Docker's resolver, the
-\code{main} of \code{crawler}, \code{indexer} and \code{query}, and the search path that read postings from MongoDB on every request \\
+\code{main} of \code{crawler}, \code{indexer} and \code{query}, and the search path that read postings from MongoDB
+on every request \\
 New & The \code{worker} process and its roles, the leader of \code{control}, documents across nodes with their digests
 and copies, the two index designs, Consul and the readiness check, the fault scenarios on the cluster, and the lab
 sessions with their network measurement \\
@@ -111,7 +112,7 @@ MongoDB, and that an update becomes visible on each instance only once that inst
 partitioned by term, with synchronous backups on other nodes, and MongoDB only keeps the batch document. A search sends
 one task per term to the member that owns it, and the worker that received the request intersects and ranks the
 results. Each member holds only its share of the index and of the backups, and an update needs no distribution, but a
-search costs up to one network round trip per term, and a loss beyond the backups is repaired by rebuilding the index
+search costs up to one network round trip per term (none for a term the receiving worker owns), and a loss beyond the backups is repaired by rebuilding the index
 from the documents (\spec{11.3}).
 
 \begin{table}[htbp]
@@ -144,8 +145,9 @@ a complete index copy on every search instance cost and buy against one index pa
 in query throughput and latency, in memory and network per node, in the time from a published update to correct
 answers, and in what happens when nodes are lost, as the worker nodes go from one to four? A pair of runs differs in the
 design and in nothing else: the corpus, the tokenizer, the query set, its expected results and the load, the hardware,
-the resource budgets and the timing, the routing and the document copies are held equal, and before anything is timed
-\code{checks equivalence} verifies that both designs answer every query the same (Section~\ref{sec:method}). What cannot be equal is the design
+the resource budgets and the timing, the routing and the document copies are held equal, and before anything is
+timed \code{checks equivalence} verifies that every instance answers every query as \code{bench oracle} expects
+(Section~\ref{sec:method}). What cannot be equal is the design
 itself, and the results name each difference next to the figures it affects: where the postings live, how an update
 reaches the searches, where a query computes, and what a lost node costs. The rule that turns the answer into one design
 was committed before the campaign, and Section~\ref{sec:choice} applies it.

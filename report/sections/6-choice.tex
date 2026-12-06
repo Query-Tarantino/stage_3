@@ -61,8 +61,8 @@ What the chosen design gives up against the other, each with the figure that mea
 \item \textbf{Memory.} \code{local} holds the whole index in every search instance and again in MongoDB; \code{grid}
   holds each partition 1 + \code{TARANTINO_GRID_BACKUPS} times across the members \textbf{[pending: Figure of memory
   and network per node]}.
-\item \textbf{Network on a search.} \code{local} computes a search on the worker that received it; \code{grid} pays one
-  round trip per term, on a lab network the course warned is slow \textbf{[pending: remote access and the
+\item \textbf{Network on a search.} \code{local} computes a search on the worker that received it; \code{grid} pays up
+  to one round trip per term (none for a term the receiving worker owns), on a lab network the course warned is slow \textbf{[pending: remote access and the
   \code{lab-network} run]}.
 \item \textbf{Freshness.} \code{local} shows a batch on each instance only after that instance loads it; \code{grid}
   only after the instance refreshes its state \textbf{[pending: freshness distribution]}.
