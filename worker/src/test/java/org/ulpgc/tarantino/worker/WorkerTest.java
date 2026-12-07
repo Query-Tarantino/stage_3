@@ -101,6 +101,16 @@ class WorkerTest {
         assertEquals(startedAt, registered().getDate(MongoFields.STARTED_AT));
     }
 
+    @Test
+    void startsTheRoleCrawlerWhenItIsAssigned() throws Exception {
+        worker = Worker.start(config(freePort()));
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+
+        assign(List.of("crawler", "indexer"), 2);
+
+        assertTrue(within(() -> List.of("crawler", "indexer").equals(activeRoles())));
+    }
+
     private void assign(List<String> roles, int number) {
         workers().updateOne(new Document(MongoFields.ID, "n1-w1"), new Document("$set",
                 new Document(MongoFields.ROLES_ASSIGNED, roles).append(MongoFields.ASSIGNMENT, number)));
