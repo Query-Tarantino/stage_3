@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -38,7 +39,7 @@ class ManifestToolTest {
     @Test
     void startsARunNamedAfterTheExperimentAndCommitAndFinishesIt() throws IOException {
         int started = ManifestTool.run(List.of("start", runsDirectory.toString(), "recovery-04-r2", "0",
-                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8));
+                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
 
         String runId = printed.toString(StandardCharsets.UTF_8).strip();
         Path runDirectory = runsDirectory.resolve(runId);
@@ -52,7 +53,7 @@ class ManifestToolTest {
                 Map.of("TARANTINO_RECONCILE_SECONDS", "3"))), manifest.services());
         assertNull(manifest.end());
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out, Optional.empty()));
 
         Manifest finished = Manifest.readFrom(runDirectory);
         assertFalse(finished.end().isBefore(finished.start()));
@@ -62,7 +63,7 @@ class ManifestToolTest {
     @Test
     void writesSnakeCaseJsonWithUtcDates() throws IOException {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "4", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8));
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
 
         Path written = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).resolve(Manifest.FILE_NAME);
         JsonNode manifest = TarantinoJson.mapper().readTree(Files.readString(written));
@@ -75,11 +76,11 @@ class ManifestToolTest {
     @Test
     void recordsEachTrialWithTheReplicasRunningWhenItStarts() {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "0", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8));
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
         String runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).toString();
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out));
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out, Optional.empty()));
 
         List<Trial> trials = Manifest.readFrom(Path.of(runDirectory)).trials();
         assertEquals(List.of("replicas-1-rep-1", "replicas-2-rep-1"), trials.stream().map(Trial::name).toList());
@@ -87,22 +88,67 @@ class ManifestToolTest {
     }
 
     @Test
+    void recordsTheSessionAndEveryNodeOfALabRunInsteadOfThisMachinesStack() throws IOException {
+        LabFiles lab = new LabFiles(Files.writeString(runsDirectory.resolve("inventory.env"), """
+                TARANTINO_NODES="n1 n2"
+                TARANTINO_ADDRESS_n1=10.0.0.11
+                TARANTINO_ADDRESS_n2=10.0.0.12
+                TARANTINO_INTERFACE_n1=eno1
+                """), Files.writeString(runsDirectory.resolve("session.env"), """
+                SESSION_ID=20261209-081500
+                LAB_NETWORK_RUN_ID=20261209-081812-lab-network-3f2a9c1
+                """));
+
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab));
+        Path runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip());
+        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab));
+
+        Manifest manifest = Manifest.readFrom(runDirectory);
+        assertEquals("20261209-081812-lab-network-3f2a9c1", manifest.session().labNetworkRunId());
+        assertEquals("eno1", manifest.session().inventory().get("TARANTINO_INTERFACE_n1"));
+        assertNull(manifest.docker());
+        assertEquals(Map.of(), manifest.services());
+        assertEquals(List.of("n1", "n2"), manifest.nodes().stream().map(NodeManifest::name).toList());
+        NodeManifest n2 = manifest.nodes().get(1);
+        assertEquals("10.0.0.12", n2.address());
+        assertEquals(12, n2.host().cores());
+        assertTrue(n2.docker().rootless());
+        assertEquals("-Xmx4g", n2.processes().get("worker").javaToolOptions());
+        assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
+    }
+
+    @Test
     void answersWrongUsageWithoutTheCommandOrTheConcurrency() {
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out, Optional.empty()));
     }
 
     @Test
     void answersWrongUsageForATrialNotNamedAfterItsFactorsAndRepetition() {
         String runDirectory = runsDirectory.toString();
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out, Optional.empty()));
     }
 
     private static CommandRunner stack() {
         return stack("c1\n");
+    }
+
+    private static CommandRunner lab() {
+        CommandRunner operator = stack();
+        Map<String, String> nodeOutputs = Map.of(
+                "nproc", " Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz\n12\n16084984\n502468108288 401227632640\nUbuntu 24.04.2 LTS\n",
+                "'docker' 'info'", "{\"ServerVersion\":\"28.3.2\",\"SecurityOptions\":[\"name=rootless\"]}",
+                "'docker' 'ps'", "w1\n",
+                "'docker' 'inspect' 'w1'", """
+                        [{"Config": {"Labels": {"com.docker.compose.service": "worker"}, "Env": ["JAVA_TOOL_OPTIONS=-Xmx4g"]}}]""");
+        return command -> command.getFirst().equals("ssh")
+                ? nodeOutputs.entrySet().stream().filter(output -> command.getLast().contains(output.getKey()))
+                        .map(Map.Entry::getValue).findFirst().orElseThrow()
+                : operator.output(command);
     }
 
     private static CommandRunner stack(String controlContainerIds) {
