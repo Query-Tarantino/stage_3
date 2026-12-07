@@ -1,13 +1,17 @@
 package org.ulpgc.tarantino.checks;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAVAILABLE;
 import static org.ulpgc.tarantino.checks.ApiNames.ALIVE;
 import static org.ulpgc.tarantino.checks.ApiNames.BOOKS;
 import static org.ulpgc.tarantino.checks.ApiNames.CONTROL_WORKERS;
@@ -21,15 +25,24 @@ import static org.ulpgc.tarantino.checks.ApiNames.NODE;
 import static org.ulpgc.tarantino.checks.ApiNames.PORT;
 import static org.ulpgc.tarantino.checks.ApiNames.READY_QUERY;
 import static org.ulpgc.tarantino.checks.ApiNames.REASONS;
+import static org.ulpgc.tarantino.checks.ApiNames.RETRY_AFTER;
 import static org.ulpgc.tarantino.checks.ApiNames.ROLES_ACTIVE;
 import static org.ulpgc.tarantino.checks.ApiNames.WORKER_ID;
 import static org.ulpgc.tarantino.checks.ApiNames.WORKERS;
 
 /**
- * Discovers registered workers through {@code GET /control/workers} and queries their {@code GET /ready/query}
- * endpoints to determine ready search instances and their logical {@code index_version} (SPEC §6.5 and §6.8).
+ * Discovers registered workers through {@code GET /control/workers}, queries their {@code GET /ready/query} endpoints
+ * and reads {@code GET /index/status} (SPEC §6.5, §6.8 and §9). Operational reads on port 8081 retry transient
+ * {@code 503} responses and transport errors honouring {@code Retry-After} within a bounded time budget.
  */
 final class WorkerDiscovery {
+
+    static final Duration DEFAULT_RETRY_DELAY = Duration.ofMillis(200);
+
+    @FunctionalInterface
+    interface Sleeper {
+        void sleep(Duration delay) throws InterruptedException;
+    }
 
     record WorkerEndpoint(
             String workerId,
@@ -68,14 +81,33 @@ final class WorkerDiscovery {
 
     private final CheckedClient client;
     private final String operationalUrl;
+    private final Duration retryBudget;
+    private final Duration defaultRetryDelay;
+    private final LongSupplier nanoTime;
+    private final Sleeper sleeper;
 
     WorkerDiscovery(CheckedClient client, String operationalUrl) {
+        this(client, operationalUrl, client.requestTimeout(), DEFAULT_RETRY_DELAY,
+                System::nanoTime, delay -> Thread.sleep(delay.toMillis()));
+    }
+
+    WorkerDiscovery(
+            CheckedClient client,
+            String operationalUrl,
+            Duration retryBudget,
+            Duration defaultRetryDelay,
+            LongSupplier nanoTime,
+            Sleeper sleeper) {
         this.client = client;
         this.operationalUrl = operationalUrl;
+        this.retryBudget = retryBudget;
+        this.defaultRetryDelay = defaultRetryDelay;
+        this.nanoTime = nanoTime;
+        this.sleeper = sleeper;
     }
 
     List<WorkerEndpoint> listWorkers() throws IOException, InterruptedException {
-        CheckedClient.Response response = client.getRaw(operationalUrl + CONTROL_WORKERS);
+        CheckedClient.Response response = getOperationalWithRetry(CONTROL_WORKERS);
         if (response.status() != HTTP_OK) {
             throw new IOException("GET " + CONTROL_WORKERS + " returned HTTP " + response.status());
         }
@@ -152,7 +184,7 @@ final class WorkerDiscovery {
      * @throws IOException if the request fails, returns a non-200 status, or omits/malforms {@code index_version}
      */
     String requirePublishedIndexVersion() throws IOException, InterruptedException {
-        CheckedClient.Response response = client.getRaw(operationalUrl + INDEX_STATUS);
+        CheckedClient.Response response = getOperationalWithRetry(INDEX_STATUS);
         if (response.status() != HTTP_OK) {
             throw new IOException("GET " + INDEX_STATUS + " returned HTTP " + response.status());
         }
@@ -169,6 +201,48 @@ final class WorkerDiscovery {
             throw new IOException("GET " + INDEX_STATUS + " returned malformed " + INDEX_VERSION + ": " + version);
         }
         return version;
+    }
+
+    private CheckedClient.Response getOperationalWithRetry(String path) throws IOException, InterruptedException {
+        long deadlineNanos = nanoTime.getAsLong() + retryBudget.toNanos();
+        String url = operationalUrl + path;
+        while (true) {
+            try {
+                CheckedClient.Response response = client.getRaw(url);
+                if (response.status() != HTTP_UNAVAILABLE) {
+                    return response;
+                }
+                Duration delay = parseRetryAfter(response.header(RETRY_AFTER), defaultRetryDelay);
+                long remainingNanos = deadlineNanos - nanoTime.getAsLong();
+                if (remainingNanos <= 0L || delay.toNanos() > remainingNanos) {
+                    return response;
+                }
+                sleeper.sleep(delay);
+            } catch (JsonProcessingException invalidJson) {
+                throw new IOException("GET " + path + " returned invalid JSON: " + invalidJson.getOriginalMessage(), invalidJson);
+            } catch (IOException transportError) {
+                long remainingNanos = deadlineNanos - nanoTime.getAsLong();
+                if (remainingNanos <= 0L) {
+                    throw transportError;
+                }
+                Duration delay = defaultRetryDelay.toNanos() < remainingNanos
+                        ? defaultRetryDelay
+                        : Duration.ofNanos(remainingNanos);
+                sleeper.sleep(delay);
+            }
+        }
+    }
+
+    static Duration parseRetryAfter(String headerValue, Duration fallback) {
+        if (headerValue == null || headerValue.isBlank()) {
+            return fallback;
+        }
+        try {
+            long seconds = Long.parseLong(headerValue.trim());
+            return seconds > 0L ? Duration.ofSeconds(seconds) : fallback;
+        } catch (NumberFormatException invalid) {
+            return fallback;
+        }
     }
 
     private static String requiredText(JsonNode node, String field) throws IOException {

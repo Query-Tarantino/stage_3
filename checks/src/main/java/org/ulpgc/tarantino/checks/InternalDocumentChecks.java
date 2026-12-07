@@ -107,6 +107,12 @@ final class InternalDocumentChecks {
                 assertEquals(target, replicated.path(NODE).asText(), "replicated target node");
                 assertEquals(expectedSha, replicated.path(SHA256).asText(), "replicated sha256 matches source");
                 assertEquals(expectedBytes, replicated.path(BYTES).asLong(-1), "replicated bytes matches source");
+            } else if (replicateResponse.status() == HTTP_BAD_REQUEST) {
+                assertProblem(replicateResponse, HTTP_BAD_REQUEST, INVALID_PARAMETER, TARGET, "POST replicate 400");
+                throw new AssertionError("Replication rejected with 400 INVALID_PARAMETER (target=" + target + " has no alive worker)");
+            } else if (replicateResponse.status() == HTTP_NOT_FOUND) {
+                assertProblem(replicateResponse, HTTP_NOT_FOUND, BOOK_NOT_FOUND, null, "POST replicate 404");
+                throw new AssertionError("Replication rejected with 404 BOOK_NOT_FOUND (worker does not hold book " + existingBookId + ")");
             } else if (replicateResponse.status() == HTTP_UNAVAILABLE) {
                 assertProblem(replicateResponse, HTTP_UNAVAILABLE, DEPENDENCY_UNAVAILABLE, null, "POST replicate 503");
                 assertEquals(RETRY_AFTER_VALUE, replicateResponse.header(RETRY_AFTER), "503 replicate carries Retry-After: 5");

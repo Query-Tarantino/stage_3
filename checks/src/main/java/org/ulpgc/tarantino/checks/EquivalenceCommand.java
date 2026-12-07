@@ -76,9 +76,13 @@ final class EquivalenceCommand {
     private final WorkerDiscovery discovery;
 
     EquivalenceCommand(CheckedClient client, String publicUrl, String operationalUrl) {
+        this(client, publicUrl, new WorkerDiscovery(client, operationalUrl));
+    }
+
+    EquivalenceCommand(CheckedClient client, String publicUrl, WorkerDiscovery discovery) {
         this.client = client;
         this.publicUrl = publicUrl;
-        this.discovery = new WorkerDiscovery(client, operationalUrl);
+        this.discovery = discovery;
     }
 
     EquivalenceReport run(Path oracleFile, Path outputFile) throws IOException, InterruptedException {

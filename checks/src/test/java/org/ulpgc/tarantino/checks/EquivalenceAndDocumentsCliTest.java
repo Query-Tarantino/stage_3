@@ -15,9 +15,13 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.zip.GZIPOutputStream;
@@ -85,6 +89,11 @@ class EquivalenceAndDocumentsCliTest {
                 exchange, 200, "application/json", "{\"index_version\":null}", Map.of()));
         HttpServer controlMalformedVersion = startControlServer(workers, exchange -> sendJson(
                 exchange, 200, "application/json", "{\"index_version\":\"not-a-valid-version\"}", Map.of()));
+        AtomicInteger invalidJsonAttempts = new AtomicInteger();
+        HttpServer controlInvalidJson = startControlServer(workers, exchange -> {
+            invalidJsonAttempts.incrementAndGet();
+            sendJson(exchange, 200, "application/json", "{not-valid-json", Map.of());
+        });
         HttpServer controlConnectionDrop = startControlServer(workers, HttpExchange::close);
         HttpServer controlVersionMismatch = startControlServer(workers, "g2-b30-deadbeef");
 
@@ -101,6 +110,9 @@ class EquivalenceAndDocumentsCliTest {
                     "INFRASTRUCTURE_ERROR", "missing index_version");
             assertEquivalenceFailure(oracle, tempDir.resolve("out-malformed.json"), publicUrl, controlMalformedVersion,
                     "INFRASTRUCTURE_ERROR", "malformed index_version");
+            assertEquivalenceFailure(oracle, tempDir.resolve("out-invalid-json.json"), publicUrl, controlInvalidJson,
+                    "INFRASTRUCTURE_ERROR", "invalid JSON");
+            assertEquals(1, invalidJsonAttempts.get());
             assertEquivalenceFailure(oracle, tempDir.resolve("out-io.json"), publicUrl, controlConnectionDrop,
                     "INFRASTRUCTURE_ERROR", "/index/status");
             assertEquivalenceFailure(oracle, tempDir.resolve("out-mismatch.json"), publicUrl, controlVersionMismatch,
@@ -111,8 +123,110 @@ class EquivalenceAndDocumentsCliTest {
             controlMissingVersion.stop(0);
             controlNullVersion.stop(0);
             controlMalformedVersion.stop(0);
+            controlInvalidJson.stop(0);
             controlConnectionDrop.stop(0);
             controlVersionMismatch.stop(0);
+        }
+    }
+
+    @Test
+    void equivalenceRetriesTransientOperational503AndConnectionErrorsWithinBudgetHonouringRetryAfter() throws Exception {
+        HttpServer worker = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        List<WorkerRef> workers = List.of(new WorkerRef("n1-w1", "n1", worker.getAddress().getPort()));
+
+        AtomicInteger workersAttempts = new AtomicInteger();
+        AtomicInteger statusAttempts = new AtomicInteger();
+        HttpServer flakyControl = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String workerItem = "{\"worker_id\":\"n1-w1\",\"node\":\"n1\",\"host\":\"127.0.0.1\",\"port\":"
+                + worker.getAddress().getPort() + ",\"alive\":true,\"roles_active\":[\"query\"]}";
+        flakyControl.createContext("/control/workers", exchange -> {
+            if (workersAttempts.incrementAndGet() == 1) {
+                sendJson(exchange, 503, "application/problem+json",
+                        "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"code\":\"DEPENDENCY_UNAVAILABLE\"}",
+                        Map.of("Retry-After", "2"));
+            } else {
+                sendJson(exchange, 200, "application/json", "{\"workers\":[" + workerItem + "]}", Map.of());
+            }
+        });
+        flakyControl.createContext("/index/status", exchange -> {
+            int attempt = statusAttempts.incrementAndGet();
+            if (attempt == 1) {
+                sendJson(exchange, 503, "application/problem+json",
+                        "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"code\":\"DEPENDENCY_UNAVAILABLE\"}",
+                        Map.of("Retry-After", "3"));
+            } else {
+                sendJson(exchange, 200, "application/json", "{\"index_version\":\"" + VERSION + "\"}", Map.of());
+            }
+        });
+        flakyControl.start();
+
+        AtomicInteger persistent503Attempts = new AtomicInteger();
+        HttpServer persistent503Control = startControlServer(workers, exchange -> {
+            persistent503Attempts.incrementAndGet();
+            sendJson(exchange, 503, "application/problem+json",
+                    "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"code\":\"DEPENDENCY_UNAVAILABLE\"}",
+                    Map.of("Retry-After", "4"));
+        });
+
+        try {
+            Path oracle = tempDir.resolve("retry-oracle.json");
+            Files.writeString(oracle, "{\"queries\":[{\"query\":\"pride\",\"total\":2,\"book_ids\":[1342,84]}]}");
+            OpenApiValidator validator = OpenApiValidator.load(RepositoryFiles.require("api/openapi.yaml"));
+            AtomicInteger simulatedIoFailures = new AtomicInteger();
+            CheckedClient flakyTransportClient = new CheckedClient(validator, Duration.ofSeconds(2), Duration.ofSeconds(5)) {
+                @Override
+                public Response getRaw(String url) throws IOException, InterruptedException {
+                    if (url.endsWith("/index/status") && simulatedIoFailures.incrementAndGet() == 1) {
+                        throw new IOException("Connection refused");
+                    }
+                    return super.getRaw(url);
+                }
+            };
+            CheckedClient client = new CheckedClient(validator, Duration.ofSeconds(2), Duration.ofSeconds(5));
+            String publicUrl = "http://127.0.0.1:" + worker.getAddress().getPort();
+
+            AtomicLong virtualClockNanos = new AtomicLong();
+            List<Duration> slept = new ArrayList<>();
+            WorkerDiscovery retrying = new WorkerDiscovery(
+                    flakyTransportClient,
+                    "http://127.0.0.1:" + flakyControl.getAddress().getPort(),
+                    Duration.ofSeconds(10),
+                    Duration.ofMillis(200),
+                    virtualClockNanos::get,
+                    delay -> {
+                        slept.add(delay);
+                        virtualClockNanos.addAndGet(delay.toNanos());
+                    });
+            EquivalenceCommand command = new EquivalenceCommand(flakyTransportClient, publicUrl, retrying);
+            EquivalenceCommand.EquivalenceReport recovered = command.run(oracle, tempDir.resolve("retry-ok.json"));
+            assertTrue(recovered.passed());
+            assertEquals(VERSION, recovered.indexVersion());
+            assertEquals(2, workersAttempts.get());
+            assertEquals(2, statusAttempts.get());
+            assertEquals(List.of(Duration.ofSeconds(2), Duration.ofMillis(200), Duration.ofSeconds(3)), slept);
+
+            AtomicLong persistentClock = new AtomicLong();
+            List<Duration> persistentSlept = new ArrayList<>();
+            WorkerDiscovery bounded = new WorkerDiscovery(
+                    client,
+                    "http://127.0.0.1:" + persistent503Control.getAddress().getPort(),
+                    Duration.ofSeconds(10),
+                    Duration.ofMillis(200),
+                    persistentClock::get,
+                    delay -> {
+                        persistentSlept.add(delay);
+                        persistentClock.addAndGet(delay.toNanos());
+                    });
+            EquivalenceCommand failingCommand = new EquivalenceCommand(client, publicUrl, bounded);
+            EquivalenceCommand.EquivalenceReport exhausted = failingCommand.run(oracle, tempDir.resolve("retry-fail.json"));
+            assertFalse(exhausted.passed());
+            assertEquals(EquivalenceCommand.FailureKind.INFRASTRUCTURE_ERROR, exhausted.failureKind());
+            assertEquals(3, persistent503Attempts.get());
+            assertEquals(List.of(Duration.ofSeconds(4), Duration.ofSeconds(4)), persistentSlept);
+        } finally {
+            worker.stop(0);
+            flakyControl.stop(0);
+            persistent503Control.stop(0);
         }
     }
 
@@ -384,6 +498,14 @@ class EquivalenceAndDocumentsCliTest {
                     sendJson(exchange, 200, "application/json",
                             TarantinoJson.mapper().writeValueAsString(Map.of("book_id", 1342, "node", "n4", "sha256", sha, "bytes", bytes)),
                             Map.of());
+                } else if (req.contains("\"n9\"")) {
+                    sendJson(exchange, 400, "application/problem+json",
+                            "{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"code\":\"INVALID_PARAMETER\",\"parameter\":\"target\",\"detail\":\"no alive worker\"}",
+                            Map.of());
+                } else if (req.contains("\"missing-here\"")) {
+                    sendJson(exchange, 404, "application/problem+json",
+                            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"code\":\"BOOK_NOT_FOUND\",\"detail\":\"book absent\"}",
+                            Map.of());
                 } else {
                     sendJson(exchange, 503, "application/problem+json",
                             "{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"code\":\"DEPENDENCY_UNAVAILABLE\",\"detail\":\"target down\"}",
@@ -407,6 +529,14 @@ class EquivalenceAndDocumentsCliTest {
             AssertionError unavailable = assertThrows(AssertionError.class,
                     () -> checks.verifyWorkerDocuments(base, 1342, 9999, Optional.of("n5")));
             assertTrue(unavailable.getMessage().contains("503 DEPENDENCY_UNAVAILABLE"));
+
+            AssertionError unknownTarget = assertThrows(AssertionError.class,
+                    () -> checks.verifyWorkerDocuments(base, 1342, 9999, Optional.of("n9")));
+            assertTrue(unknownTarget.getMessage().contains("400 INVALID_PARAMETER"));
+
+            AssertionError missingLocally = assertThrows(AssertionError.class,
+                    () -> checks.verifyWorkerDocuments(base, 1342, 9999, Optional.of("missing-here")));
+            assertTrue(missingLocally.getMessage().contains("404 BOOK_NOT_FOUND"));
         } finally {
             worker.stop(0);
         }
@@ -424,7 +554,7 @@ class EquivalenceAndDocumentsCliTest {
                 Map.of(
                         "TARANTINO_PUBLIC_URL", publicUrl,
                         "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort(),
-                        "TARANTINO_REQUEST_TIMEOUT_SECONDS", "5"
+                        "TARANTINO_REQUEST_TIMEOUT_SECONDS", "1"
                 ));
         assertEquals(Main.EXIT_FAILED, exitCode);
         assertTrue(Files.isRegularFile(output));
