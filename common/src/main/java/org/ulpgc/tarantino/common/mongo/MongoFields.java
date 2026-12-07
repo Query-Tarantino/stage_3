@@ -31,6 +31,7 @@ public final class MongoFields {
     public static final String TERM_COUNT = "term_count";
     public static final String POSTING_COUNT = "posting_count";
     public static final String SWITCHED_AT = "switched_at";
+    public static final String DEGRADED_AT = "degraded_at";
     public static final String TARGET_GENERATION = "target_generation";
     public static final String REQUESTED_AT = "requested_at";
     public static final String NODE = "node";

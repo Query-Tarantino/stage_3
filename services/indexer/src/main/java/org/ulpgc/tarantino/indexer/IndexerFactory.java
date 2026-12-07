@@ -68,7 +68,12 @@ public final class IndexerFactory {
                 new CrashPoints(config.crashAt()), renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal));
     }
 
-    public static Consumer<Javalin> routes(Connections connections) {
+    /**
+     * The routes of {@code indexer} that any worker answers, whatever roles it runs (SPEC §6.1, §6.2 and §6.5). It takes the
+     * worker's configuration, as {@code CrawlerFactory.routes} does, because what {@code GET /index/status} reports depends
+     * on the design (SPEC §6.5).
+     */
+    public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
         IndexRoutes index = new IndexRoutes(new MongoRebuilds(connections.database()), new MongoIndexStatus(connections.database()));
         BookRoutes books = new BookRoutes(new BookStates(connections.database())::state, booksToIndex(connections), Clock.systemUTC());
         return app -> {

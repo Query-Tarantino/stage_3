@@ -44,7 +44,8 @@ public final class EmbeddedMember {
         member.thenAccept(HazelcastInstance::shutdown);
     }
 
-    private HazelcastInstance instance() {
+    /** The running member, for the maps and the executor of design {@code grid}; it throws until the member runs. */
+    public HazelcastInstance instance() {
         HazelcastInstance started = member.getNow(null);
         if (started == null) {
             throw new HazelcastClientOfflineException();

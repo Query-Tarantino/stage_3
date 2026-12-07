@@ -28,7 +28,7 @@ class TarantinoConfigTest {
                 Duration.ofSeconds(120), Duration.ofSeconds(600), Duration.ofSeconds(600), Duration.ofSeconds(3600),
                 Duration.ofSeconds(5), "*", Optional.empty(), IndexDesign.LOCAL, "n3", "n3-w1", Optional.empty(),
                 List.of("crawler", "indexer", "query"), 5701, Duration.ofSeconds(10), Duration.ofSeconds(2), Duration.ofSeconds(10),
-                Duration.ofSeconds(5), Optional.empty(), Duration.ofSeconds(2), Duration.ofSeconds(10), 2, Duration.ofSeconds(60),
+                Duration.ofSeconds(5), Optional.empty(), Duration.ofSeconds(2), Duration.ofSeconds(25), 2, Duration.ofSeconds(60),
                 QueueTake.TRANSACTIONAL, Duration.ofSeconds(120), Duration.ofSeconds(6), Duration.ofSeconds(2), 1, 8), config);
     }
 
@@ -106,9 +106,12 @@ class TarantinoConfigTest {
     }
 
     @Test
-    void allowsAtLeastTwoRefreshesBeforeASearchInstanceLags() {
-        TarantinoConfig.from(Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "4", "TARANTINO_SNAPSHOT_SECONDS", "2"), TarantinoService.WORKER);
-        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "9"), TarantinoService.WORKER);
+    void letsAMemberLeaveATaskTimeOutAndASnapshotRefreshBeforeASearchInstanceLags() {
+        TarantinoConfig.from(Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "17", "TARANTINO_SNAPSHOT_SECONDS", "2"), TarantinoService.WORKER);
+        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "16", "TARANTINO_SNAPSHOT_SECONDS", "2"),
+                TarantinoService.WORKER);
+        assertInvalid("TARANTINO_READY_MAX_LAG_SECONDS", Map.of("TARANTINO_READY_MAX_LAG_SECONDS", "20", "TARANTINO_PEER_TIMEOUT_SECONDS", "6"),
+                TarantinoService.WORKER);
     }
 
     @Test
