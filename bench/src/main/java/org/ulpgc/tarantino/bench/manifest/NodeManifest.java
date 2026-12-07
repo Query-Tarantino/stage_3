@@ -19,7 +19,7 @@ public record NodeManifest(String name, String address, HostInfo host, DockerSta
 
     static NodeManifest of(SessionInventory.Node node, String interfaceName, CommandRunner local, List<JsonNode> workers,
                            ClockOffset atStart) {
-        CommandRunner remote = new SshCommandRunner(node.address(), local);
+        CommandRunner remote = new SshCommandRunner(node.sshDestination(), local);
         return new NodeManifest(node.name(), node.address(), HostInfo.ofNode(remote), DockerState.of(remote),
                 ServiceConfiguration.ofNodeContainers(remote), LinkSpeed.of(remote, interfaceName), workers, atStart, null);
     }

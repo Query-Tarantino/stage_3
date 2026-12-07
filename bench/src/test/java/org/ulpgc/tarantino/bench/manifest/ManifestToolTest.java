@@ -172,7 +172,7 @@ class ManifestToolTest {
                 """), Files.writeString(runsDirectory.resolve("session.env"), """
                 SESSION_ID=20261209-081500
                 LAB_NETWORK_RUN_ID=20261209-081812-lab-network-3f2a9c1
-                """), cluster, Clock.fixed(NOW, ZoneOffset.UTC));
+                """), cluster, Clock.fixed(NOW, ZoneOffset.UTC), Map.of());
     }
 
     private Path startAndFinishWithOneTrial(Lab lab) {

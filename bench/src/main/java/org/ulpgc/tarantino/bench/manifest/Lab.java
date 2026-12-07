@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * A run with an inventory is a lab run, and its manifest reads every node of it. A cluster that does not answer, as
  * before a deployment, leaves the nodes without workers and clock offsets.
  */
-public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clock) {
+public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clock, Map<String, String> environment) {
 
     static final Path SESSION_ENV = Path.of("tarantino", "session.env");
 
@@ -35,9 +35,10 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
 
     /** This operator machine's session, if it wrote its inventory. */
     public static Optional<Lab> ofOperator() {
+        Map<String, String> environment = System.getenv();
         return Optional.of(SessionInventory.FILE).filter(Files::exists)
                 .map(inventory -> new Lab(inventory, Path.of(System.getProperty("user.home")).resolve(SESSION_ENV),
-                        HttpClusterApi.of(HttpStack.operationalUrl(System.getenv())), Clock.systemUTC()));
+                        HttpClusterApi.of(HttpStack.operationalUrl(environment)), Clock.systemUTC(), environment));
     }
 
     LabSession session() {
@@ -63,12 +64,12 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
     /** The processes each node runs now, by node name. */
     Map<String, Map<String, ServiceConfiguration>> processes(CommandRunner local) {
         return inventoryNodes().stream().collect(Collectors.toMap(SessionInventory.Node::name,
-                node -> ServiceConfiguration.ofNodeContainers(new SshCommandRunner(node.address(), local)),
+                node -> ServiceConfiguration.ofNodeContainers(new SshCommandRunner(node.sshDestination(), local)),
                 (first, second) -> first, TreeMap::new));
     }
 
     private List<SessionInventory.Node> inventoryNodes() {
-        return SessionInventory.read(inventory).nodes();
+        return SessionInventory.read(inventory, environment).nodes();
     }
 
     private List<JsonNode> workers() {
