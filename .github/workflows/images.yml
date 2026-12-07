@@ -1,0 +1,55 @@
+name: Images
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USER: querytarantino
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  push:
+    name: Push the images of this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Package the bench and checks jars
+        run: mvn -B -ntp -pl bench,checks -am package -DskipTests
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login --username "$REGISTRY_USER" --password-stdin <<< "$DOCKERHUB_TOKEN"
+
+      - name: Push tarantino-bench
+        env:
+          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-bench:${{ github.sha }}
+        run: |
+          docker build --platform linux/amd64 --file bench/Dockerfile --tag "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Log out of Docker Hub
+        if: ${{ always() }}
+        run: docker logout
