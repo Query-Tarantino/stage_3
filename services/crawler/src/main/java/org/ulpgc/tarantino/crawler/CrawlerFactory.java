@@ -18,6 +18,7 @@ import org.ulpgc.tarantino.crawler.adapters.broker.BrokerDownloadQueue;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.GutenbergHttpDownloader;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.LocalMirrorDownloader;
+import org.ulpgc.tarantino.crawler.adapters.http.DocumentRoutes;
 import org.ulpgc.tarantino.crawler.adapters.http.HttpPeerDocuments;
 import org.ulpgc.tarantino.crawler.adapters.http.IngestRoutes;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoBookClaims;
@@ -27,6 +28,7 @@ import org.ulpgc.tarantino.crawler.commands.DownloadBookCommand;
 import org.ulpgc.tarantino.crawler.commands.DownloadWorker;
 import org.ulpgc.tarantino.crawler.commands.IngestBookCommand;
 import org.ulpgc.tarantino.crawler.commands.ReplicateDocumentCommand;
+import org.ulpgc.tarantino.crawler.ports.AliveWorkers;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 import org.ulpgc.tarantino.crawler.ports.TaskQueue;
@@ -56,24 +58,32 @@ public final class CrawlerFactory {
     private static DownloadBookCommand downloadCommand(TarantinoConfig config, Connections connections, MongoBookClaims claims,
                                                        TaskQueue downloads, TaskQueue indexing, Consumer<CrashPoint> crashPoints) {
         Function<BooleanSupplier, Lease> heartbeats = renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal);
-        return new DownloadBookCommand(claims, ingestCommand(config), replicateCommand(config, connections), downloads, indexing,
-                new TransitionLog(config.identity()), Clock.systemUTC(), crashPoints, heartbeats);
+        ReplicateDocumentCommand replicate = replicateCommand(config, aliveWorkers(config, connections));
+        return new DownloadBookCommand(claims, ingestCommand(config), replicate, downloads, indexing, new TransitionLog(config.identity()),
+                Clock.systemUTC(), crashPoints, heartbeats);
     }
 
-    private static ReplicateDocumentCommand replicateCommand(TarantinoConfig config, Connections connections) {
+    private static ReplicateDocumentCommand replicateCommand(TarantinoConfig config, AliveWorkers workers) {
+        return new ReplicateDocumentCommand(config.node(), config.documentReplicas(), workers, new HttpPeerDocuments(config.peerTimeout()),
+                new ReplicaLog(config.identity()));
+    }
+
+    private static AliveWorkers aliveWorkers(TarantinoConfig config, Connections connections) {
         WorkerRegistry registry = new WorkerRegistry(connections.database());
-        return new ReplicateDocumentCommand(config.node(), config.documentReplicas(), () -> registry.alive(config.workerTimeout()),
-                new HttpPeerDocuments(config.peerTimeout()), new ReplicaLog(config.identity()));
+        return () -> registry.alive(config.workerTimeout());
     }
 
     /**
      * The routes, built before the broker connects (SPEC §2.4): the queue is only looked up when {@code POST /ingest} uses
-     * it, so until the broker answers that request is a {@code 503} instead of the crawler dying at startup.
+     * it, so until the broker answers that request is a {@code 503} instead of the crawler dying at startup. The documents
+     * of this node (SPEC §6.8) are served whatever the roles of the worker, because other nodes copy and read them.
      */
     public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
-        return new IngestRoutes(new BookStates(connections.database())::state, new MongoIngestRequests(connections.database()),
-                new MongoDownloadedBooks(connections.database()), downloadQueueOnEachUse(connections), new TransitionLog(config.identity()),
-                Clock.systemUTC())::register;
+        Consumer<Javalin> ingest = new IngestRoutes(new BookStates(connections.database())::state,
+                new MongoIngestRequests(connections.database()), new MongoDownloadedBooks(connections.database()),
+                downloadQueueOnEachUse(connections), new TransitionLog(config.identity()), Clock.systemUTC())::register;
+        AliveWorkers workers = aliveWorkers(config, connections);
+        return ingest.andThen(new DocumentRoutes(datalake(config), config.node(), workers, replicateCommand(config, workers))::register);
     }
 
     private static TaskQueue downloadQueueOnEachUse(Connections connections) {
