@@ -14,6 +14,12 @@ public interface DocumentCopies {
      */
     List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit);
 
+    /**
+     * How many books in {@code DOWNLOADED}, {@code INDEXING} or {@code PUBLISHED} are held by fewer than {@code needed}
+     * of {@code nodes}, those held by none of them included: {@code under_replicated} of SPEC §6.5.
+     */
+    long countUnderReplicated(List<String> nodes, int needed);
+
     /** “Add a location”: whether the book still has that digest, so {@code node} is now in its {@code locations}. */
     boolean addLocation(int bookId, String sha256, String node);
 }

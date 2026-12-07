@@ -41,17 +41,22 @@ public class MongoDocumentCopies implements DocumentCopies {
 
     @Override
     public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit) {
-        Document heldOnNodes = new Document("$size", new Document("$setIntersection",
-                List.of(new Document("$ifNull", List.of(FIELD + LOCATIONS, List.of())), literal(nodes))));
-        Bson fewCopies = Filters.expr(new Document("$and", List.of(
+        Document heldOnNodes = heldOn(nodes);
+        Bson someButFewCopies = Filters.expr(new Document("$and", List.of(
                 new Document("$gte", List.of(heldOnNodes, AT_LEAST_ONE)),
                 new Document("$lt", List.of(heldOnNodes, needed)))));
-        return states.find(Filters.and(Filters.in(STATUS, WITH_DOCUMENTS), fewCopies))
+        return states.find(Filters.and(Filters.in(STATUS, WITH_DOCUMENTS), someButFewCopies))
                 .projection(Projections.include(ID, SHA256, LOCATIONS))
                 .sort(Sorts.ascending(ID))
                 .limit(limit)
                 .map(state -> new UnderReplicatedBook(state.getInteger(ID), state.getString(SHA256), state.getList(LOCATIONS, String.class)))
                 .into(new ArrayList<>());
+    }
+
+    @Override
+    public long countUnderReplicated(List<String> nodes, int needed) {
+        Bson fewCopies = Filters.expr(new Document("$lt", List.of(heldOn(nodes), needed)));
+        return states.countDocuments(Filters.and(Filters.in(STATUS, WITH_DOCUMENTS), fewCopies));
     }
 
     @Override
@@ -63,5 +68,10 @@ public class MongoDocumentCopies implements DocumentCopies {
                 new Document("$concatArrays", List.of(FIELD + LOCATIONS, List.of(literal(node))))));
         return states.updateOne(sameDocument, set(new Document(LOCATIONS, locationsWithNode).append(UPDATED_AT, NOW)))
                 .getMatchedCount() == 1;
+    }
+
+    private static Document heldOn(List<String> nodes) {
+        return new Document("$size", new Document("$setIntersection",
+                List.of(new Document("$ifNull", List.of(FIELD + LOCATIONS, List.of())), literal(nodes))));
     }
 }

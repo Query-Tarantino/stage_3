@@ -115,6 +115,11 @@ class RepairDocumentsCommandTest {
         }
 
         @Override
+        public long countUnderReplicated(List<String> nodes, int needed) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean addLocation(int bookId, String sha256, String node) {
             added.add(bookId + " " + sha256 + " " + node);
             return true;

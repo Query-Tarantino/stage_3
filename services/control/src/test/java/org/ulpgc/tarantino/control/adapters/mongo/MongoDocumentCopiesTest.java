@@ -42,6 +42,17 @@ class MongoDocumentCopiesTest {
     }
 
     @Test
+    void countsTheBooksWithFewerCopiesOnNodesNotGoneThanNeededEvenWithNone() {
+        book(11, BookStatus.PUBLISHED, List.of("n3", "n1"));
+        book(12, BookStatus.DOWNLOADED, List.of("n1", "n2"));
+        book(13, BookStatus.INDEXING, List.of("n4"));
+        book(14, BookStatus.PUBLISHED, List.of("n3"));
+        book(15, BookStatus.QUEUED, List.of("n1"));
+
+        assertEquals(3, copies().countUnderReplicated(NOT_GONE, TWO_COPIES));
+    }
+
+    @Test
     void takesAtMostTheLimitByAscendingBookId() {
         book(22, BookStatus.PUBLISHED, List.of("n1"));
         book(21, BookStatus.PUBLISHED, List.of("n2"));
