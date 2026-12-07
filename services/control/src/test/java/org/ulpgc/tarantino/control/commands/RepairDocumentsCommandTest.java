@@ -86,6 +86,11 @@ class RepairDocumentsCommandTest {
             }
 
             @Override
+            public List<String> aliveNodes() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public List<WorkerAddress> aliveWorkers() {
                 return List.of(alive);
             }

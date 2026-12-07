@@ -10,6 +10,9 @@ public interface NodeWorkers {
     /** The nodes with a worker that wrote a heartbeat within {@code TARANTINO_REPAIR_SECONDS}: those not gone. */
     List<String> nodesNotGone();
 
+    /** The nodes with an alive worker: the alive nodes of SPEC §4.3. */
+    List<String> aliveNodes();
+
     /** The workers alive within {@code TARANTINO_WORKER_TIMEOUT_SECONDS}, the ones that can answer a request. */
     List<WorkerAddress> aliveWorkers();
 }

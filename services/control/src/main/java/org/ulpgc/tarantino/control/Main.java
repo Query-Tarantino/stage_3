@@ -37,7 +37,7 @@ public class Main {
         Connections connections = Connections.open(config);
         LeaderLease lease = ControlFactory.leaderLease(config, connections);
         ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections, lease::held);
-        Startup.start(config, connections, List.of(), ControlFactory.statusRoutes(connections, reconcile)::register);
+        Startup.start(config, connections, List.of(), ControlFactory.statusRoutes(config, connections, reconcile)::register);
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Startup.retry("create the leader lease", lease::create);
         List<Integer> candidates = ControlFactory.candidates(config);

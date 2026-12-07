@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 import org.ulpgc.tarantino.common.mongo.BookStates;
+import org.ulpgc.tarantino.common.mongo.WorkerRegistry;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.control.adapters.LocalMirror;
@@ -13,6 +14,7 @@ import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoAbandonedBatches;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoBatchLeases;
+import org.ulpgc.tarantino.control.adapters.mongo.MongoDocumentCopies;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoDownloadLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoIndexingBooks;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoLeaderLease;
@@ -21,22 +23,25 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoOldGenerations;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOutdatedBooks;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoRebuilds;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoStatusCounts;
+import org.ulpgc.tarantino.control.adapters.mongo.RegistryNodeWorkers;
 import org.ulpgc.tarantino.control.commands.AbandonExpiredBatchesCommand;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
 import org.ulpgc.tarantino.control.commands.ControlStatusCommand;
+import org.ulpgc.tarantino.control.commands.CountUnderReplicatedCommand;
 import org.ulpgc.tarantino.control.commands.DeleteAbandonedPostingsCommand;
 import org.ulpgc.tarantino.control.commands.DropOldGenerationsCommand;
+import org.ulpgc.tarantino.control.commands.RebuildDegradedIndexCommand;
 import org.ulpgc.tarantino.control.commands.ReconcileCommand;
 import org.ulpgc.tarantino.control.commands.ReindexOutdatedBooksCommand;
 import org.ulpgc.tarantino.control.commands.ReleaseExpiredDownloadsCommand;
 import org.ulpgc.tarantino.control.commands.RequeueLostMessagesCommand;
 import org.ulpgc.tarantino.control.commands.ResolveIndexingBooksCommand;
 import org.ulpgc.tarantino.control.commands.SeedCommand;
-import org.ulpgc.tarantino.control.commands.RebuildDegradedIndexCommand;
 import org.ulpgc.tarantino.control.commands.SwitchGenerationCommand;
 import org.ulpgc.tarantino.control.ports.DownloadQueue;
 import org.ulpgc.tarantino.control.ports.IndexQueue;
 import org.ulpgc.tarantino.control.ports.LeaderLease;
+import org.ulpgc.tarantino.control.ports.NodeWorkers;
 import org.ulpgc.tarantino.control.ports.QueueSizes;
 
 import java.io.IOException;
@@ -86,9 +91,15 @@ public final class ControlFactory {
         return new CleanDatalakeCommand(new FileDatalakeTemporaries(config.datalake(), config.tmpMaxAge(), Clock.systemUTC()));
     }
 
-    public static ControlStatusRoutes statusRoutes(Connections connections, ReconcileCommand reconcile) {
+    public static ControlStatusRoutes statusRoutes(TarantinoConfig config, Connections connections, ReconcileCommand reconcile) {
+        CountUnderReplicatedCommand underReplicated = new CountUnderReplicatedCommand(new MongoDocumentCopies(connections.database()),
+                nodeWorkers(config, connections), config.documentReplicas());
         return new ControlStatusRoutes(new ControlStatusCommand(new MongoStatusCounts(connections.database()), queueSizes(connections),
-                reconcile::lastReconciliation));
+                underReplicated::execute, reconcile::lastReconciliation));
+    }
+
+    private static NodeWorkers nodeWorkers(TarantinoConfig config, Connections connections) {
+        return new RegistryNodeWorkers(new WorkerRegistry(connections.database()), config.repair(), config.workerTimeout());
     }
 
     /** The books to seed (SPEC §4.7): every book of the local mirror, or the ids of a workload file in its order. */

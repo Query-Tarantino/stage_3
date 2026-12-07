@@ -25,11 +25,20 @@ public class RegistryNodeWorkers implements NodeWorkers {
 
     @Override
     public List<String> nodesNotGone() {
-        return registry.alive(repair).stream().map(WorkerAddress::node).distinct().sorted().toList();
+        return nodesBeatingWithin(repair);
+    }
+
+    @Override
+    public List<String> aliveNodes() {
+        return nodesBeatingWithin(workerTimeout);
     }
 
     @Override
     public List<WorkerAddress> aliveWorkers() {
         return registry.alive(workerTimeout);
+    }
+
+    private List<String> nodesBeatingWithin(Duration timeout) {
+        return registry.alive(timeout).stream().map(WorkerAddress::node).distinct().sorted().toList();
     }
 }

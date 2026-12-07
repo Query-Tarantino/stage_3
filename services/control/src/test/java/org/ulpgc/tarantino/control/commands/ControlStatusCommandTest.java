@@ -18,14 +18,14 @@ class ControlStatusCommandTest {
     private static final Instant LAST_RECONCILIATION = Instant.parse("2026-10-21T10:06:30Z");
 
     @Test
-    void reportsEveryStateEvenWithoutBooksInIt() {
+    void reportsEveryStateEvenWithoutBooksInItAndTheUnderReplicatedBooks() {
         ControlStatusCommand status = new ControlStatusCommand(new Counts(1, Map.of(BookStatus.QUEUED, 2L, BookStatus.PUBLISHED, 3L)),
-                new Sizes(1, 0), () -> Optional.of(LAST_RECONCILIATION));
+                new Sizes(1, 0), () -> 3L, () -> Optional.of(LAST_RECONCILIATION));
 
         ControlStatus reported = status.execute();
 
         assertEquals(new ControlStatus(1, Map.of(BookStatus.QUEUED, 2L, BookStatus.DOWNLOADING, 0L, BookStatus.DOWNLOADED, 0L,
-                BookStatus.INDEXING, 0L, BookStatus.PUBLISHED, 3L, BookStatus.FAILED, 0L), 1, 0, Optional.of(LAST_RECONCILIATION)), reported);
+                BookStatus.INDEXING, 0L, BookStatus.PUBLISHED, 3L, BookStatus.FAILED, 0L), 1, 0, 3L, Optional.of(LAST_RECONCILIATION)), reported);
         assertEquals(List.of(BookStatus.values()), List.copyOf(reported.books().keySet()));
     }
 

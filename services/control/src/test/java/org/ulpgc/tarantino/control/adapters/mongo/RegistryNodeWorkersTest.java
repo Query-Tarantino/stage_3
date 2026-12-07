@@ -44,6 +44,7 @@ class RegistryNodeWorkersTest {
         RegistryNodeWorkers workers = new RegistryNodeWorkers(new WorkerRegistry(database()), REPAIR, WORKER_TIMEOUT);
 
         assertEquals(List.of("n1", "n2"), workers.nodesNotGone());
+        assertEquals(List.of("n1"), workers.aliveNodes());
         assertEquals(List.of("n1-w1"), workers.aliveWorkers().stream().map(WorkerAddress::workerId).toList());
     }
 

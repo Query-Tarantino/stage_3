@@ -48,7 +48,7 @@ public class RepairDocumentsCommand {
         }
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
-        copies.underReplicated(nodes, Math.min(documentReplicas, nodes.size()), MOST_BOOKS_PER_PASS)
+        copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
                 .forEach(book -> repair(book, nodes, aliveByNode));
     }
 
