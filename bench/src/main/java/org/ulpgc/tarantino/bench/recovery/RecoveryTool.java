@@ -23,8 +23,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The recovery commands of {@code bench} (SPEC §8), run in the Compose {@code bench} service against nginx and MongoDB
- * with the timing of {@code control}: {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
+ * The recovery commands of {@code bench} (SPEC §8), run against the gateway of {@code TARANTINO_PUBLIC_URL} and
+ * {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7) and MongoDB, with the timing of {@code control}: {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
  * {@code recovery <nn> <run_id> <failed_at>} and {@code recovery-compare <nn>}; and
  * {@code instant [<seconds from now>]}, which gives the scripts their {@code failed_at}.
  */
@@ -72,7 +72,7 @@ public final class RecoveryTool {
     }
 
     private static boolean awaitAtLeast(String target, int minimum, Duration timeout) {
-        return new WaitCommand(nginx(), Clock.systemUTC(), Pause.ofThread()).awaitAtLeast(target, minimum, timeout);
+        return new WaitCommand(gateway(), Clock.systemUTC(), Pause.ofThread()).awaitAtLeast(target, minimum, timeout);
     }
 
     private static boolean knownWaitTarget(List<String> args) {
@@ -111,7 +111,7 @@ public final class RecoveryTool {
 
     private static int recover(String script, Path runDirectory, Instant failedAt) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
-        Stack stack = nginx();
+        Stack stack = gateway();
         List<String> queries = queries(config.workload().resolve("queries.txt"));
         Optional<Instant> abandonedPostingsGoneBy = script.equals(ZOMBIE_INDEXER_SCRIPT) ? Optional.of(failedAt.plus(config.gc())) : Optional.empty();
         RecoveryPass pass = new RecoveryPass(stack, new MongoRecoveryReads(MongoDatabases.database(config.mongoUri())),
@@ -170,7 +170,7 @@ public final class RecoveryTool {
         }
     }
 
-    private static Stack nginx() {
-        return new HttpStack(HttpStack.FRONT_END, HttpStack.OPERATIONS);
+    private static Stack gateway() {
+        return HttpStack.of(System.getenv());
     }
 }

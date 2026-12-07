@@ -16,6 +16,7 @@ readonly CRASH_EXIT_TIMEOUT_SECONDS=120
 readonly PAUSE_LONGER_THAN_LEASE_SECONDS=10
 readonly WRONG_USAGE=2
 readonly EVERY_PROFILE="*"
+readonly STACK_GATEWAY=(-e TARANTINO_PUBLIC_URL=http://nginx:8080 -e TARANTINO_OPERATIONAL_URL=http://nginx:8081)
 
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.mirror.yml --env-file scripts/recovery/recovery.env)
 mapfile -t SERVICES < <("${COMPOSE[@]}" config --services)
@@ -138,7 +139,7 @@ utc_now() {
 }
 
 bench() {
-    "${COMPOSE[@]}" run --rm -T bench "$@"
+    "${COMPOSE[@]}" run --rm -T "${STACK_GATEWAY[@]}" bench "$@"
 }
 
 recover() {
