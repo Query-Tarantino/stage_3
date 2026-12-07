@@ -42,13 +42,15 @@ public final class ManifestTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator());
+        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator(), System.getenv());
     }
 
-    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<Lab> lab) {
+    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<Lab> lab,
+                   Map<String, String> environment) {
         if (isStart(args)) {
             Manifest manifest = start(Path.of(args.get(1)), args.get(2), Integer.parseInt(args.get(CLIENT_CONCURRENCY)),
-                    args.subList(ARGUMENTS_BEFORE_COMMAND + 1, args.size()), runner, lab);
+                    args.subList(ARGUMENTS_BEFORE_COMMAND + 1, args.size()), runner, lab,
+                    ServiceConfiguration.tarantinoVariables(environment));
             runIdOutput.println(manifest.runId());
             return DONE;
         }
@@ -70,16 +72,16 @@ public final class ManifestTool {
     }
 
     private static Manifest start(Path runsDirectory, String experiment, int clientConcurrency, List<String> command,
-                                  CommandRunner runner, Optional<Lab> lab) {
+                                  CommandRunner runner, Optional<Lab> lab, Map<String, String> tarantinoVariables) {
         GitState git = GitState.of(runner);
         RunContext run = runContext(experiment, git.commit(), runsDirectory);
         HostInfo host = HostInfo.of(runner, runsDirectory);
         Manifest manifest = lab
                 .map(session -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host, null, Map.of(),
-                        session.session(), session.nodes(runner), clientConcurrency, List.of()))
+                        session.session(), session.nodes(runner), tarantinoVariables, clientConcurrency, List.of()))
                 .orElseGet(() -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host,
                         DockerState.of(runner), ServiceConfiguration.ofComposeServices(runner), null, List.of(),
-                        clientConcurrency, List.of()));
+                        tarantinoVariables, clientConcurrency, List.of()));
         LOGGER.info("Started run {} in {}", manifest.runId(), manifest.writeTo(run.runDirectory()));
         return manifest;
     }

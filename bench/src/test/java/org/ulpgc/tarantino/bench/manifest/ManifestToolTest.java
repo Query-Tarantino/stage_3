@@ -46,7 +46,7 @@ class ManifestToolTest {
     @Test
     void startsARunNamedAfterTheExperimentAndCommitAndFinishesIt() throws IOException {
         int started = ManifestTool.run(List.of("start", runsDirectory.toString(), "recovery-04-r2", "0",
-                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
 
         String runId = printed.toString(StandardCharsets.UTF_8).strip();
         Path runDirectory = runsDirectory.resolve(runId);
@@ -60,7 +60,7 @@ class ManifestToolTest {
                 Map.of("TARANTINO_RECONCILE_SECONDS", "3"))), manifest.services());
         assertNull(manifest.end());
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out, Optional.empty(), Map.of()));
 
         Manifest finished = Manifest.readFrom(runDirectory);
         assertFalse(finished.end().isBefore(finished.start()));
@@ -68,9 +68,20 @@ class ManifestToolTest {
     }
 
     @Test
+    void recordsTheTarantinoVariablesOfTheScriptThatOpenedTheRun() {
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "design-comparison", "0", "--", "run.sh"), stack(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(),
+                Map.of("TARANTINO_MEASUREMENT_SECONDS", "120", "TARANTINO_REPETITIONS", "3", "HOME", "/home/operator"));
+
+        Manifest manifest = Manifest.readFrom(runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()));
+
+        assertEquals(Map.of("TARANTINO_MEASUREMENT_SECONDS", "120", "TARANTINO_REPETITIONS", "3"), manifest.tarantinoVariables());
+    }
+
+    @Test
     void writesSnakeCaseJsonWithUtcDates() throws IOException {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "4", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
 
         Path written = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).resolve(Manifest.FILE_NAME);
         JsonNode manifest = TarantinoJson.mapper().readTree(Files.readString(written));
@@ -83,11 +94,11 @@ class ManifestToolTest {
     @Test
     void recordsEachTrialWithTheReplicasRunningWhenItStarts() {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "0", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
         String runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).toString();
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out, Optional.empty()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out, Optional.empty(), Map.of()));
 
         List<Trial> trials = Manifest.readFrom(Path.of(runDirectory)).trials();
         assertEquals(List.of("replicas-1-rep-1", "replicas-2-rep-1"), trials.stream().map(Trial::name).toList());
@@ -166,10 +177,10 @@ class ManifestToolTest {
 
     private Path startAndFinishWithOneTrial(Lab lab) {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab));
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab), Map.of());
         Path runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip());
-        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab));
-        ManifestTool.run(List.of("finish", runDirectory.toString()), lab(), System.out, Optional.of(lab));
+        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab), Map.of());
+        ManifestTool.run(List.of("finish", runDirectory.toString()), lab(), System.out, Optional.of(lab), Map.of());
         return runDirectory;
     }
 
@@ -180,17 +191,17 @@ class ManifestToolTest {
 
     @Test
     void answersWrongUsageWithoutTheCommandOrTheConcurrency() {
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out, Optional.empty(), Map.of()));
     }
 
     @Test
     void answersWrongUsageForATrialNotNamedAfterItsFactorsAndRepetition() {
         String runDirectory = runsDirectory.toString();
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out, Optional.empty(), Map.of()));
     }
 
     private static CommandRunner stack() {
