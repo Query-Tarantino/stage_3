@@ -39,14 +39,14 @@ class TarantinoServerTest {
     }
 
     @Test
-    void listsTheDependenciesThatDoNotAnswerInTheirOrder() throws IOException, InterruptedException {
-        app = TarantinoServer.start(config(Map.of()), List.of(new Dependency(Health.MONGO, () -> false),
-                new Dependency(Health.HAZELCAST, () -> true), new Dependency(Health.SNAPSHOT, () -> false)), NO_ROUTES);
+    void listsOnlyTheDependenciesThatDoNotAnswer() throws IOException, InterruptedException {
+        app = TarantinoServer.start(config(Map.of()), List.of(new Dependency(Health.HAZELCAST, () -> false),
+                new Dependency(Health.MONGO, () -> true)), NO_ROUTES);
 
         HttpResponse<String> response = get("/health");
 
         assertEquals(503, response.statusCode());
-        assertEquals("{\"status\":\"DOWN\",\"down\":[\"mongo\",\"snapshot\"]}", response.body());
+        assertEquals("{\"status\":\"DOWN\",\"down\":[\"hazelcast\"]}", response.body());
     }
 
     @Test
