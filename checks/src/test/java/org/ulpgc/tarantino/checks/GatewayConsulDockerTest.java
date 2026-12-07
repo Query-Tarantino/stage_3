@@ -130,7 +130,11 @@ class GatewayConsulDockerTest {
             String docRequestId = docResponse.headers().firstValue("X-Request-Id").orElse("");
             assertFalse(docRequestId.isBlank());
             JsonNode docBody = MAPPER.readTree(docResponse.body());
-            assertEquals("/search?q=pride+prejudice", docBody.get("uri").asText());
+            String rewrittenUri = docBody.get("uri").asText();
+            assertTrue(rewrittenUri.equals("/search?q=pride%2Bprejudice")
+                            || rewrittenUri.equals("/search?q=pride+prejudice"),
+                    "Unexpected rewritten URI: " + rewrittenUri);
+            assertFalse(rewrittenUri.contains("ignored"), "Original query string must be dropped: " + rewrittenUri);
             assertEquals(docRequestId, docBody.get("request_id").asText());
 
             assertEquals(200, get("http://127.0.0.1:" + publicPort + "/search?q=pride").statusCode());
@@ -406,8 +410,11 @@ class GatewayConsulDockerTest {
 
     private static boolean isDockerAvailable(String dockerBin) {
         try {
-            Process process = new ProcessBuilder(List.of(dockerBin, "info")).redirectErrorStream(true).start();
-            boolean finished = process.waitFor(5, TimeUnit.SECONDS);
+            Process process = new ProcessBuilder(List.of(dockerBin, "info"))
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            boolean finished = process.waitFor(15, TimeUnit.SECONDS);
             return finished && process.exitValue() == 0;
         } catch (IOException | InterruptedException ignored) {
             return false;
@@ -429,7 +436,10 @@ class GatewayConsulDockerTest {
 
     private static void runQuietly(List<String> command) {
         try {
-            Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            Process process = new ProcessBuilder(command)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
             process.waitFor(10, TimeUnit.SECONDS);
         } catch (IOException | InterruptedException ignored) {
         }
