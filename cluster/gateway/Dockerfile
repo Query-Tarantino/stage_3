@@ -8,7 +8,8 @@ COPY cluster/gateway/consul-template.hcl /etc/consul-template/config.hcl
 COPY cluster/gateway/reload.sh /usr/local/bin/gateway-reload.sh
 COPY cluster/gateway/entrypoint.sh /usr/local/bin/gateway-entrypoint.sh
 
-RUN chmod +x /usr/local/bin/gateway-reload.sh /usr/local/bin/gateway-entrypoint.sh \
+RUN apk add --no-cache coreutils \
+    && chmod +x /usr/local/bin/gateway-reload.sh /usr/local/bin/gateway-entrypoint.sh \
     && mkdir -p /etc/nginx/conf.d /var/log/nginx
 
 ENTRYPOINT ["/usr/local/bin/gateway-entrypoint.sh"]

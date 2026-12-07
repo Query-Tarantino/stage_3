@@ -6,7 +6,7 @@ UPSTREAMS_FILE="${CONF_DIR}/upstreams.conf"
 NGINX_BIN="${GATEWAY_NGINX_BIN:-nginx}"
 GATEWAY_NODE="${TARANTINO_NODE:-unknown}"
 
-"${NGINX_BIN}" -t >/dev/null 2>&1
+"${NGINX_BIN}" -t >/dev/null
 "${NGINX_BIN}" -s reload
 
 members="$(
@@ -26,5 +26,5 @@ if [ -z "${members}" ]; then
     members="-"
 fi
 
-timestamp="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+timestamp="$(date -u +"%Y-%m-%dT%H:%M:%S.%3NZ")"
 printf 'routing upstream=query_ready members=%s at=%s gateway=%s\n' "${members}" "${timestamp}" "${GATEWAY_NODE}"
