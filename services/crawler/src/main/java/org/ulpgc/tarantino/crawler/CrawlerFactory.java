@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.common.operations.LeaseHeartbeat;
 import org.ulpgc.tarantino.common.operations.ReplicaLog;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.common.startup.Connections;
+import org.ulpgc.tarantino.common.startup.WorkerThreads;
 import org.ulpgc.tarantino.crawler.adapters.broker.BrokerDownloadQueue;
 import org.ulpgc.tarantino.crawler.adapters.datalake.batch.BatchBasedDatalakeAdapter;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.GutenbergHttpDownloader;
@@ -24,6 +25,7 @@ import org.ulpgc.tarantino.crawler.adapters.http.IngestRoutes;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoBookClaims;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoDownloadedBooks;
 import org.ulpgc.tarantino.crawler.adapters.mongo.MongoIngestRequests;
+import org.ulpgc.tarantino.crawler.commands.CrawlerRole;
 import org.ulpgc.tarantino.crawler.commands.DownloadBookCommand;
 import org.ulpgc.tarantino.crawler.commands.DownloadWorker;
 import org.ulpgc.tarantino.crawler.commands.IngestBookCommand;
@@ -38,14 +40,19 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Builds the download workers and the HTTP routes of {@code crawler} over its connections (SPEC §2.2). */
+/** Builds the role, the download workers and the HTTP routes of {@code crawler} over its connections (SPEC §2.2). */
 public final class CrawlerFactory {
 
     private CrawlerFactory() {
     }
 
+    /** The role {@code crawler} (SPEC §13.3), whose download workers stop the process if anything escapes them (SPEC §2.4). */
+    public static CrawlerRole role(TarantinoConfig config, Connections connections) {
+        return new CrawlerRole(() -> downloadWorker(config, connections), config.parallelDownloads(), WorkerThreads::start);
+    }
+
     /** One worker for one thread, with its own handles on {@code books-to-download} and {@code books-to-index} (SPEC §4.2). */
-    public static Runnable downloadWorker(TarantinoConfig config, Connections connections) {
+    private static DownloadWorker downloadWorker(TarantinoConfig config, Connections connections) {
         Broker broker = connections.broker();
         MongoBookClaims claims = new MongoBookClaims(connections.database(), config.lease(), config.maxAttempts(), config.workerId());
         Consumer<CrashPoint> crashPoints = new CrashPoints(config.crashAt())::hit;
