@@ -16,6 +16,7 @@ import java.util.stream.StreamSupport;
 public record ServiceConfiguration(int replicas, String javaVersion, String javaToolOptions, Map<String, String> tarantinoVariables) {
 
     static final List<String> CONTAINER_IDS = List.of("docker", "compose", "ps", "--all", "--quiet");
+    static final List<String> NODE_CONTAINER_IDS = List.of("docker", "ps", "--all", "--quiet");
     static final List<String> INSPECT = List.of("docker", "inspect");
 
     private static final String SERVICE_LABEL = "com.docker.compose.service";
@@ -23,17 +24,35 @@ public record ServiceConfiguration(int replicas, String javaVersion, String java
     private static final String JAVA_TOOL_OPTIONS = "JAVA_TOOL_OPTIONS";
     private static final String TARANTINO_PREFIX = "TARANTINO_";
     private static final String ASSIGNMENT = "=";
+    private static final String NAME_PREFIX = "/";
 
     /** Each service of the Compose project by name, stopped containers included, so a run opened after a crash still records the replica that went down. */
     public static Map<String, ServiceConfiguration> ofComposeServices(CommandRunner runner) {
-        List<String> containerIds = runner.output(CONTAINER_IDS).lines().filter(line -> !line.isBlank()).toList();
+        return ofContainers(runner, CONTAINER_IDS);
+    }
+
+    /**
+     * The processes of a node of the session (SPEC §9), every container of its Docker, stopped ones included, by its
+     * Compose service, or by its name if it has none.
+     */
+    public static Map<String, ServiceConfiguration> ofNodeContainers(CommandRunner node) {
+        return ofContainers(node, NODE_CONTAINER_IDS);
+    }
+
+    private static Map<String, ServiceConfiguration> ofContainers(CommandRunner runner, List<String> listContainerIds) {
+        List<String> containerIds = runner.output(listContainerIds).lines().filter(line -> !line.isBlank()).toList();
         if (containerIds.isEmpty()) {
             return Map.of();
         }
         JsonNode containers = DockerState.tree(runner.output(Stream.concat(INSPECT.stream(), containerIds.stream()).toList()));
         return StreamSupport.stream(containers.spliterator(), false)
-                .collect(Collectors.groupingBy(container -> container.path("Config").path("Labels").path(SERVICE_LABEL).asText(),
-                        TreeMap::new, Collectors.collectingAndThen(Collectors.toList(), ServiceConfiguration::of)));
+                .collect(Collectors.groupingBy(ServiceConfiguration::service, TreeMap::new,
+                        Collectors.collectingAndThen(Collectors.toList(), ServiceConfiguration::of)));
+    }
+
+    private static String service(JsonNode container) {
+        String composeService = container.path("Config").path("Labels").path(SERVICE_LABEL).asText();
+        return composeService.isEmpty() ? container.path("Name").asText().replaceFirst(NAME_PREFIX, "") : composeService;
     }
 
     private static ServiceConfiguration of(List<JsonNode> replicas) {
