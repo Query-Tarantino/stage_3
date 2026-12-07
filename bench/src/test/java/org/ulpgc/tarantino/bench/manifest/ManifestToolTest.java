@@ -143,6 +143,31 @@ class ManifestToolTest {
     }
 
     @Test
+    void readsANodesClockFromItsNextAliveWorkerWhenOneIsAlreadyGone() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of(worker("n1-w1", "n1", "10.0.0.11", true), worker("n1-w2", "n1", "10.0.0.21", true),
+                        worker("n2-w1", "n2", "10.0.0.12", true));
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                if (host.equals("10.0.0.21")) {
+                    return NOW.plusMillis(250);
+                }
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+        });
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(new ClockOffset(250.0, 0.0), manifest.nodes().getFirst().clockOffsetAtStart());
+        assertNull(manifest.nodes().get(1).clockOffsetAtEnd());
+        assertNotNull(manifest.end());
+    }
+
+    @Test
     void recordsTheNodesOfALabRunOpenedBeforeTheClusterAnswers() throws IOException {
         Lab lab = lab(new ClusterApi() {
             @Override

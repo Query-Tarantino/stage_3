@@ -20,7 +20,8 @@ import java.util.stream.Collectors;
  * A lab session seen from the operator machine (SPEC §2.4 and §9): {@code cluster/inventory.env} in the clone, which
  * only a lab session writes, {@code ~/tarantino/session.env}, and the cluster behind {@code TARANTINO_OPERATIONAL_URL}.
  * A run with an inventory is a lab run, and its manifest reads every node of it. A cluster that does not answer, as
- * before a deployment, leaves the nodes without workers and clock offsets.
+ * before a deployment, leaves the nodes without workers and clock offsets. A node's clock is read from its first alive
+ * worker that tells its time, as SPEC §9 allows, and a node none of whose workers answers has no offset.
  */
 public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clock, Map<String, String> environment) {
 
@@ -29,6 +30,7 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
     private static final Logger LOGGER = LoggerFactory.getLogger(Lab.class);
     private static final String INTERFACE_PREFIX = "TARANTINO_INTERFACE_";
     private static final String NODE = "node";
+    private static final String WORKER_ID = "worker_id";
     private static final String ALIVE = "alive";
     private static final String HOST = "host";
     private static final String PORT = "port";
@@ -50,8 +52,11 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
         Map<String, String> variables = EnvFile.read(inventory);
         List<JsonNode> workers = workers();
         return inventoryNodes().stream()
-                .map(node -> NodeManifest.of(node, variables.get(INTERFACE_PREFIX + node.name()), local,
-                        workersOf(node.name(), workers), clockOffset(workersOf(node.name(), workers))))
+                .map(node -> {
+                    List<JsonNode> workersOfNode = workersOf(node.name(), workers);
+                    return NodeManifest.of(node, variables.get(INTERFACE_PREFIX + node.name()), local, workersOfNode,
+                            clockOffset(workersOfNode));
+                })
                 .toList();
     }
 
@@ -88,8 +93,19 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
     private ClockOffset clockOffset(List<JsonNode> workersOfNode) {
         return workersOfNode.stream()
                 .filter(worker -> worker.path(ALIVE).asBoolean())
+                .map(this::clockOffsetOf)
+                .flatMap(Optional::stream)
                 .findFirst()
-                .map(worker -> ClockOffset.measure(clock, () -> cluster.now(worker.path(HOST).asText(), worker.path(PORT).asInt())))
                 .orElse(null);
+    }
+
+    private Optional<ClockOffset> clockOffsetOf(JsonNode worker) {
+        try {
+            return Optional.of(ClockOffset.measure(clock, () -> cluster.now(worker.path(HOST).asText(), worker.path(PORT).asInt())));
+        } catch (RuntimeException e) {
+            LOGGER.warn("Worker {} did not tell its time, so its node's clock is read from another worker or left out: {}",
+                    worker.path(WORKER_ID).asText(), e.getMessage());
+            return Optional.empty();
+        }
     }
 }
