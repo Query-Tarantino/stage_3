@@ -10,6 +10,9 @@ import org.ulpgc.tarantino.control.ports.DocumentReplicator;
 import org.ulpgc.tarantino.control.ports.NodeWorkers;
 import org.ulpgc.tarantino.control.ports.PlacementOrder;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -18,7 +21,8 @@ import java.util.stream.Collectors;
  * Step 8 of the reconciliation (SPEC §5.3): each book on fewer than {@code min(TARANTINO_DOCUMENT_REPLICAS, nodes not
  * gone)} nodes not gone, at most 200 per pass, is copied by a worker of a node that holds it to the first node without
  * it in the order of §4.6, and “Add a location” records the copy. A target whose node has no alive worker answers
- * {@code 400}, and the next node of the order is tried.
+ * {@code 400}, and the next node of the order is tried. A pass stops starting copies once {@code budget} has gone by, so
+ * the steps before it run again within {@code TARANTINO_RECONCILE_SECONDS} plus one copy, and the next pass goes on.
  */
 public class RepairDocumentsCommand {
 
@@ -31,14 +35,18 @@ public class RepairDocumentsCommand {
     private final DocumentReplicator replicator;
     private final PlacementOrder placement;
     private final int documentReplicas;
+    private final Clock clock;
+    private final Duration budget;
 
     public RepairDocumentsCommand(DocumentCopies copies, NodeWorkers workers, DocumentReplicator replicator,
-                                  PlacementOrder placement, int documentReplicas) {
+                                  PlacementOrder placement, int documentReplicas, Clock clock, Duration budget) {
         this.copies = copies;
         this.workers = workers;
         this.replicator = replicator;
         this.placement = placement;
         this.documentReplicas = documentReplicas;
+        this.clock = clock;
+        this.budget = budget;
     }
 
     public void execute() {
@@ -46,9 +54,12 @@ public class RepairDocumentsCommand {
         if (nodes.isEmpty()) {
             return;
         }
+        Instant deadline = clock.instant().plus(budget);
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
         copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
+                .stream()
+                .takeWhile(book -> clock.instant().isBefore(deadline))
                 .forEach(book -> repair(book, nodes, aliveByNode));
     }
 

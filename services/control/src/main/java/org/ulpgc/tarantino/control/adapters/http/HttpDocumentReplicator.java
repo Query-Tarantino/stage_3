@@ -13,7 +13,10 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 
-/** The {@code replicate} route of a worker over HTTP, within {@code TARANTINO_PEER_TIMEOUT_SECONDS} (SPEC §4.7 and §6.8). */
+/**
+ * The {@code replicate} route of a worker over HTTP (SPEC §6.8). The worker spends up to {@code TARANTINO_PEER_TIMEOUT_SECONDS}
+ * on its own copy to the target, so this waits one second more, and a copy that lands near that limit is still recorded.
+ */
 public class HttpDocumentReplicator implements DocumentReplicator {
 
     private static final String TARGET = "target";
@@ -22,13 +25,14 @@ public class HttpDocumentReplicator implements DocumentReplicator {
     private static final int COPIED = 200;
     private static final int TARGET_WITHOUT_WORKER = 400;
     private static final int NOT_HELD = 404;
+    private static final Duration BEYOND_THE_WORKERS_COPY = Duration.ofSeconds(1);
 
     private final HttpClient client;
     private final Duration timeout;
 
-    public HttpDocumentReplicator(HttpClient client, Duration timeout) {
+    public HttpDocumentReplicator(HttpClient client, Duration peerTimeout) {
         this.client = client;
-        this.timeout = timeout;
+        this.timeout = peerTimeout.plus(BEYOND_THE_WORKERS_COPY);
     }
 
     @Override

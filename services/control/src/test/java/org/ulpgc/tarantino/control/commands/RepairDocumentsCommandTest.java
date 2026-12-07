@@ -8,6 +8,11 @@ import org.ulpgc.tarantino.control.ports.DocumentCopies;
 import org.ulpgc.tarantino.control.ports.DocumentReplicator;
 import org.ulpgc.tarantino.control.ports.NodeWorkers;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,9 +26,12 @@ class RepairDocumentsCommandTest {
     private static final String DIGEST = "9f2c41e1";
     private static final int TWO_COPIES = 2;
     private static final List<String> ORDER = List.of("n4", "n2", "n1", "n3");
+    private static final Duration RECONCILE = Duration.ofSeconds(5);
+    private static final Duration SLOW_COPY = Duration.ofSeconds(4);
 
     private final Copies copies = new Copies(List.of(new UnderReplicatedBook(BOOK, DIGEST, List.of("n3", "n1"))));
-    private final Replicator replicator = new Replicator();
+    private final ManualClock clock = new ManualClock();
+    private final Replicator replicator = new Replicator(clock);
 
     @Test
     void copiesTheBookFromANodeThatHoldsItToTheFirstNodeWithoutIt() {
@@ -65,6 +73,17 @@ class RepairDocumentsCommandTest {
     }
 
     @Test
+    void leavesTheRestOfThePassForTheNextOneOnceItsTimeIsUp() {
+        copies.books = List.of(new UnderReplicatedBook(11, DIGEST, List.of("n1")), new UnderReplicatedBook(12, DIGEST, List.of("n1")),
+                new UnderReplicatedBook(13, DIGEST, List.of("n1")));
+        replicator.eachCopyTakes = SLOW_COPY;
+
+        repair(List.of("n1", "n2", "n4"), worker("n1"), worker("n2"), worker("n4"));
+
+        assertEquals(List.of("11 " + DIGEST + " n4", "12 " + DIGEST + " n4"), copies.added);
+    }
+
+    @Test
     void asksForNoMoreCopiesThanThereAreNodesNotGone() {
         repair(List.of("n1"), worker("n1"));
 
@@ -96,7 +115,7 @@ class RepairDocumentsCommandTest {
             }
         };
         new RepairDocumentsCommand(copies, workers, replicator, (bookId, nodes) -> ORDER.stream().filter(nodes::contains).toList(),
-                TWO_COPIES).execute();
+                TWO_COPIES, clock, RECONCILE).execute();
     }
 
     private static WorkerAddress worker(String node) {
@@ -131,15 +150,42 @@ class RepairDocumentsCommandTest {
         }
     }
 
+    private static final class ManualClock extends Clock {
+
+        private Instant now = Instant.parse("2026-12-09T10:00:00Z");
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
     private static final class Replicator implements DocumentReplicator {
 
+        private final ManualClock clock;
         private final Map<String, ReplicationOutcome> answers = new HashMap<>();
         private final List<String> asked = new ArrayList<>();
+        private Duration eachCopyTakes = Duration.ZERO;
+
+        Replicator(ManualClock clock) {
+            this.clock = clock;
+        }
 
         @Override
         public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode) {
             String request = holder.workerId() + " -> " + targetNode;
             asked.add(request);
+            clock.now = clock.now.plus(eachCopyTakes);
             return answers.getOrDefault(request, ReplicationOutcome.COPIED);
         }
     }
