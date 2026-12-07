@@ -98,6 +98,17 @@ class GatewayAndConsulConfigTest {
         assertFalse(dockerfile.contains(":latest"));
         assertTrue(dockerfile.contains("ENTRYPOINT [\"/usr/local/bin/gateway-entrypoint.sh\"]"));
 
+        String dockerignore = Files.readString(gatewayDir.resolve("Dockerfile.dockerignore"));
+        for (String requiredRule : List.of(
+                "!cluster", "!cluster/gateway",
+                "!cluster/gateway/nginx.conf",
+                "!cluster/gateway/upstreams.ctmpl",
+                "!cluster/gateway/consul-template.hcl",
+                "!cluster/gateway/reload.sh",
+                "!cluster/gateway/entrypoint.sh")) {
+            assertTrue(dockerignore.contains(requiredRule), "Missing Dockerfile.dockerignore rule: " + requiredRule);
+        }
+
         String hcl = Files.readString(gatewayDir.resolve("consul-template.hcl"));
         assertTrue(hcl.contains("min = \"0s\"") && hcl.contains("max = \"0s\""));
         assertTrue(hcl.contains("source = \"/etc/consul-template/upstreams.ctmpl\""));
