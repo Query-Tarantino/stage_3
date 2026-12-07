@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 public class Main {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+    private static final String LEADERSHIP_THREAD = "leadership";
+    private static final String RECONCILIATION_THREAD = "reconciliation";
 
     public static void main(String[] args) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
@@ -53,7 +55,7 @@ public class Main {
      */
     private static ScheduledExecutorService scheduleOnOneThread(TarantinoConfig config, LeaderPassCommand pass,
                                                                 CleanDatalakeCommand cleanDatalake) {
-        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("reconciliation").factory());
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(RECONCILIATION_THREAD).factory());
         scheduler.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(pass::execute), 0, config.reconcile().toMillis(),
                 TimeUnit.MILLISECONDS);
         scheduler.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(cleanDatalake::execute), 0, config.cleanup().toMillis(),
@@ -63,7 +65,7 @@ public class Main {
 
     /** “Take or renew the leadership” at once and then every TARANTINO_LEADER_HEARTBEAT_SECONDS (SPEC §5.3). */
     private static void beatOnItsOwnThread(TarantinoConfig config, LeadershipCommand leadership) {
-        ScheduledExecutorService beats = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("leadership").factory());
+        ScheduledExecutorService beats = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(LEADERSHIP_THREAD).factory());
         beats.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(leadership::execute), 0, config.leaderHeartbeat().toMillis(),
                 TimeUnit.MILLISECONDS);
     }
