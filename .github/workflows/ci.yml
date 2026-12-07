@@ -61,6 +61,7 @@ jobs:
           name: jars
           path: |
             services/*/target/*-1.0-SNAPSHOT.jar
+            worker/target/worker-1.0-SNAPSHOT.jar
             checks/target/checks-1.0-SNAPSHOT.jar
             !**/target/original-*.jar
           if-no-files-found: error
@@ -72,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.mirror.yml
+      COMPOSE_FILE: docker-compose.dev.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -93,18 +94,9 @@ jobs:
           candidates: workload/sample_ids.txt
 
       - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 300
+        run: docker compose up -d --build --wait --wait-timeout 300 --scale worker=3
 
       - name: Run the functional API checks
-        run: java -jar checks/target/checks-1.0-SNAPSHOT.jar
-
-      - name: Scale query to three replicas
-        run: docker compose up -d --wait --wait-timeout 300 --scale query=3
-
-      - name: Let nginx resolve the new replicas
-        run: sleep 6
-
-      - name: Run the functional API checks against three query replicas
         run: java -jar checks/target/checks-1.0-SNAPSHOT.jar
 
       - name: Collect the service logs
