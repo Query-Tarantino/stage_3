@@ -141,6 +141,32 @@ class SearchCommandTest {
         assertEquals(List.of(11, 84), ids(search(repeated).execute(SNAPSHOT, query("rabbit", 0, 20))));
     }
 
+    @Test
+    void usesAnsweringWorkerWithoutSubmittingTasksWhenNoPostingsAreNeeded() {
+        PostingsReader mustNotBeCalled = (generation, terms, batchIds) -> {
+            throw new AssertionError("No postings tasks should run when search short-circuits");
+        };
+        SearchCommand command = new SearchCommand(mustNotBeCalled, IN_REVERSE_ORDER, new Tokenizer(Set.of("the", "and")));
+
+        SearchOutcome stopwordsOnly = command.execute(
+                SNAPSHOT, query("the and", 0, 20), new SearchContext("req-stop", true), "n2-w1");
+        assertEquals(List.of("n2-w1"), stopwordsOnly.computedBy());
+        assertEquals(0, stopwordsOnly.response().total());
+
+        SearchOutcome emptySnapshot = command.execute(
+                Snapshot.empty(1), query("pride", 0, 20), new SearchContext("req-empty", true), "n2-w1");
+        assertEquals(List.of("n2-w1"), emptySnapshot.computedBy());
+        assertEquals(0, emptySnapshot.response().total());
+
+        SearchOutcome emptyFilter = command.execute(
+                SNAPSHOT,
+                new SearchQuery("pride", "Unknown", List.of("unknown"), null, null, 0, 20),
+                new SearchContext("req-filter", true),
+                "n2-w1");
+        assertEquals(List.of("n2-w1"), emptyFilter.computedBy());
+        assertEquals(0, emptyFilter.response().total());
+    }
+
     private static SearchCommand search(List<TermPostings> postings) {
         return new SearchCommand((generation, terms, batchIds) -> postings.stream().filter(posting -> terms.contains(posting.term())).toList(),
                 IN_REVERSE_ORDER, new Tokenizer(Set.of("the", "and")));

@@ -197,4 +197,58 @@ class GridAdaptersTest {
             block.countDown();
         }
     }
+
+    @Test
+    void deduplicatesAndDeterministicallyOrdersComputedByWorkersAcrossSameAndDifferentOwners() throws IOException {
+        try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
+            HazelcastInstance first = members.first();
+            HazelcastInstance second = members.second();
+            String firstId = first.getCluster().getLocalMember().getAttribute("worker_id");
+            String secondId = second.getCluster().getLocalMember().getAttribute("worker_id");
+            List<String> firstOwned = findTermsOwnedBy(first, first.getCluster().getLocalMember(), 2);
+            List<String> secondOwned = findTermsOwnedBy(first, second.getCluster().getLocalMember(), 2);
+
+            IMap<PostingKey, PostingSegment> postings = first.getMap(GridContracts.postings(1));
+            for (String term : firstOwned) {
+                postings.put(new PostingKey(term, PUBLISHED_BATCH),
+                        new PostingSegment(new int[] {1342}, new int[] {5}));
+            }
+            for (String term : secondOwned) {
+                postings.put(new PostingKey(term, PUBLISHED_BATCH),
+                        new PostingSegment(new int[] {1342}, new int[] {3}));
+            }
+
+            GridPostingsReader reader = new GridPostingsReader(members::first, Duration.ofSeconds(5));
+
+            PostingsFetch sameWorker = reader.fetch(
+                    1, firstOwned, List.of(PUBLISHED_BATCH), new SearchContext("req-same", true));
+            assertEquals(List.of(firstId), sameWorker.computedBy());
+
+            List<String> expectedSorted = List.of(firstId, secondId).stream().sorted().toList();
+            PostingsFetch multiWorker = reader.fetch(
+                    1,
+                    List.of(secondOwned.get(0), firstOwned.get(0), secondOwned.get(1), firstOwned.get(1)),
+                    List.of(PUBLISHED_BATCH),
+                    new SearchContext("req-multi", true));
+            assertEquals(expectedSorted, multiWorker.computedBy());
+
+            PostingsFetch noTasks = reader.fetch(
+                    1, List.of(), List.of(PUBLISHED_BATCH), new SearchContext("req-empty", true));
+            assertEquals(List.of(), noTasks.computedBy());
+            assertEquals(List.of(), noTasks.postings());
+        }
+    }
+
+    private static List<String> findTermsOwnedBy(
+            HazelcastInstance instance, com.hazelcast.cluster.Member owner, int needed) {
+        java.util.ArrayList<String> terms = new java.util.ArrayList<>(needed);
+        for (int candidate = 0; candidate < 10_000 && terms.size() < needed; candidate++) {
+            String term = "term" + candidate;
+            if (owner.equals(instance.getPartitionService().getPartition(term).getOwner())) {
+                terms.add(term);
+            }
+        }
+        assertEquals(needed, terms.size());
+        return terms;
+    }
 }

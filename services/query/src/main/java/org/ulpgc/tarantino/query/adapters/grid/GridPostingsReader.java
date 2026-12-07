@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -25,8 +27,9 @@ import java.util.function.Supplier;
 
 /**
  * Reads postings in design {@code grid} by submitting one {@link TermPostingsTask} per term to its partition owner
- * (SPEC §4.2 and §11.3). All task waits share one monotonic deadline of {@code TARANTINO_PEER_TIMEOUT_SECONDS}; any
- * failure or timeout fails the search with {@code 503 DEPENDENCY_UNAVAILABLE} without partial results.
+ * (SPEC §4.2, §6.3 and §11.3). All task waits share one monotonic deadline of {@code TARANTINO_PEER_TIMEOUT_SECONDS};
+ * any failure or timeout fails the search with {@code 503 DEPENDENCY_UNAVAILABLE} without partial results. Executed
+ * workers are returned distinct and sorted ascending from {@link TermPostingsResult#ranOn()}.
  */
 public class GridPostingsReader implements PostingsReader {
 
@@ -63,7 +66,7 @@ public class GridPostingsReader implements PostingsReader {
                 futures.add(executor.submitToKeyOwner(task, term));
             }
             List<TermPostings> results = new ArrayList<>(futures.size());
-            List<String> workers = new ArrayList<>(futures.size());
+            Set<String> workers = new TreeSet<>();
             for (Future<TermPostingsResult> future : futures) {
                 long remainingNanos = deadlineNanos - System.nanoTime();
                 if (remainingNanos <= 0L) {
@@ -78,7 +81,7 @@ public class GridPostingsReader implements PostingsReader {
                             Arrays.stream(result.tfs()).boxed().toList()));
                 }
             }
-            return new PostingsFetch(results, workers);
+            return new PostingsFetch(results, List.copyOf(workers));
         } catch (InterruptedException interrupted) {
             cancelAll(futures);
             Thread.currentThread().interrupt();

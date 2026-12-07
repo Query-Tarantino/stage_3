@@ -18,6 +18,8 @@ import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
 import org.ulpgc.tarantino.query.model.BookDetails;
+import org.ulpgc.tarantino.query.model.PostingsFetch;
+import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.model.TermPostings;
@@ -330,6 +332,54 @@ class SearchRoutesTest {
         assertTrue(response.headers().firstValue("Retry-After").isPresent());
         assertTrue(response.headers().firstValue(SearchHeaders.INDEX_VERSION).isEmpty());
         assertTrue(response.headers().firstValue(SearchHeaders.COMPUTED_BY).isEmpty());
+
+        role.stop();
+        long stopDeadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (role.state() != org.ulpgc.tarantino.common.roles.RoleState.STOPPED && System.nanoTime() < stopDeadline) {
+            Thread.sleep(15L);
+        }
+    }
+
+    @Test
+    void emitsDistinctSortedComputedByForGridAndOmitsItOnPartialFailure() throws IOException, InterruptedException {
+        PostingsReader gridReader = new PostingsReader() {
+            @Override
+            public List<TermPostings> postings(int generation, Collection<String> terms, Collection<String> batchIds) {
+                return List.of();
+            }
+
+            @Override
+            public PostingsFetch fetch(
+                    int generation, Collection<String> terms, Collection<String> batchIds, SearchContext context) {
+                if (terms.contains("fail")) {
+                    throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Partial grid postings failure");
+                }
+                List<TermPostings> matched = POSTINGS.stream().filter(p -> terms.contains(p.term())).toList();
+                return new PostingsFetch(matched, List.of("n3-w1", "n1-w1", "n3-w1"));
+            }
+        };
+        QueryRole role = startWithRole(gridReader);
+        role.start();
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!role.readiness().ready() && System.nanoTime() < deadline) {
+            Thread.sleep(15L);
+        }
+
+        HttpResponse<String> distinctSorted = get(
+                "/search?q=pride%20prejudice", Map.of(SearchHeaders.TRACE, SearchHeaders.TRACED));
+        assertEquals(200, distinctSorted.statusCode());
+        assertEquals("n1-w1,n3-w1", distinctSorted.headers().firstValue(SearchHeaders.COMPUTED_BY).orElseThrow());
+
+        HttpResponse<String> noTasks = get(
+                "/search?q=pride&author=Unknown", Map.of(SearchHeaders.TRACE, SearchHeaders.TRACED));
+        assertEquals(200, noTasks.statusCode());
+        assertEquals("n1-w1", noTasks.headers().firstValue(SearchHeaders.COMPUTED_BY).orElseThrow());
+
+        HttpResponse<String> partialFailure = get(
+                "/search?q=pride%20fail", Map.of(SearchHeaders.TRACE, SearchHeaders.TRACED));
+        assertEquals(503, partialFailure.statusCode());
+        assertTrue(partialFailure.headers().firstValue(SearchHeaders.COMPUTED_BY).isEmpty());
+        assertTrue(partialFailure.headers().firstValue(SearchHeaders.INDEX_VERSION).isEmpty());
 
         role.stop();
         long stopDeadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
