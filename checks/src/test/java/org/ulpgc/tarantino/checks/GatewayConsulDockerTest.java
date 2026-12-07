@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -20,6 +21,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -49,7 +52,9 @@ class GatewayConsulDockerTest {
 
     @Test
     void exercisesRealNginxConsulTemplateAndConsulLifecycle() throws Exception {
-        Assumptions.assumeTrue(isDockerAvailable(), "Docker daemon is unavailable; run on a Docker host or CI");
+        String dockerBin = resolveDockerExecutable().map(Path::toString).orElse(null);
+        Assumptions.assumeTrue(dockerBin != null && isDockerAvailable(dockerBin),
+                "Docker daemon is unavailable; run on a Docker host or CI");
 
         Path repoRoot = RepositoryFiles.require("cluster/gateway/Dockerfile")
                 .toAbsolutePath().normalize().getParent().getParent().getParent();
@@ -61,12 +66,12 @@ class GatewayConsulDockerTest {
         String gatewayName = "tarantino-gateway-" + suffix;
 
         try {
-            runChecked(List.of("docker", "network", "create", network), repoRoot);
-            runChecked(List.of("docker", "build", "-f", "cluster/gateway/Dockerfile", "-t", imageTag, "."), repoRoot);
+            runChecked(List.of(dockerBin, "network", "create", network), repoRoot);
+            runChecked(List.of(dockerBin, "build", "-f", "cluster/gateway/Dockerfile", "-t", imageTag, "."), repoRoot);
 
             Path consulConfigDir = prepareConsulConfigDir(repoRoot.resolve("cluster/consul"));
             runChecked(List.of(
-                    "docker", "run", "-d", "--name", consulName, "--network", network,
+                    dockerBin, "run", "-d", "--name", consulName, "--network", network,
                     "-p", "127.0.0.1:0:8500",
                     "-v", consulConfigDir.toAbsolutePath() + ":/consul/config:ro",
                     "-e", "CONSUL_ROLE=server",
@@ -77,19 +82,19 @@ class GatewayConsulDockerTest {
                     "--entrypoint", "/bin/sh",
                     CONSUL_IMAGE, "/consul/config/start-consul.sh"
             ), repoRoot);
-            int consulPort = publishedPort(consulName, 8500);
+            int consulPort = publishedPort(dockerBin, consulName, 8500);
             waitForConsulLeader(consulPort);
 
             Path backendConf = writeBackendConfig(tempDir.resolve("backend.conf"));
             runChecked(List.of(
-                    "docker", "run", "-d", "--name", backendName, "--network", network,
+                    dockerBin, "run", "-d", "--name", backendName, "--network", network,
                     "-v", backendConf.toAbsolutePath() + ":/etc/nginx/nginx.conf:ro",
                     NGINX_IMAGE
             ), repoRoot);
-            String backendIp = containerIp(backendName);
+            String backendIp = containerIp(dockerBin, backendName);
 
             runChecked(List.of(
-                    "docker", "run", "-d", "--name", gatewayName, "--network", network,
+                    dockerBin, "run", "-d", "--name", gatewayName, "--network", network,
                     "-p", "127.0.0.1:0:80",
                     "-p", "127.0.0.1:0:8081",
                     "-e", "TARANTINO_NODE=test-n1",
@@ -97,18 +102,18 @@ class GatewayConsulDockerTest {
                     "-e", "TARANTINO_CONSUL=http://" + consulName + ":8500",
                     imageTag
             ), repoRoot);
-            int publicPort = publishedPort(gatewayName, 80);
-            int operationalPort = publishedPort(gatewayName, 8081);
+            int publicPort = publishedPort(dockerBin, gatewayName, 80);
+            int operationalPort = publishedPort(dockerBin, gatewayName, 8081);
             waitForGatewayPort(publicPort);
 
-            runChecked(List.of("docker", "exec", gatewayName, "nginx", "-t"), repoRoot);
+            runChecked(List.of(dockerBin, "exec", gatewayName, "nginx", "-t"), repoRoot);
             assertServiceUnavailableProblem(get("http://127.0.0.1:" + publicPort + "/search?q=pride"));
             for (String hiddenPath : List.of("/health", "/ready/query", "/internal/placement")) {
                 assertNotFoundProblem(get("http://127.0.0.1:" + publicPort + hiddenPath));
             }
             assertNotFoundProblem(get("http://127.0.0.1:" + operationalPort + "/unknown"));
 
-            int logOffsetBeforeRegister = dockerLogs(gatewayName).length();
+            int logOffsetBeforeRegister = dockerLogs(dockerBin, gatewayName).length();
             registerService(consulPort, "test-w1-query", "tarantino-query", backendIp, 7000, "/ready/query");
             registerService(consulPort, "test-w1", "tarantino-worker", backendIp, 7000, "/health");
             registerService(consulPort, "control-test", "tarantino-control", backendIp, 7004, "/health");
@@ -117,8 +122,8 @@ class GatewayConsulDockerTest {
                     "^routing upstream=query_ready members=" + Pattern.quote(backendIp + ":7000")
                             + " at=" + TIMESTAMP_MS_REGEX + " gateway=test-n1$",
                     Pattern.MULTILINE);
-            waitForGatewayLogMatchAfter(gatewayName, logOffsetBeforeRegister, activeRouting);
-            runChecked(List.of("docker", "exec", gatewayName, "nginx", "-t"), repoRoot);
+            waitForGatewayLogMatchAfter(dockerBin, gatewayName, logOffsetBeforeRegister, activeRouting);
+            runChecked(List.of(dockerBin, "exec", gatewayName, "nginx", "-t"), repoRoot);
 
             HttpResponse<String> docResponse = waitForStatus(
                     "http://127.0.0.1:" + publicPort + "/documents/pride+prejudice?ignored=1", 200, 10);
@@ -140,23 +145,23 @@ class GatewayConsulDockerTest {
                     "http://127.0.0.1:" + operationalPort + "/control/workers", 200, 10);
             assertEquals(7004, MAPPER.readTree(controlResp.body()).get("port").asInt());
 
-            assertJsonAccessLogRecorded(gatewayName, docRequestId, "/documents/pride+prejudice?ignored=1", 200);
+            assertJsonAccessLogRecorded(dockerBin, gatewayName, docRequestId, "/documents/pride+prejudice?ignored=1", 200);
 
-            int logOffsetBeforeUnready = dockerLogs(gatewayName).length();
-            runChecked(List.of("docker", "exec", backendName, "touch", "/tmp/unready"), repoRoot);
+            int logOffsetBeforeUnready = dockerLogs(dockerBin, gatewayName).length();
+            runChecked(List.of(dockerBin, "exec", backendName, "touch", "/tmp/unready"), repoRoot);
             Pattern emptyRouting = Pattern.compile(
                     "^routing upstream=query_ready members=- at=" + TIMESTAMP_MS_REGEX + " gateway=test-n1$",
                     Pattern.MULTILINE);
-            waitForGatewayLogMatchAfter(gatewayName, logOffsetBeforeUnready, emptyRouting);
+            waitForGatewayLogMatchAfter(dockerBin, gatewayName, logOffsetBeforeUnready, emptyRouting);
             HttpResponse<String> unreadyResponse = waitForStatus(
                     "http://127.0.0.1:" + publicPort + "/search?q=pride", 503, 10);
             assertServiceUnavailableProblem(unreadyResponse);
             String unreadyRequestId = unreadyResponse.headers().firstValue("X-Request-Id").orElse("");
-            assertJsonAccessLogRecorded(gatewayName, unreadyRequestId, "/search?q=pride", 503);
+            assertJsonAccessLogRecorded(dockerBin, gatewayName, unreadyRequestId, "/search?q=pride", 503);
         } finally {
-            runQuietly(List.of("docker", "rm", "-f", gatewayName, backendName, consulName));
-            runQuietly(List.of("docker", "network", "rm", network));
-            runQuietly(List.of("docker", "rmi", "-f", imageTag));
+            runQuietly(List.of(dockerBin, "rm", "-f", gatewayName, backendName, consulName));
+            runQuietly(List.of(dockerBin, "network", "rm", network));
+            runQuietly(List.of(dockerBin, "rmi", "-f", imageTag));
         }
     }
 
@@ -260,12 +265,12 @@ class GatewayConsulDockerTest {
         return expected.matcher(tail).find();
     }
 
-    private static void waitForGatewayLogMatchAfter(String gatewayName, int startOffset, Pattern expected)
+    private static void waitForGatewayLogMatchAfter(String dockerBin, String gatewayName, int startOffset, Pattern expected)
             throws IOException, InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
         String tail = "";
         while (System.nanoTime() < deadline) {
-            String logs = dockerLogs(gatewayName);
+            String logs = dockerLogs(dockerBin, gatewayName);
             tail = logs.length() >= startOffset ? logs.substring(startOffset) : "";
             if (matchesAfterOffset(logs, startOffset, expected)) {
                 return;
@@ -277,13 +282,13 @@ class GatewayConsulDockerTest {
     }
 
     private static void assertJsonAccessLogRecorded(
-            String gatewayName, String requestId, String expectedUri, int expectedStatus)
+            String dockerBin, String gatewayName, String requestId, String expectedUri, int expectedStatus)
             throws IOException, InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         String logs = "";
         JsonNode matched = null;
         while (System.nanoTime() < deadline && matched == null) {
-            logs = dockerLogs(gatewayName);
+            logs = dockerLogs(dockerBin, gatewayName);
             for (String line : logs.split("\\R")) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("{") && trimmed.contains(requestId)) {
@@ -354,26 +359,54 @@ class GatewayConsulDockerTest {
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static int publishedPort(String containerName, int containerPort) throws IOException, InterruptedException {
-        String output = runChecked(List.of("docker", "port", containerName, String.valueOf(containerPort)), null).trim();
+    private static int publishedPort(String dockerBin, String containerName, int containerPort)
+            throws IOException, InterruptedException {
+        String output = runChecked(List.of(dockerBin, "port", containerName, String.valueOf(containerPort)), null).trim();
         String firstLine = output.split("\\R")[0].trim();
         return Integer.parseInt(firstLine.substring(firstLine.lastIndexOf(':') + 1));
     }
 
-    private static String containerIp(String containerName) throws IOException, InterruptedException {
+    private static String containerIp(String dockerBin, String containerName) throws IOException, InterruptedException {
         String ip = runChecked(List.of(
-                "docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", containerName), null).trim();
+                dockerBin, "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", containerName), null).trim();
         assertFalse(ip.isBlank(), "Could not resolve IP for container " + containerName);
         return ip;
     }
 
-    private static String dockerLogs(String containerName) throws IOException, InterruptedException {
-        return runChecked(List.of("docker", "logs", containerName), null);
+    private static String dockerLogs(String dockerBin, String containerName) throws IOException, InterruptedException {
+        return runChecked(List.of(dockerBin, "logs", containerName), null);
     }
 
-    private static boolean isDockerAvailable() {
+    private static Optional<Path> resolveDockerExecutable() {
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        List<String> binaryNames = isWindows ? List.of("docker.exe", "docker") : List.of("docker");
+        List<Path> searchDirs = new ArrayList<>();
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null && !pathEnv.isBlank()) {
+            for (String entry : pathEnv.split(Pattern.quote(File.pathSeparator))) {
+                if (!entry.isBlank()) {
+                    searchDirs.add(Path.of(entry));
+                }
+            }
+        }
+        if (!isWindows) {
+            searchDirs.add(Path.of("/usr/bin"));
+            searchDirs.add(Path.of("/usr/local/bin"));
+        }
+        for (Path dir : searchDirs) {
+            for (String binary : binaryNames) {
+                Path candidate = dir.resolve(binary).toAbsolutePath().normalize();
+                if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                    return Optional.of(candidate);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isDockerAvailable(String dockerBin) {
         try {
-            Process process = new ProcessBuilder("docker", "info").redirectErrorStream(true).start();
+            Process process = new ProcessBuilder(List.of(dockerBin, "info")).redirectErrorStream(true).start();
             boolean finished = process.waitFor(5, TimeUnit.SECONDS);
             return finished && process.exitValue() == 0;
         } catch (IOException | InterruptedException ignored) {
