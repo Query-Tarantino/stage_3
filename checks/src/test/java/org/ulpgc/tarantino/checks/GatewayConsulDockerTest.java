@@ -51,7 +51,8 @@ class GatewayConsulDockerTest {
     void exercisesRealNginxConsulTemplateAndConsulLifecycle() throws Exception {
         Assumptions.assumeTrue(isDockerAvailable(), "Docker daemon is unavailable; run on a Docker host or CI");
 
-        Path repoRoot = RepositoryFiles.require("cluster/gateway/Dockerfile").toAbsolutePath().getParent().getParent().getParent();
+        Path repoRoot = RepositoryFiles.require("cluster/gateway/Dockerfile")
+                .toAbsolutePath().normalize().getParent().getParent().getParent();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String network = "tarantino-gw-net-" + suffix;
         String imageTag = "tarantino-gateway-test:" + suffix;
@@ -107,6 +108,7 @@ class GatewayConsulDockerTest {
             }
             assertNotFoundProblem(get("http://127.0.0.1:" + operationalPort + "/unknown"));
 
+            int logOffsetBeforeRegister = dockerLogs(gatewayName).length();
             registerService(consulPort, "test-w1-query", "tarantino-query", backendIp, 7000, "/ready/query");
             registerService(consulPort, "test-w1", "tarantino-worker", backendIp, 7000, "/health");
             registerService(consulPort, "control-test", "tarantino-control", backendIp, 7004, "/health");
@@ -115,7 +117,7 @@ class GatewayConsulDockerTest {
                     "^routing upstream=query_ready members=" + Pattern.quote(backendIp + ":7000")
                             + " at=" + TIMESTAMP_MS_REGEX + " gateway=test-n1$",
                     Pattern.MULTILINE);
-            waitForGatewayLogMatch(gatewayName, activeRouting);
+            waitForGatewayLogMatchAfter(gatewayName, logOffsetBeforeRegister, activeRouting);
             runChecked(List.of("docker", "exec", gatewayName, "nginx", "-t"), repoRoot);
 
             HttpResponse<String> docResponse = waitForStatus(
@@ -138,15 +140,19 @@ class GatewayConsulDockerTest {
                     "http://127.0.0.1:" + operationalPort + "/control/workers", 200, 10);
             assertEquals(7004, MAPPER.readTree(controlResp.body()).get("port").asInt());
 
-            assertJsonAccessLogRecorded(gatewayName, docRequestId, "/documents/pride+prejudice?ignored=1");
+            assertJsonAccessLogRecorded(gatewayName, docRequestId, "/documents/pride+prejudice?ignored=1", 200);
 
+            int logOffsetBeforeUnready = dockerLogs(gatewayName).length();
             runChecked(List.of("docker", "exec", backendName, "touch", "/tmp/unready"), repoRoot);
             Pattern emptyRouting = Pattern.compile(
                     "^routing upstream=query_ready members=- at=" + TIMESTAMP_MS_REGEX + " gateway=test-n1$",
                     Pattern.MULTILINE);
-            waitForGatewayLogMatch(gatewayName, emptyRouting);
-            assertServiceUnavailableProblem(waitForStatus(
-                    "http://127.0.0.1:" + publicPort + "/search?q=pride", 503, 10));
+            waitForGatewayLogMatchAfter(gatewayName, logOffsetBeforeUnready, emptyRouting);
+            HttpResponse<String> unreadyResponse = waitForStatus(
+                    "http://127.0.0.1:" + publicPort + "/search?q=pride", 503, 10);
+            assertServiceUnavailableProblem(unreadyResponse);
+            String unreadyRequestId = unreadyResponse.headers().firstValue("X-Request-Id").orElse("");
+            assertJsonAccessLogRecorded(gatewayName, unreadyRequestId, "/search?q=pride", 503);
         } finally {
             runQuietly(List.of("docker", "rm", "-f", gatewayName, backendName, consulName));
             runQuietly(List.of("docker", "network", "rm", network));
@@ -249,28 +255,44 @@ class GatewayConsulDockerTest {
         throw new AssertionError("Gateway public port did not become reachable within 15s");
     }
 
-    private static void waitForGatewayLogMatch(String gatewayName, Pattern expected) throws IOException, InterruptedException {
+    static boolean matchesAfterOffset(String logs, int startOffset, Pattern expected) {
+        String tail = logs.length() >= startOffset ? logs.substring(startOffset) : "";
+        return expected.matcher(tail).find();
+    }
+
+    private static void waitForGatewayLogMatchAfter(String gatewayName, int startOffset, Pattern expected)
+            throws IOException, InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
-        String latestLogs = "";
+        String tail = "";
         while (System.nanoTime() < deadline) {
-            latestLogs = dockerLogs(gatewayName);
-            if (expected.matcher(latestLogs).find()) {
+            String logs = dockerLogs(gatewayName);
+            tail = logs.length() >= startOffset ? logs.substring(startOffset) : "";
+            if (matchesAfterOffset(logs, startOffset, expected)) {
                 return;
             }
             Thread.sleep(300);
         }
-        throw new AssertionError("Expected gateway log pattern " + expected + " not seen in logs:\n" + latestLogs);
+        throw new AssertionError("Expected gateway log pattern " + expected + " after offset " + startOffset
+                + " not seen in logs:\n" + tail);
     }
 
-    private static void assertJsonAccessLogRecorded(String gatewayName, String requestId, String expectedUri)
+    private static void assertJsonAccessLogRecorded(
+            String gatewayName, String requestId, String expectedUri, int expectedStatus)
             throws IOException, InterruptedException {
-        String logs = dockerLogs(gatewayName);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        String logs = "";
         JsonNode matched = null;
-        for (String line : logs.split("\\R")) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("{") && trimmed.contains(requestId)) {
-                matched = MAPPER.readTree(trimmed);
-                break;
+        while (System.nanoTime() < deadline && matched == null) {
+            logs = dockerLogs(gatewayName);
+            for (String line : logs.split("\\R")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("{") && trimmed.contains(requestId)) {
+                    matched = MAPPER.readTree(trimmed);
+                    break;
+                }
+            }
+            if (matched == null) {
+                Thread.sleep(200);
             }
         }
         assertNotNull(matched, "Expected JSON access log line for request_id " + requestId + " in:\n" + logs);
@@ -283,7 +305,7 @@ class GatewayConsulDockerTest {
                 "time", "request_id", "method", "uri", "status",
                 "upstream_addr", "upstream_status", "request_time", "upstream_response_time"), keys);
         assertEquals(expectedUri, matched.get("uri").asText());
-        assertEquals(200, matched.get("status").asInt());
+        assertEquals(expectedStatus, matched.get("status").asInt());
     }
 
     private static void assertServiceUnavailableProblem(HttpResponse<String> response) throws IOException {

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -123,6 +125,8 @@ class GatewayAndConsulConfigTest {
 
         List<String> requiredDirectives = List.of(
                 "worker_processes auto;",
+                "error_log /dev/stderr warn;",
+                "access_log /proc/1/fd/1 tarantino_json;",
                 "proxy_connect_timeout 1s;",
                 "proxy_read_timeout 7s;",
                 "proxy_cache off;",
@@ -310,10 +314,39 @@ class GatewayAndConsulConfigTest {
     }
 
     @Test
-    void validatesCiWorkflowShellCheckCoversClusterScripts() throws IOException {
+    void validatesCiWorkflowShellCheckAndDockerSkipGuards() throws IOException {
         String ci = Files.readString(RepositoryFiles.require(".github/workflows/ci.yml"));
         assertTrue(ci.contains(
                 "find scripts cluster -name '*.sh' -print0 | xargs -0 docker run --rm -v \"$PWD:/mnt\" -w /mnt koalaman/shellcheck:v0.11.0 --severity=error"));
+        assertTrue(ci.contains("TEST-org.ulpgc.tarantino.checks.GatewayConsulDockerTest.xml"));
+        assertTrue(ci.contains("Docker daemon is unavailable"));
+    }
+
+    @Test
+    void rejectsCrlfLineEndingsOnLinuxAndAcceptsLf() throws IOException {
+        Path lfScript = tempDir.resolve("lf.sh");
+        Path crlfScript = tempDir.resolve("crlf.sh");
+        Files.writeString(lfScript, "#!/bin/sh\necho ok\n", StandardCharsets.UTF_8);
+        Files.writeString(crlfScript, "#!/bin/sh\r\necho ok\r\n", StandardCharsets.UTF_8);
+
+        assertLfLineEndings(lfScript, "Linux");
+        assertThrows(AssertionError.class, () -> assertLfLineEndings(crlfScript, "Linux"));
+        assertLfLineEndings(crlfScript, "Windows 11");
+    }
+
+    @Test
+    void dockerLogMatcherIgnoresStaleStartupLinesBeforeOffset() {
+        Pattern emptyRouting = Pattern.compile(
+                "^routing upstream=query_ready members=- at=\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z gateway=test-n1$",
+                Pattern.MULTILINE);
+        String beforeUnready = "routing upstream=query_ready members=- at=2026-12-07T17:00:00.001Z gateway=test-n1\n"
+                + "routing upstream=query_ready members=172.18.0.3:7000 at=2026-12-07T17:00:02.100Z gateway=test-n1\n";
+        int offset = beforeUnready.length();
+
+        assertFalse(GatewayConsulDockerTest.matchesAfterOffset(beforeUnready, offset, emptyRouting));
+        String afterUnready = beforeUnready
+                + "routing upstream=query_ready members=- at=2026-12-07T17:00:05.250Z gateway=test-n1\n";
+        assertTrue(GatewayConsulDockerTest.matchesAfterOffset(afterUnready, offset, emptyRouting));
     }
 
     private static void assertBalancedBraces(String text, String name) {
@@ -365,7 +398,15 @@ class GatewayAndConsulConfigTest {
         return found.orElseThrow(() -> new IllegalStateException("POSIX sh binary not found"));
     }
 
+    static void assertLfLineEndings(Path script, String osName) throws IOException {
+        if (osName.toLowerCase(Locale.ROOT).contains("linux")) {
+            String raw = Files.readString(script, StandardCharsets.UTF_8);
+            assertFalse(raw.contains("\r"), script.getFileName() + " must use LF line endings on Linux");
+        }
+    }
+
     private static Path copyNormalizedScript(Path source, Path target) throws IOException {
+        assertLfLineEndings(source, System.getProperty("os.name", ""));
         String normalized = Files.readString(source, StandardCharsets.UTF_8).replace("\r\n", "\n").replace("\r", "\n");
         return writeScript(target, normalized);
     }
