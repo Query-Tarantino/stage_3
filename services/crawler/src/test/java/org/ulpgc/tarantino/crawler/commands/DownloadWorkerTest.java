@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,12 +69,41 @@ class DownloadWorkerTest {
         assertEquals(List.of(), claimedBooks);
     }
 
+    @Test
+    void finishesTheBookItHoldsAndTakesNoOtherOnceAskedToStop() {
+        AtomicReference<DownloadWorker> worker = new AtomicReference<>();
+        List<Duration> takes = new ArrayList<>();
+        DownloadQueue stoppedWhileHolding = new DownloadQueue() {
+            @Override
+            public Optional<BookTask> next(Duration wait) {
+                takes.add(wait);
+                worker.get().stop();
+                return Optional.of(TASK);
+            }
+
+            @Override
+            public void acknowledge() {
+                acknowledgedAfterClaims.add(claimedBooks.size());
+            }
+        };
+        worker.set(new DownloadWorker(stoppedWhileHolding, download(reachedPoints::add), reachedPoints::add));
+
+        worker.get().run();
+
+        assertEquals(1, takes.size());
+        assertEquals(List.of(1342), claimedBooks);
+        assertEquals(List.of(1), acknowledgedAfterClaims);
+    }
+
     private DownloadWorker worker(Consumer<CrashPoint> crashPoints) {
-        DownloadBookCommand download = new DownloadBookCommand(new RecordingClaims(),
+        return new DownloadWorker(oneMessageThenStop(), download(crashPoints), crashPoints);
+    }
+
+    private DownloadBookCommand download(Consumer<CrashPoint> crashPoints) {
+        return new DownloadBookCommand(new RecordingClaims(),
                 new IngestBookCommand(bookId -> "", new BatchBasedDatalakeAdapter(datalake)), OnlyThisNode.replication("n1"), task -> {
         }, task -> {
         }, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(), crashPoints, new RecordedLease()::start);
-        return new DownloadWorker(oneMessageThenStop(), download, crashPoints);
     }
 
     private DownloadQueue oneMessageThenStop() {
