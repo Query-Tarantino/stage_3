@@ -11,7 +11,9 @@ import java.util.OptionalInt;
 /**
  * “Take or renew the leadership” every {@code TARANTINO_LEADER_HEARTBEAT_SECONDS} on the thread {@code leadership}
  * (SPEC §5.3), with a {@code leader} line each time this instance takes or loses it. A write that fails, as when Mongo
- * does not answer, changes nothing and is tried again on the next beat.
+ * does not answer, changes nothing and is tried again on the next beat. So a leader cut off from Mongo writes its
+ * {@code to=FOLLOWER} line only on the first beat Mongo answers again, which can be well after its lease expired and
+ * another instance took it: a fault timeline reads the end of a term from the other instance's {@code to=LEADER} line.
  */
 public class LeadershipCommand {
 
