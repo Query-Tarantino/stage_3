@@ -28,7 +28,7 @@ public class Main {
         Startup.start(config, connections, List.of(), ControlFactory.statusRoutes(connections, reconcile)::register);
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         List<Integer> candidates = ControlFactory.candidates(config);
-        Startup.retry("seed the candidates", () -> seed(connections, candidates));
+        Startup.retry("seed the candidates", () -> seed(config, connections, candidates));
         scheduleOnOneThread(config, reconcile, ControlFactory.cleanDatalakeCommand(config));
     }
 
@@ -44,8 +44,8 @@ public class Main {
                 TimeUnit.MILLISECONDS);
     }
 
-    private static void seed(Connections connections, List<Integer> candidates) {
-        int created = ControlFactory.seedCommand(connections).execute(candidates);
+    private static void seed(TarantinoConfig config, Connections connections, List<Integer> candidates) {
+        int created = ControlFactory.seedCommand(config, connections).execute(candidates);
         LOGGER.info("Seeded {} new books of {} candidates", created, candidates.size());
     }
 }

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.http.TarantinoServer;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
@@ -82,7 +84,8 @@ class SearchRoutesTest {
     };
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA);
+    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA,
+            new SnapshotLog(new WorkerIdentity("n1-w1", "n1")));
     private Javalin app;
 
     @AfterEach

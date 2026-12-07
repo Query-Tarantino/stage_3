@@ -52,7 +52,7 @@ public final class CrawlerFactory {
     private static DownloadBookCommand downloadCommand(TarantinoConfig config, MongoBookClaims claims, TaskQueue downloads,
                                                        TaskQueue indexing, Consumer<CrashPoint> crashPoints) {
         Function<BooleanSupplier, Lease> heartbeats = renewal -> LeaseHeartbeat.start(config.heartbeat(), renewal);
-        return new DownloadBookCommand(claims, ingestCommand(config), downloads, indexing, new TransitionLog(), Clock.systemUTC(),
+        return new DownloadBookCommand(claims, ingestCommand(config), downloads, indexing, new TransitionLog(config.identity()), Clock.systemUTC(),
                 crashPoints, heartbeats);
     }
 
@@ -60,9 +60,9 @@ public final class CrawlerFactory {
      * The routes, built before the broker connects (SPEC §2.4): the queue is only looked up when {@code POST /ingest} uses
      * it, so until the broker answers that request is a {@code 503} instead of the crawler dying at startup.
      */
-    public static Consumer<Javalin> routes(Connections connections) {
+    public static Consumer<Javalin> routes(TarantinoConfig config, Connections connections) {
         return new IngestRoutes(new BookStates(connections.database())::state, new MongoIngestRequests(connections.database()),
-                new MongoDownloadedBooks(connections.database()), downloadQueueOnEachUse(connections), new TransitionLog(),
+                new MongoDownloadedBooks(connections.database()), downloadQueueOnEachUse(connections), new TransitionLog(config.identity()),
                 Clock.systemUTC())::register;
     }
 
