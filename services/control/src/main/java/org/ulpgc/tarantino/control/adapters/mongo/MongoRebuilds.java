@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.ports.Rebuilds;
 
 import java.util.OptionalInt;
 
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
@@ -56,7 +57,7 @@ public class MongoRebuilds implements Rebuilds {
     @Override
     public boolean switchTo(int target) {
         Bson previousGeneration = Filters.and(Filters.eq(ID, MongoCollections.CURRENT), Filters.eq(GENERATION, target - 1));
-        Document switched = new Document(GENERATION, target).append(SWITCHED_AT, NOW);
+        Document switched = new Document(GENERATION, target).append(SWITCHED_AT, NOW).append(DEGRADED_AT, null);
         return pointers.updateOne(previousGeneration, set(switched)).getModifiedCount() == 1;
     }
 
