@@ -236,6 +236,30 @@ class GridAdaptersTest {
                     1, List.of(), List.of(PUBLISHED_BATCH), new SearchContext("req-empty", true));
             assertEquals(List.of(), noTasks.computedBy());
             assertEquals(List.of(), noTasks.postings());
+
+            IMap<Integer, GridBookMetadata> metadataMap = first.getMap(GridContracts.metadata(1));
+            metadataMap.put(1342, new GridBookMetadata(
+                    1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"),
+                    List.of("en"), List.of("English"), 1998, 1813));
+            GridMetadataReader metadataReader = new GridMetadataReader(members::first, Duration.ofSeconds(5));
+            HazelcastGridHealth health = new HazelcastGridHealth(members::first);
+
+            assertEquals(1, metadataReader.results(1, List.of(1342)).size());
+            assertEquals(1, metadataReader.filters(1, List.of(1342)).size());
+            assertTrue(metadataReader.hasActivePools());
+            assertFalse(health.partitionLost(1));
+            assertEquals(2, health.activeListenerCount());
+
+            metadataReader.close();
+            health.close();
+            assertFalse(metadataReader.hasActivePools());
+            assertEquals(0, health.activeListenerCount());
+
+            assertEquals(1, metadataReader.results(1, List.of(1342)).size());
+            assertFalse(health.partitionLost(1));
+            assertEquals(2, health.activeListenerCount());
+            metadataReader.close();
+            health.close();
         }
     }
 

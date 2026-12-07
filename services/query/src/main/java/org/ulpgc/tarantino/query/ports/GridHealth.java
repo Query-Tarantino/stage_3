@@ -41,4 +41,8 @@ public interface GridHealth {
     boolean partitionLost(int generation);
 
     boolean metadataComplete(int generation, Set<Integer> publishedBookIds);
+
+    /** Removes any listeners or resources registered by this health monitor when {@code QueryRole.stop()} completes. */
+    default void close() {
+    }
 }

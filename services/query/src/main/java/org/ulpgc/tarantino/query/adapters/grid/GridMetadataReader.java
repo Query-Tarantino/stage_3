@@ -48,15 +48,14 @@ public class GridMetadataReader implements MetadataReader {
 
     private final Supplier<HazelcastInstance> hazelcast;
     private final Duration peerTimeout;
-    private final ExecutorService refreshExecutor;
-    private final ExecutorService pageExecutor;
+    private final Object poolsLock = new Object();
+    private ExecutorService refreshExecutor;
+    private ExecutorService pageExecutor;
     private final AtomicBoolean refreshInFlight = new AtomicBoolean();
 
     public GridMetadataReader(Supplier<HazelcastInstance> hazelcast, Duration peerTimeout) {
         this.hazelcast = hazelcast;
         this.peerTimeout = peerTimeout;
-        this.refreshExecutor = singleThreadRefreshPool();
-        this.pageExecutor = boundedPagePool();
     }
 
     @Override
@@ -67,7 +66,7 @@ public class GridMetadataReader implements MetadataReader {
         Set<Integer> keys = new HashSet<>(bookIds);
         Future<Map<Integer, GridBookMetadata>> future;
         try {
-            future = pageExecutor.submit(() -> map(generation).getAll(keys));
+            future = pageExecutor().submit(() -> map(generation).getAll(keys));
         } catch (RejectedExecutionException saturated) {
             throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata reader is saturated");
         }
@@ -120,7 +119,7 @@ public class GridMetadataReader implements MetadataReader {
             throw new IllegalStateException("Previous grid metadata refresh is still in flight");
         }
         Set<Integer> keys = new HashSet<>(bookIds);
-        Future<Map<Integer, BookFilter>> future = refreshExecutor.submit(() -> loadFilters(generation, keys));
+        Future<Map<Integer, BookFilter>> future = refreshExecutor().submit(() -> loadFilters(generation, keys));
         try {
             return future.get(peerTimeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (InterruptedException interrupted) {
@@ -130,6 +129,58 @@ public class GridMetadataReader implements MetadataReader {
             throw new IllegalStateException("Timed out reading grid metadata filters", timeout);
         } catch (ExecutionException execution) {
             throw new IllegalStateException("Failed reading grid metadata filters", execution.getCause());
+        }
+    }
+
+    @Override
+    public void close() {
+        ExecutorService refresh;
+        ExecutorService page;
+        synchronized (poolsLock) {
+            refresh = refreshExecutor;
+            page = pageExecutor;
+            refreshExecutor = null;
+            pageExecutor = null;
+        }
+        shutdownPool(refresh);
+        shutdownPool(page);
+        refreshInFlight.set(false);
+    }
+
+    boolean hasActivePools() {
+        synchronized (poolsLock) {
+            return (refreshExecutor != null && !refreshExecutor.isTerminated())
+                    || (pageExecutor != null && !pageExecutor.isTerminated());
+        }
+    }
+
+    private ExecutorService refreshExecutor() {
+        synchronized (poolsLock) {
+            if (refreshExecutor == null || refreshExecutor.isShutdown()) {
+                refreshExecutor = singleThreadRefreshPool();
+            }
+            return refreshExecutor;
+        }
+    }
+
+    private ExecutorService pageExecutor() {
+        synchronized (poolsLock) {
+            if (pageExecutor == null || pageExecutor.isShutdown()) {
+                pageExecutor = boundedPagePool();
+            }
+            return pageExecutor;
+        }
+    }
+
+    private void shutdownPool(ExecutorService pool) {
+        if (pool == null) {
+            return;
+        }
+        pool.shutdownNow();
+        try {
+            pool.awaitTermination(peerTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -116,6 +116,8 @@ public class QueryRole implements Role {
         scheduler = null;
         if (executor == null) {
             snapshots.clear();
+            snapshots.closeResources();
+            metadata.close();
             state = RoleState.STOPPED;
             return;
         }
@@ -253,6 +255,8 @@ public class QueryRole implements Role {
     private synchronized void markStopped() {
         if (state == RoleState.STOPPING) {
             snapshots.clear();
+            snapshots.closeResources();
+            metadata.close();
             state = RoleState.STOPPED;
         }
     }

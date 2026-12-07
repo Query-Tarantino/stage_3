@@ -6,7 +6,9 @@ import com.hazelcast.map.listener.MapPartitionLostListener;
 import org.ulpgc.tarantino.common.grid.GridContracts;
 import org.ulpgc.tarantino.query.ports.GridHealth;
 
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -19,6 +21,7 @@ public class HazelcastGridHealth implements GridHealth {
     private final Supplier<HazelcastInstance> hazelcast;
     private final Set<Integer> watchedGenerations = ConcurrentHashMap.newKeySet();
     private final Set<Integer> lostGenerations = ConcurrentHashMap.newKeySet();
+    private final Map<String, UUID> listenerIds = new ConcurrentHashMap<>();
     private final MapPartitionLostListener listener = this::onPartitionLost;
 
     public HazelcastGridHealth(Supplier<HazelcastInstance> hazelcast) {
@@ -56,6 +59,11 @@ public class HazelcastGridHealth implements GridHealth {
         return lostGenerations.contains(generation);
     }
 
+    /**
+     * Lightweight completeness hint for condition 6 of SPEC §12.2: {@code metadata-g<n>} may temporarily also hold
+     * {@code WRITING} or {@code ABANDONED} entries until GC, while partition-lost listeners and page reads detect any
+     * missing published metadata.
+     */
     @Override
     public boolean metadataComplete(int generation, Set<Integer> publishedBookIds) {
         if (publishedBookIds.isEmpty()) {
@@ -65,14 +73,43 @@ public class HazelcastGridHealth implements GridHealth {
         return hazelcast.get().getMap(GridContracts.metadata(generation)).size() >= publishedBookIds.size();
     }
 
-    private void watch(int generation) {
-        if (!watchedGenerations.add(generation)) {
+    @Override
+    public void close() {
+        Map<String, UUID> registered = Map.copyOf(listenerIds);
+        listenerIds.clear();
+        watchedGenerations.clear();
+        lostGenerations.clear();
+        if (registered.isEmpty()) {
             return;
         }
         try {
             HazelcastInstance member = hazelcast.get();
-            member.getMap(GridContracts.postings(generation)).addPartitionLostListener(listener);
-            member.getMap(GridContracts.metadata(generation)).addPartitionLostListener(listener);
+            registered.forEach((mapName, listenerId) -> {
+                try {
+                    member.getMap(mapName).removePartitionLostListener(listenerId);
+                } catch (RuntimeException ignored) {
+                    return;
+                }
+            });
+        } catch (RuntimeException ignored) {
+            return;
+        }
+    }
+
+    int activeListenerCount() {
+        return listenerIds.size();
+    }
+
+    private void watch(int generation) {
+        if (!watchedGenerations.add(generation)) {
+            return;
+        }
+        String postingsMap = GridContracts.postings(generation);
+        String metadataMap = GridContracts.metadata(generation);
+        try {
+            HazelcastInstance member = hazelcast.get();
+            listenerIds.put(postingsMap, member.getMap(postingsMap).addPartitionLostListener(listener));
+            listenerIds.put(metadataMap, member.getMap(metadataMap).addPartitionLostListener(listener));
         } catch (RuntimeException unavailable) {
             watchedGenerations.remove(generation);
         }

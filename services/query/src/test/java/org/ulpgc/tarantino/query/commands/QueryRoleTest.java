@@ -239,6 +239,57 @@ class QueryRoleTest {
         assertEquals(0L, refresher.lagSeconds());
     }
 
+    @Test
+    void stopClosesMetadataAndGridHealthResourcesBeforeStoppedAndSupportsRestart() throws InterruptedException {
+        FakeBatches batches = new FakeBatches();
+        batches.publish(1, "batch-1", List.of(1342));
+        AtomicInteger metadataClosed = new AtomicInteger();
+        AtomicInteger healthClosed = new AtomicInteger();
+        FakeGridHealth health = new FakeGridHealth() {
+            @Override
+            public void close() {
+                healthClosed.incrementAndGet();
+            }
+        };
+        MetadataReader closableMetadata = new MetadataReader() {
+            @Override
+            public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
+                return List.of();
+            }
+
+            @Override
+            public Map<Integer, BookFilter> filters(int generation, Collection<Integer> bookIds) {
+                return Map.of(1342, new BookFilter(List.of("austen"), List.of("en"), 1998));
+            }
+
+            @Override
+            public void close() {
+                metadataClosed.incrementAndGet();
+            }
+        };
+        SnapshotRefresher refresher = new SnapshotRefresher(
+                batches, closableMetadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+        SearchCommand search = new SearchCommand((g, t, b) -> List.of(), closableMetadata, new Tokenizer(Set.of()));
+        QueryRole role = new QueryRole(
+                WORKER, IndexDesign.GRID, Duration.ofHours(1), Duration.ofSeconds(10),
+                refresher, search, closableMetadata, listener -> { });
+
+        role.start();
+        await(() -> role.state() == RoleState.ACTIVE);
+        role.stop();
+        await(() -> role.state() == RoleState.STOPPED);
+        assertEquals(1, metadataClosed.get());
+        assertEquals(1, healthClosed.get());
+
+        role.start();
+        await(() -> role.state() == RoleState.ACTIVE);
+        assertTrue(role.readiness().ready());
+        role.stop();
+        await(() -> role.state() == RoleState.STOPPED);
+        assertEquals(2, metadataClosed.get());
+        assertEquals(2, healthClosed.get());
+    }
+
     private static void await(BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (!condition.getAsBoolean()) {
@@ -249,7 +300,7 @@ class QueryRoleTest {
         }
     }
 
-    private static final class FakeGridHealth implements GridHealth {
+    private static class FakeGridHealth implements GridHealth {
 
         private volatile boolean joined = true;
         private volatile boolean clusterSafe = true;

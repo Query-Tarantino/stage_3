@@ -143,6 +143,11 @@ public class SnapshotRefresher {
         }
     }
 
+    /** Releases any external grid health listeners owned by this refresher when {@code QueryRole.stop()} finishes. */
+    public void closeResources() {
+        gridHealth.close();
+    }
+
     public void refresh() {
         CurrentIndexState pointer = batches.currentState();
         int generation = pointer.generation();
