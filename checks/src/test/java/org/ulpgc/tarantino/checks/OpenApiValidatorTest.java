@@ -710,6 +710,20 @@ class OpenApiValidatorTest {
         assertDoesNotThrow(() -> validator.validateResponse(
                 "POST", "/internal/documents/1342/replicate", 200, jsonHeaders, digestBody));
 
+        Map<String, List<String>> problemHeaders = Map.of(HEADER_CONTENT_TYPE, List.of("application/problem+json"));
+        String badTargetBody = """
+                {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": "INVALID_PARAMETER",
+                  "parameter": "target",
+                  "detail": "Target node n9 has no alive worker"
+                }
+                """;
+        assertDoesNotThrow(() -> validator.validateResponse(
+                "POST", "/internal/documents/1342/replicate", 400, problemHeaders, badTargetBody));
+
         String storedDocument = """
                 {
                   "book_id": 1342,

@@ -533,7 +533,7 @@ paths:
       summary: Published index figures and rebuild progress for the current generation
       description: |
         Consumer: admin and benchmarks. Process: any `worker` (7000). Gateway port: 8081.
-        Synchronous: answers in milliseconds (in design `grid`, waits at most `TARANTINO_PEER_TIMEOUT_SECONDS` for `IndexMemoryTask` results and returns `index_size_mb: null` if any member does not answer in time).
+        Synchronous: answers in milliseconds (in design `grid`, waits at most `TARANTINO_PEER_TIMEOUT_SECONDS` for `IndexMemoryTask` results and returns `index_size_mb: null` if any member does not answer in time or its task failed).
         Idempotency: safe and idempotent read.
       responses:
         "200":
@@ -692,14 +692,14 @@ paths:
   /health:
     servers: &worker-control-servers
       - url: http://{host}:{port}
-        description: Direct `worker` (7000) or `control` (7004) port; never proxied by a gateway.
+        description: Direct `worker` (7000, or 7010 for `worker2` in `W2P4`) or `control` (7004) port; never proxied by a gateway.
         variables:
           host:
             default: localhost
           port:
-            enum: ["7000", "7004"]
+            enum: ["7000", "7010", "7004"]
             default: "7000"
-            description: "`worker` (7000) or `control` (7004)."
+            description: "`worker1` (7000), `worker2` in `W2P4` (7010), or `control` (7004) (SPEC.md §2.4)."
     get:
       tags: [health]
       operationId: getHealth
@@ -738,11 +738,15 @@ paths:
 
   /ready/query:
     servers: &worker-direct-servers
-      - url: http://{host}:7000
-        description: Direct `worker` HTTP port (7000); never proxied by a gateway.
+      - url: http://{host}:{port}
+        description: Direct `worker` HTTP port (7000 for `worker1`, or 7010 for `worker2` in `W2P4`, SPEC.md §2.4); never proxied by a gateway.
         variables:
           host:
             default: localhost
+          port:
+            enum: ["7000", "7010"]
+            default: "7000"
+            description: "`worker1` (7000) or `worker2` in `W2P4` (7010)."
     get:
       tags: [readiness]
       operationId: getQueryReadiness
@@ -825,7 +829,7 @@ paths:
             example:
               header: "Title: Pride and Prejudice\nAuthor: Jane Austen\n"
               body: "It is a truth universally acknowledged..."
-              sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
       responses:
         "201":
           description: Both files were written atomically on this node.
@@ -836,8 +840,8 @@ paths:
               example:
                 book_id: 1342
                 node: "n3"
-                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                bytes: 726114
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
         "400":
           $ref: "#/components/responses/BadRequest"
         "503":
@@ -865,7 +869,7 @@ paths:
                 book_id: 1342
                 header: "Title: Pride and Prejudice\nAuthor: Jane Austen\n"
                 body: "It is a truth universally acknowledged..."
-                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -895,8 +899,8 @@ paths:
               example:
                 book_id: 1342
                 node: "n3"
-                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                bytes: 726114
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -913,6 +917,7 @@ paths:
       description: |
         Consumer: `control`, during document repair (SPEC.md §4.6, §5.3, §6.8). Process: `worker` (7000). Gateway port: none.
         Reads this node's copy and sends it via `PUT /internal/documents/{book_id}` to an alive worker on `target`.
+        Answers `400` (`INVALID_PARAMETER`, `parameter: "target"`) if `target` is missing or names a node without an alive worker.
         Idempotency: repeating pushes the identical copy to the target node.
       parameters:
         - $ref: "#/components/parameters/BookId"
@@ -934,10 +939,17 @@ paths:
               example:
                 book_id: 1342
                 node: "n4"
-                sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                bytes: 726114
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: 'Invalid `book_id`, or `target` missing or naming a node without an alive worker (`INVALID_PARAMETER`, `parameter: "target"`, SPEC.md §6.8).'
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           $ref: "#/components/responses/NotFound"
         "503":
@@ -1668,7 +1680,7 @@ components:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
         index_size_mb:
-          description: Index size in MiB with one decimal; `null` in design `grid` if any member did not answer `IndexMemoryTask` in time.
+          description: Index size in MiB with one decimal; `null` in design `grid` if any member did not answer `IndexMemoryTask` in time or its task failed.
           oneOf:
             - type: number
               minimum: 0
