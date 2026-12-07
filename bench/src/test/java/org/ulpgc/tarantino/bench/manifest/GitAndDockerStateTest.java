@@ -54,7 +54,17 @@ class GitAndDockerStateTest {
 
         DockerState docker = DockerState.of(answering(Map.of(DockerState.INFO, info)));
 
-        assertEquals(new DockerState("28.3.2", "Docker Desktop", 8, 8_222_093_312L), docker);
+        assertEquals(new DockerState("28.3.2", "Docker Desktop", 8, 8_222_093_312L, false), docker);
+    }
+
+    @Test
+    void tellsADockerThatRunsRootless() {
+        String info = """
+                {"ServerVersion":"28.3.2","OperatingSystem":"Ubuntu 24.04.2 LTS","NCPU":8,"MemTotal":16471023616,
+                 "SecurityOptions":["name=seccomp,profile=builtin","name=rootless","name=cgroupns"]}
+                """;
+
+        assertTrue(DockerState.of(answering(Map.of(DockerState.INFO, info))).rootless());
     }
 
     static CommandRunner answering(Map<List<String>, String> outputs) {

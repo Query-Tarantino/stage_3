@@ -47,7 +47,7 @@ class ManifestToolTest {
         assertTrue(runId.matches("\\d{8}-\\d{6}-recovery-04-r2-3f2a9c1"), runId);
         assertEquals(new GitState("3f2a9c1", true, "arch-testing"), manifest.git());
         assertEquals(List.of("scripts/recovery/04-indexer-after-claim.sh", "2"), manifest.command());
-        assertEquals(new DockerState("28.3.2", "Docker Desktop", 8, 8_222_093_312L), manifest.docker());
+        assertEquals(new DockerState("28.3.2", "Docker Desktop", 8, 8_222_093_312L, false), manifest.docker());
         assertEquals(Map.of("control", new ServiceConfiguration(1, "jdk-25.0.1+8", "-Xmx512m",
                 Map.of("TARANTINO_RECONCILE_SECONDS", "3"))), manifest.services());
         assertNull(manifest.end());
