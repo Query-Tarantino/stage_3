@@ -28,6 +28,10 @@ public record Manifest(String runId, GitState git, List<String> command, Instant
         return new Manifest(runId, git, command, start, end, host, docker, services, session, nodes, clientConcurrency, trials);
     }
 
+    public Manifest withNodes(List<NodeManifest> nodes) {
+        return new Manifest(runId, git, command, start, end, host, docker, services, session, nodes, clientConcurrency, trials);
+    }
+
     public Manifest withTrial(Trial trial) {
         List<Trial> withNext = Stream.concat(trials.stream(), Stream.of(trial)).toList();
         return new Manifest(runId, git, command, start, end, host, docker, services, session, nodes, clientConcurrency, withNext);

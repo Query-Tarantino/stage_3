@@ -8,9 +8,14 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,11 +24,13 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ManifestToolTest {
 
+    private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
     private static final String DOCKER_INFO = """
             {"ServerVersion":"28.3.2","OperatingSystem":"Docker Desktop","NCPU":8,"MemTotal":8222093312}
             """;
@@ -89,20 +96,19 @@ class ManifestToolTest {
 
     @Test
     void recordsTheSessionAndEveryNodeOfALabRunInsteadOfThisMachinesStack() throws IOException {
-        LabFiles lab = new LabFiles(Files.writeString(runsDirectory.resolve("inventory.env"), """
-                TARANTINO_NODES="n1 n2"
-                TARANTINO_ADDRESS_n1=10.0.0.11
-                TARANTINO_ADDRESS_n2=10.0.0.12
-                TARANTINO_INTERFACE_n1=eno1
-                """), Files.writeString(runsDirectory.resolve("session.env"), """
-                SESSION_ID=20261209-081500
-                LAB_NETWORK_RUN_ID=20261209-081812-lab-network-3f2a9c1
-                """));
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of(worker("n1-w1", "n1", "10.0.0.11", true), worker("n2-w1", "n2", "10.0.0.12", false));
+            }
 
-        ManifestTool.run(List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab));
-        Path runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip());
-        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab));
+            @Override
+            public Instant now(String host, int port) {
+                return host.equals("10.0.0.11") && port == 7000 ? NOW.plusMillis(250) : NOW;
+            }
+        });
+
+        Path runDirectory = startAndFinishWithOneTrial(lab);
 
         Manifest manifest = Manifest.readFrom(runDirectory);
         assertEquals("20261209-081812-lab-network-3f2a9c1", manifest.session().labNetworkRunId());
@@ -110,12 +116,64 @@ class ManifestToolTest {
         assertNull(manifest.docker());
         assertEquals(Map.of(), manifest.services());
         assertEquals(List.of("n1", "n2"), manifest.nodes().stream().map(NodeManifest::name).toList());
+        NodeManifest n1 = manifest.nodes().getFirst();
         NodeManifest n2 = manifest.nodes().get(1);
         assertEquals("10.0.0.12", n2.address());
         assertEquals(12, n2.host().cores());
         assertTrue(n2.docker().rootless());
         assertEquals("-Xmx4g", n2.processes().get("worker").javaToolOptions());
+        assertEquals(List.of("n1-w1"), n1.workers().stream().map(worker -> worker.path("worker_id").asText()).toList());
+        assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtStart());
+        assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtEnd());
+        assertNull(n2.clockOffsetAtStart());
         assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
+    }
+
+    @Test
+    void recordsTheNodesOfALabRunOpenedBeforeTheClusterAnswers() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+        });
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(2, manifest.nodes().size());
+        assertTrue(manifest.nodes().stream().allMatch(node -> node.workers().isEmpty() && node.clockOffsetAtEnd() == null));
+        assertNotNull(manifest.end());
+    }
+
+    private Lab lab(ClusterApi cluster) throws IOException {
+        return new Lab(Files.writeString(runsDirectory.resolve("inventory.env"), """
+                TARANTINO_NODES="n1 n2"
+                TARANTINO_ADDRESS_n1=10.0.0.11
+                TARANTINO_ADDRESS_n2=10.0.0.12
+                TARANTINO_INTERFACE_n1=eno1
+                """), Files.writeString(runsDirectory.resolve("session.env"), """
+                SESSION_ID=20261209-081500
+                LAB_NETWORK_RUN_ID=20261209-081812-lab-network-3f2a9c1
+                """), cluster, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private Path startAndFinishWithOneTrial(Lab lab) {
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab));
+        Path runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip());
+        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab));
+        ManifestTool.run(List.of("finish", runDirectory.toString()), lab(), System.out, Optional.of(lab));
+        return runDirectory;
+    }
+
+    private static JsonNode worker(String workerId, String node, String host, boolean alive) {
+        return TarantinoJson.mapper().createObjectNode().put("worker_id", workerId).put("node", node).put("host", host)
+                .put("port", 7000).put("alive", alive);
     }
 
     @Test

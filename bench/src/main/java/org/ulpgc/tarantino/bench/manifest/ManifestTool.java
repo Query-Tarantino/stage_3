@@ -42,10 +42,10 @@ public final class ManifestTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, new ProcessCommandRunner(), System.out, LabFiles.ofOperator());
+        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator());
     }
 
-    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<LabFiles> lab) {
+    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<Lab> lab) {
         if (isStart(args)) {
             Manifest manifest = start(Path.of(args.get(1)), args.get(2), Integer.parseInt(args.get(CLIENT_CONCURRENCY)),
                     args.subList(ARGUMENTS_BEFORE_COMMAND + 1, args.size()), runner, lab);
@@ -57,7 +57,7 @@ public final class ManifestTool {
             return DONE;
         }
         if (args.size() == 2 && args.getFirst().equals("finish")) {
-            finish(Path.of(args.get(1)));
+            finish(Path.of(args.get(1)), lab);
             return DONE;
         }
         LOGGER.error(USAGE);
@@ -70,13 +70,13 @@ public final class ManifestTool {
     }
 
     private static Manifest start(Path runsDirectory, String experiment, int clientConcurrency, List<String> command,
-                                  CommandRunner runner, Optional<LabFiles> lab) {
+                                  CommandRunner runner, Optional<Lab> lab) {
         GitState git = GitState.of(runner);
         RunContext run = runContext(experiment, git.commit(), runsDirectory);
         HostInfo host = HostInfo.of(runner, runsDirectory);
         Manifest manifest = lab
-                .map(files -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host, null, Map.of(),
-                        files.session(), files.nodes(runner), clientConcurrency, List.of()))
+                .map(session -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host, null, Map.of(),
+                        session.session(), session.nodes(runner), clientConcurrency, List.of()))
                 .orElseGet(() -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host,
                         DockerState.of(runner), ServiceConfiguration.ofComposeServices(runner), null, List.of(),
                         clientConcurrency, List.of()));
@@ -84,15 +84,18 @@ public final class ManifestTool {
         return manifest;
     }
 
-    private static void recordTrial(Path runDirectory, String trialName, CommandRunner runner, Optional<LabFiles> lab) {
-        Trial trial = lab.map(files -> new Trial(trialName, Map.of(), files.processes(runner)))
+    private static void recordTrial(Path runDirectory, String trialName, CommandRunner runner, Optional<Lab> lab) {
+        Trial trial = lab.map(session -> new Trial(trialName, Map.of(), session.processes(runner)))
                 .orElseGet(() -> new Trial(trialName, ServiceConfiguration.ofComposeServices(runner), Map.of()));
         Manifest withTrial = Manifest.readFrom(runDirectory).withTrial(trial);
         LOGGER.info("Recorded trial {} of run {} in {}", trialName, withTrial.runId(), withTrial.writeTo(runDirectory));
     }
 
-    private static void finish(Path runDirectory) {
-        Manifest finished = Manifest.readFrom(runDirectory).withEnd(Instant.now());
+    private static void finish(Path runDirectory, Optional<Lab> lab) {
+        Manifest started = Manifest.readFrom(runDirectory);
+        Manifest finished = lab.map(session -> started.withNodes(session.withClockOffsetsAtEnd(started.nodes())))
+                .orElse(started)
+                .withEnd(Instant.now());
         LOGGER.info("Finished run {} in {}", finished.runId(), finished.writeTo(runDirectory));
     }
 
