@@ -124,6 +124,7 @@ class ManifestToolTest {
         Manifest manifest = Manifest.readFrom(runDirectory);
         assertEquals("20261209-081812-lab-network-3f2a9c1", manifest.session().labNetworkRunId());
         assertEquals("eno1", manifest.session().inventory().get("TARANTINO_INTERFACE_n1"));
+        assertNull(manifest.session().deployment());
         assertNull(manifest.docker());
         assertEquals(Map.of(), manifest.services());
         assertEquals(List.of("n1", "n2"), manifest.nodes().stream().map(NodeManifest::name).toList());
@@ -140,6 +141,30 @@ class ManifestToolTest {
         assertEquals(1000, n1.linkSpeedMbps());
         assertNull(n2.linkSpeedMbps());
         assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
+    }
+
+    @Test
+    void recordsWhatWasDeployedWhenTheRunStarted() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of();
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                return NOW;
+            }
+        });
+        Files.writeString(runsDirectory.resolve("deployment.env"), """
+                DESIGN=grid
+                CONFIGURATION=W4
+                TARANTINO_GRID_BACKUPS=0
+                """);
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(Map.of("DESIGN", "grid", "CONFIGURATION", "W4", "TARANTINO_GRID_BACKUPS", "0"), manifest.session().deployment());
     }
 
     @Test
