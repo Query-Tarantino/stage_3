@@ -1,0 +1,64 @@
+package org.ulpgc.tarantino.control.adapters.http;
+
+import org.ulpgc.tarantino.common.json.TarantinoJson;
+import org.ulpgc.tarantino.common.model.WorkerAddress;
+import org.ulpgc.tarantino.control.model.ReplicationOutcome;
+import org.ulpgc.tarantino.control.ports.DocumentReplicator;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Map;
+
+/** The {@code replicate} route of a worker over HTTP, within {@code TARANTINO_PEER_TIMEOUT_SECONDS} (SPEC §4.7 and §6.8). */
+public class HttpDocumentReplicator implements DocumentReplicator {
+
+    private static final String TARGET = "target";
+    private static final String CONTENT_TYPE = "Content-Type";
+    private static final String JSON = "application/json";
+    private static final int COPIED = 200;
+    private static final int TARGET_WITHOUT_WORKER = 400;
+    private static final int NOT_HELD = 404;
+
+    private final HttpClient client;
+    private final Duration timeout;
+
+    public HttpDocumentReplicator(HttpClient client, Duration timeout) {
+        this.client = client;
+        this.timeout = timeout;
+    }
+
+    @Override
+    public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode) {
+        try {
+            return outcome(client.send(request(holder, bookId, targetNode), HttpResponse.BodyHandlers.discarding()).statusCode());
+        } catch (IOException e) {
+            return ReplicationOutcome.UNAVAILABLE;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return ReplicationOutcome.UNAVAILABLE;
+        }
+    }
+
+    private HttpRequest request(WorkerAddress holder, int bookId, String targetNode) throws IOException {
+        URI route = URI.create("http://%s:%d/internal/documents/%d/replicate".formatted(holder.host(), holder.port(), bookId));
+        String body = TarantinoJson.mapper().writeValueAsString(Map.of(TARGET, targetNode));
+        return HttpRequest.newBuilder(route)
+                .timeout(timeout)
+                .header(CONTENT_TYPE, JSON)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+    }
+
+    private static ReplicationOutcome outcome(int status) {
+        return switch (status) {
+            case COPIED -> ReplicationOutcome.COPIED;
+            case TARGET_WITHOUT_WORKER -> ReplicationOutcome.TARGET_WITHOUT_WORKER;
+            case NOT_HELD -> ReplicationOutcome.NOT_HELD;
+            default -> ReplicationOutcome.UNAVAILABLE;
+        };
+    }
+}
