@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.indexer.commands;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.model.book.BookLookup;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 import org.ulpgc.tarantino.indexer.model.book.HeaderParser;
 import org.ulpgc.tarantino.indexer.model.book.ParsedBook;
 import org.ulpgc.tarantino.indexer.ports.sources.DatalakeReader;

@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.indexer.commands;
 
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.CrashPoint;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.BatchPublished;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
@@ -13,7 +14,6 @@ import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
 import org.ulpgc.tarantino.indexer.model.book.BookLookup;
 import org.ulpgc.tarantino.indexer.model.book.BookMetadata;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 import org.ulpgc.tarantino.indexer.model.terms.TermPostings;
 import org.ulpgc.tarantino.indexer.ports.BatchStore;
 import org.ulpgc.tarantino.indexer.ports.IndexWriter;
