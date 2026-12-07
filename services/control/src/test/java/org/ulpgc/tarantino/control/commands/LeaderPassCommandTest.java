@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LeaderPassCommandTest {
@@ -70,6 +72,20 @@ class LeaderPassCommandTest {
 
         pass.execute();
         holdsTheLease.set(true);
+        pass.execute();
+
+        assertEquals(List.of("seed", "reconcile"), done);
+    }
+
+    @Test
+    void aLeaseCheckThatFailsBeforeSeedingEndsThePassAndTheNextPassSeeds() {
+        leadership.follow(OptionalInt.of(1));
+        List<BooleanSupplier> leaseChecks = new ArrayList<>(List.of(() -> {
+            throw new IllegalStateException("MongoDB does not answer");
+        }, () -> true));
+        LeaderPassCommand pass = new LeaderPassCommand(leadership, () -> leaseChecks.removeFirst().getAsBoolean(), seed(), reconcile);
+
+        assertDoesNotThrow(pass::execute);
         pass.execute();
 
         assertEquals(List.of("seed", "reconcile"), done);

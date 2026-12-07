@@ -43,10 +43,10 @@ public class LeaderPassCommand {
         if (term == seededTerm) {
             return true;
         }
-        if (!leading.getAsBoolean()) {
-            return false;
-        }
         try {
+            if (!leading.getAsBoolean()) {
+                return false;
+            }
             seed.run();
             seededTerm = term;
             return true;
