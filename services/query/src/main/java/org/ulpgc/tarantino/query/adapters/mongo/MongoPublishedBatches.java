@@ -51,13 +51,14 @@ public class MongoPublishedBatches implements PublishedBatches {
     }
 
     @Override
-    public void markDegraded(int generation) {
+    public boolean markDegraded(int generation) {
         Bson filter = Filters.and(
                 Filters.eq(ID, MongoCollections.CURRENT),
                 Filters.eq(GENERATION, generation),
                 Filters.eq(DEGRADED_AT, null));
-        database.getCollection(MongoCollections.INDEX_STATE)
-                .updateOne(filter, UpdatePipelines.set(new Document(DEGRADED_AT, UpdatePipelines.NOW)));
+        return database.getCollection(MongoCollections.INDEX_STATE)
+                .updateOne(filter, UpdatePipelines.set(new Document(DEGRADED_AT, UpdatePipelines.NOW)))
+                .getModifiedCount() == 1L;
     }
 
     @Override

@@ -24,8 +24,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoReadersTest {
     private static final ObjectId PUBLISHED = new ObjectId();
@@ -114,6 +123,58 @@ class MongoReadersTest {
         assertEquals(Set.of(1342), reader.matchingBookIds(1, List.of("austen"), "en", 1998));
         assertEquals(Set.of(84), reader.matchingBookIds(1, List.of(), "fr", null));
         assertEquals(Set.of(84, 1342), reader.matchingBookIds(1, List.of(), "en", null));
+    }
+
+    @Test
+    void marksCurrentGenerationDegradedOnceAcrossTwoConcurrentWritersAndIgnoresStaleGeneration() throws Exception {
+        database().getCollection(MongoCollections.INDEX_STATE).insertOne(
+                new Document(MongoFields.ID, MongoCollections.CURRENT)
+                        .append(MongoFields.GENERATION, 1)
+                        .append(MongoFields.DEGRADED_AT, null));
+        MongoPublishedBatches batches = new MongoPublishedBatches(database());
+
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        boolean firstWon;
+        boolean secondWon;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Boolean> first = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return batches.markDegraded(1);
+            });
+            Future<Boolean> second = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return batches.markDegraded(1);
+            });
+            firstWon = first.get(5, TimeUnit.SECONDS);
+            secondWon = second.get(5, TimeUnit.SECONDS);
+        }
+
+        assertTrue(firstWon ^ secondWon);
+        Document marked = database().getCollection(MongoCollections.INDEX_STATE)
+                .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                .first();
+        assertNotNull(marked);
+        Date initialDegradedAt = marked.getDate(MongoFields.DEGRADED_AT);
+        assertNotNull(initialDegradedAt);
+        assertFalse(batches.markDegraded(1));
+        assertEquals(
+                initialDegradedAt,
+                database().getCollection(MongoCollections.INDEX_STATE)
+                        .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                        .first()
+                        .getDate(MongoFields.DEGRADED_AT));
+
+        database().getCollection(MongoCollections.INDEX_STATE).updateOne(
+                new Document(MongoFields.ID, MongoCollections.CURRENT),
+                new Document("$set", new Document(MongoFields.GENERATION, 2).append(MongoFields.DEGRADED_AT, null)));
+
+        assertFalse(batches.markDegraded(1));
+        Document switched = database().getCollection(MongoCollections.INDEX_STATE)
+                .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                .first();
+        assertNotNull(switched);
+        assertEquals(2, switched.getInteger(MongoFields.GENERATION));
+        assertNull(switched.get(MongoFields.DEGRADED_AT));
     }
 
     private static Document posting(

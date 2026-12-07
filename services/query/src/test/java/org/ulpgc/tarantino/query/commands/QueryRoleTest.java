@@ -320,9 +320,11 @@ class QueryRoleTest {
         }
 
         @Override
-        public void markDegraded(int degradedGeneration) {
+        public boolean markDegraded(int degradedGeneration) {
+            boolean changed = !degraded && generation == degradedGeneration;
             degraded = true;
             markedDegraded.add(degradedGeneration);
+            return changed;
         }
     }
 

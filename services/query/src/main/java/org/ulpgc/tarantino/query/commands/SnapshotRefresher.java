@@ -43,7 +43,9 @@ public class SnapshotRefresher {
     private final Clock clock;
     private final AtomicReference<LoadedState> state = new AtomicReference<>();
     private final Map<PendingKey, Instant> pendingBatches = new ConcurrentHashMap<>();
+    private final Object degradationLock = new Object();
     private volatile Integer lastReadGeneration;
+    private volatile int highestGeneration;
     private volatile Integer degradedGeneration;
     private volatile Integer degradedReportedGeneration;
 
@@ -131,17 +133,33 @@ public class SnapshotRefresher {
 
     /** Releases the current state and local copy when {@code QueryRole.stop()} finishes (SPEC §13.3). */
     public void clear() {
-        state.set(null);
-        pendingBatches.clear();
-        lastReadGeneration = null;
-        degradedGeneration = null;
-        degradedReportedGeneration = null;
+        synchronized (degradationLock) {
+            state.set(null);
+            pendingBatches.clear();
+            lastReadGeneration = null;
+            highestGeneration = 0;
+            degradedGeneration = null;
+            degradedReportedGeneration = null;
+        }
     }
 
     public void refresh() {
         CurrentIndexState pointer = batches.currentState();
         int generation = pointer.generation();
-        lastReadGeneration = generation;
+        synchronized (degradationLock) {
+            if (generation < highestGeneration) {
+                return;
+            }
+            highestGeneration = generation;
+            lastReadGeneration = generation;
+            if (degradedGeneration != null
+                    && generation > degradedGeneration
+                    && !pointer.degraded()
+                    && !gridHealth.partitionLost(generation)) {
+                degradedGeneration = null;
+                degradedReportedGeneration = null;
+            }
+        }
         if (gridHealth.enabled() && (pointer.degraded() || gridHealth.partitionLost(generation))) {
             markDegradedSafely(generation, pointer.degraded());
         }
@@ -164,6 +182,8 @@ public class SnapshotRefresher {
         long loadStarted = System.nanoTime();
         Map<String, List<Integer>> newBooks = newBatches.isEmpty() ? Map.of() : batches.bookIds(generation, newBatches);
         Snapshot next;
+        LocalIndexCopy nextCopy = null;
+        Map<String, Long> batchLoadMillis = new LinkedHashMap<>();
         long loadMillis;
         if (batchLoader != null) {
             LocalIndexCopy baseCopy = existingState != null && existingState.localCopy() != null
@@ -173,14 +193,15 @@ public class SnapshotRefresher {
             Map<String, BatchSegment> loadedSegments = new LinkedHashMap<>();
             Map<Integer, BookFilter> newFilters = new HashMap<>();
             for (String batchId : newBatches) {
+                long batchStarted = System.nanoTime();
                 List<Integer> bookIds = newBooks.getOrDefault(batchId, List.of());
                 BatchSegment segment = batchLoader.load(generation, batchId, bookIds);
                 loadedSegments.put(batchId, segment);
                 newFilters.putAll(segment.filters());
+                batchLoadMillis.put(batchId, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - batchStarted));
             }
-            LocalIndexCopy nextCopy = baseCopy.withBatches(loadedSegments);
+            nextCopy = baseCopy.withBatches(loadedSegments);
             next = base.with(newBooks, newFilters);
-            state.set(new LoadedState(next, nextCopy));
             loadMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
         } else {
             List<Integer> allNewBookIds = newBooks.values().stream().flatMap(List::stream).distinct().toList();
@@ -193,17 +214,20 @@ public class SnapshotRefresher {
                 throw new IllegalStateException("Incomplete grid metadata for generation " + generation);
             }
             next = base.with(newBooks, newFilters);
-            state.set(new LoadedState(next, null));
             loadMillis = gridHealth.enabled() ? 0L : TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
         }
 
-        pendingBatches.keySet().removeIf(key -> key.generation() != generation || next.batchIds().contains(key.batchId()));
-        if (degradedGeneration != null && generation > degradedGeneration && !pointer.degraded() && !gridHealth.partitionLost(generation)) {
-            degradedGeneration = null;
-            degradedReportedGeneration = null;
+        synchronized (degradationLock) {
+            if (generation < highestGeneration) {
+                return;
+            }
+            state.set(new LoadedState(next, nextCopy));
         }
+
+        pendingBatches.keySet().removeIf(key -> key.generation() != generation || next.batchIds().contains(key.batchId()));
         checkGridCompleteness(next, pointer.degraded());
-        newBatches.forEach(batchId -> log.write(batchId, generation, next.indexVersion(), loadMillis));
+        newBatches.forEach(batchId -> log.write(
+                batchId, generation, next.indexVersion(), batchLoadMillis.getOrDefault(batchId, loadMillis)));
     }
 
     /** A refresh that keeps the previous snapshot on transient MongoDB or Hazelcast errors (SPEC §11.3 and §12.2). */
@@ -229,20 +253,25 @@ public class SnapshotRefresher {
         }
     }
 
-    private void markDegradedSafely(int generation, boolean alreadyMarkedInMongo) {
-        degradedGeneration = generation;
-        if (alreadyMarkedInMongo) {
-            degradedReportedGeneration = generation;
-            return;
-        }
-        if (Integer.valueOf(generation).equals(degradedReportedGeneration)) {
-            return;
-        }
-        try {
-            batches.markDegraded(generation);
-            degradedReportedGeneration = generation;
-        } catch (RuntimeException exception) {
-            LOGGER.warn("Could not mark generation {} degraded in MongoDB yet: {}", generation, exception.getMessage());
+    void markDegradedSafely(int generation, boolean alreadyMarkedInMongo) {
+        synchronized (degradationLock) {
+            if (generation < highestGeneration) {
+                return;
+            }
+            degradedGeneration = generation;
+            if (alreadyMarkedInMongo) {
+                degradedReportedGeneration = generation;
+                return;
+            }
+            if (Integer.valueOf(generation).equals(degradedReportedGeneration)) {
+                return;
+            }
+            try {
+                batches.markDegraded(generation);
+                degradedReportedGeneration = generation;
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Could not mark generation {} degraded in MongoDB yet: {}", generation, exception.getMessage());
+            }
         }
     }
 

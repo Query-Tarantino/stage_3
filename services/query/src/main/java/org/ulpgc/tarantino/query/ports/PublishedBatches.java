@@ -14,8 +14,12 @@ public interface PublishedBatches {
         return new CurrentIndexState(currentGeneration(), false);
     }
 
-    /** Applies “Mark the index degraded” for {@code generation} in MongoDB (SPEC §5.1 and §11.3). */
-    default void markDegraded(int generation) {
+    /**
+     * Applies “Mark the index degraded” for {@code generation} in MongoDB (SPEC §5.1 and §11.3), returning
+     * {@code true} only when this call performed the conditional transition from {@code degraded_at: null}.
+     */
+    default boolean markDegraded(int generation) {
+        return true;
     }
 
     List<String> publishedBatchIds(int generation);
