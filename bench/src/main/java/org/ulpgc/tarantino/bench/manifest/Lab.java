@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.network.SessionInventory;
 import org.ulpgc.tarantino.bench.recovery.HttpStack;
+import org.ulpgc.tarantino.bench.run.EnvFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
     static final Path SESSION_ENV = Path.of("tarantino", "session.env");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Lab.class);
+    private static final String INTERFACE_PREFIX = "TARANTINO_INTERFACE_";
     private static final String NODE = "node";
     private static final String ALIVE = "alive";
     private static final String HOST = "host";
@@ -42,11 +44,13 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
         return LabSession.read(sessionEnv, inventory);
     }
 
-    /** Every node of the inventory, with its workers and its clock offset at the start of the run. */
+    /** Every node of the inventory, with its lab interface, its workers and its clock offset at the start of the run. */
     List<NodeManifest> nodes(CommandRunner local) {
+        Map<String, String> variables = EnvFile.read(inventory);
         List<JsonNode> workers = workers();
         return inventoryNodes().stream()
-                .map(node -> NodeManifest.of(node, local, workersOf(node.name(), workers), clockOffset(workersOf(node.name(), workers))))
+                .map(node -> NodeManifest.of(node, variables.get(INTERFACE_PREFIX + node.name()), local,
+                        workersOf(node.name(), workers), clockOffset(workersOf(node.name(), workers))))
                 .toList();
     }
 

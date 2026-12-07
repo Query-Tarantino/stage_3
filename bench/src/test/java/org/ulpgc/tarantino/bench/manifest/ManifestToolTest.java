@@ -126,6 +126,8 @@ class ManifestToolTest {
         assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtStart());
         assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtEnd());
         assertNull(n2.clockOffsetAtStart());
+        assertEquals(1000, n1.linkSpeedMbps());
+        assertNull(n2.linkSpeedMbps());
         assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
     }
 
@@ -201,6 +203,7 @@ class ManifestToolTest {
                 "nproc", " Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz\n12\n16084984\n502468108288 401227632640\nUbuntu 24.04.2 LTS\n",
                 "'docker' 'info'", "{\"ServerVersion\":\"28.3.2\",\"SecurityOptions\":[\"name=rootless\"]}",
                 "'docker' 'ps'", "w1\n",
+                "'cat' '/sys/class/net/eno1/speed'", "1000\n",
                 "'docker' 'inspect' 'w1'", """
                         [{"Config": {"Labels": {"com.docker.compose.service": "worker"}, "Env": ["JAVA_TOOL_OPTIONS=-Xmx4g"]}}]""");
         return command -> command.getFirst().equals("ssh")
