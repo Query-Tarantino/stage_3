@@ -59,7 +59,7 @@ class MongoRebuildsTest {
 
         rebuilds().switchTo(TARGET);
 
-        assertFalse(new IndexState(database()).current().degraded());
+        assertFalse(rebuilds().currentDegraded());
     }
 
     @Test

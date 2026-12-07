@@ -23,7 +23,10 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.TARGET_GENERATION;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
 
-/** “Switch generation” and “Finish the rebuild” (SPEC §5.1) with the condition of SPEC §5.4, step 6.2 of SPEC §5.3. */
+/**
+ * “Open a rebuild”, “Switch generation” and “Finish the rebuild” (SPEC §5.1) with the condition of SPEC §5.4, for steps
+ * 6.2 and 7 of SPEC §5.3.
+ */
 public class MongoRebuilds implements Rebuilds {
 
     private final IndexState indexState;
@@ -45,6 +48,16 @@ public class MongoRebuilds implements Rebuilds {
     @Override
     public int currentGeneration() {
         return indexState.currentGeneration();
+    }
+
+    @Override
+    public boolean currentDegraded() {
+        return indexState.current().degraded();
+    }
+
+    @Override
+    public int open() {
+        return indexState.openRebuild();
     }
 
     @Override
