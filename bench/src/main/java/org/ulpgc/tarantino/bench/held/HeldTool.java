@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * {@code bench held <run dir> <operations url> <node>...} (SPEC §8.4, step 3): right before a fault, saves in
  * {@code held.json} what the workers of the nodes about to stop hold. The workers come from {@code GET /control/workers}
- * at the operations url, a gateway's port 8081, and their work from the MongoDB of {@code TARANTINO_MONGO_URI}.
+ * at the operations url, a gateway's port 8081, and their work from the MongoDB of {@code TARANTINO_MONGO_URI}. A node
+ * with no worker in that listing, such as a mistyped name, fails the call instead of saving an empty {@code held.json}.
  */
 public final class HeldTool {
 
@@ -57,6 +58,12 @@ public final class HeldTool {
     static HeldWork hold(ControlWorkers control, MongoDatabase database, List<String> nodes, Clock clock)
             throws IOException, InterruptedException {
         List<HeldWorker> workers = control.of(nodes);
+        List<String> withoutWorkers = nodes.stream()
+                .filter(node -> workers.stream().noneMatch(worker -> worker.node().equals(node)))
+                .toList();
+        if (!withoutWorkers.isEmpty()) {
+            throw new IllegalArgumentException("control lists no worker on " + withoutWorkers);
+        }
         List<String> workerIds = workers.stream().map(HeldWorker::workerId).toList();
         MongoHeldWork work = new MongoHeldWork(database);
         return new HeldWork(clock.instant(), List.copyOf(nodes), workers, work.downloading(workerIds), work.writing(workerIds));

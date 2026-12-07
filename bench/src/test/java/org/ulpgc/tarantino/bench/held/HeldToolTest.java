@@ -33,6 +33,7 @@ import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HeldToolTest {
@@ -101,6 +102,13 @@ class HeldToolTest {
         String json = Files.readString(file);
         assertTrue(json.startsWith("{\"held_at\":\"2026-12-09T10:00:00Z\",\"nodes\":[\"n3\"],\"workers\":[{\"worker_id\":\"n3-w1\""));
         assertTrue(json.contains("\"books\":[{\"book_id\":1342,\"owner\":\"n3-w1\",\"claim_id\":\"claim-1342\",\"lease_until\":\"2026-12-09T10:00:15Z\"}]"));
+    }
+
+    @Test
+    void refusesANodeWithNoWorkerInsteadOfSavingNothing() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> hold(List.of("n3", "N4")));
+
+        assertEquals("control lists no worker on [N4]", refused.getMessage());
     }
 
     @Test
