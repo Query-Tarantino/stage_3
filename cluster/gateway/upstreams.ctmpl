@@ -1,0 +1,37 @@
+{{- $routing := or (env "TARANTINO_ROUTING") "readiness" -}}
+{{- $queryService := "tarantino-query" -}}
+{{- if eq $routing "liveness" -}}
+{{-   $queryService = "tarantino-worker" -}}
+{{- end -}}
+upstream query_ready {
+    zone query_ready 64k;
+{{- with service (printf "%s|passing" $queryService) }}
+{{-   range . }}
+    server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
+{{-   end }}
+{{- else }}
+    server 127.0.0.1:1 down;
+{{- end }}
+}
+
+upstream workers {
+    zone workers 64k;
+{{- with service "tarantino-worker|passing" }}
+{{-   range . }}
+    server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
+{{-   end }}
+{{- else }}
+    server 127.0.0.1:1 down;
+{{- end }}
+}
+
+upstream control {
+    zone control 64k;
+{{- with service "tarantino-control|passing" }}
+{{-   range . }}
+    server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
+{{-   end }}
+{{- else }}
+    server 127.0.0.1:1 down;
+{{- end }}
+}
