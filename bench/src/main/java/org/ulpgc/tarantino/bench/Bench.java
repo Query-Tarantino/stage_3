@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.bench.containers.StatsTool;
 import org.ulpgc.tarantino.bench.coordination.CoordinationTool;
 import org.ulpgc.tarantino.bench.corpus.CorpusTool;
 import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
+import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
 import org.ulpgc.tarantino.bench.ingest.IngestTool;
@@ -42,6 +43,7 @@ public final class Bench {
             Map.entry("jmh-csv", ofMain(JmhCsvConverter::main)),
             Map.entry("summary", ofMain(SummaryStats::main)),
             Map.entry("explain", ofMain(ExplainPlanExporter::main)),
+            Map.entry("fault", FaultTool::run),
             Map.entry("corpus", CorpusTool::run),
             Map.entry("manifest", ManifestTool::run),
             Map.entry("stats", StatsTool::run),
