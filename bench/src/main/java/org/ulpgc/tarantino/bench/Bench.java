@@ -10,6 +10,7 @@ import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
 import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
+import org.ulpgc.tarantino.bench.index.IndexingTool;
 import org.ulpgc.tarantino.bench.ingest.IngestTool;
 import org.ulpgc.tarantino.bench.ingest.WorkersTool;
 import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
@@ -55,6 +56,7 @@ public final class Bench {
             Map.entry("ingest-throughput", IngestTool::run),
             Map.entry("ingest-workers", WorkersTool::run),
             Map.entry("index-throughput", IndexTool::run),
+            Map.entry("indexing", IndexingTool::run),
             Map.entry("charts", ChartsTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),

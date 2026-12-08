@@ -189,7 +189,7 @@ run_trials() {
 }
 
 run_trial() {
-    local run_dir=$1 trial=$2 design=$3 configuration=$4 phases=$5 outcome=0
+    local run_dir=$1 trial=$2 design=$3 configuration=$4 phases=$5 outcome=0 deployed=false
     shift 5
     echo "=== Trial $(describe_trial "$trial" "$design" "$configuration" "$phases" "$@") at $(instant) ==="
     echo "Step 1 at $(instant): a fresh deployment, bench record and the empty placement"
@@ -197,13 +197,17 @@ run_trial() {
         echo "Trial $trial: the deployment failed, so it measures nothing"
         outcome=1
     else
+        deployed=true
         start_record "$run_dir"
         "$BENCH" placement "$run_dir" empty "$trial" || echo "Trial $trial: not every worker gave its empty placement"
         measure_trial "$run_dir" "$trial" "$phases" || outcome=1
     fi
-    echo "Step 6 at $(instant): bench record stops, the logs are collected and the trial is recorded"
+    echo "Step 6 at $(instant): bench record stops, the logs are collected, the indexing measured and the trial recorded"
     stop_record
     cluster/collect.sh "$run_dir" "$trial" || { echo "Trial $trial: collect.sh did not copy every log"; outcome=1; }
+    if $deployed; then
+        "$BENCH" indexing "$run_dir" "$trial" || { echo "Trial $trial: bench indexing has no measures"; outcome=1; }
+    fi
     "$BENCH" manifest trial "$run_dir" "$trial" || echo "Trial $trial: bench manifest trial failed"
     return "$outcome"
 }
