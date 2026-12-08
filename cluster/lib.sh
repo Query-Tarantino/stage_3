@@ -3,6 +3,8 @@
 readonly GIT_IMAGE=alpine/git:v2.56.1
 readonly IMAGE_PREFIX=querytarantino/
 readonly BENCH_IMAGE=${IMAGE_PREFIX}tarantino-bench
+readonly NODE_DIRECTORY=tarantino
+readonly NODE_ENV=node.env
 
 read_inventory() {
     source cluster/inventory.env
@@ -17,6 +19,22 @@ on_node() {
     local node=$1
     shift
     ssh -o BatchMode=yes "$(node_address "$node")" "$@"
+}
+
+on_each_node() {
+    local command=$1 node failed=0 runs=()
+    shift
+    for node in "$@"; do
+        "$command" "$node" &
+        runs+=("$node:$!")
+    done
+    for node in "${runs[@]}"; do
+        if ! wait "${node#*:}"; then
+            echo "$command failed on ${node%%:*}" >&2
+            failed=1
+        fi
+    done
+    return "$failed"
 }
 
 repository_commit() {
