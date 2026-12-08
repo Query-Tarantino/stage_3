@@ -7,6 +7,7 @@ marker=$2
 for command in docker gunzip tar ip awk nproc df; do
     command -v "$command" >/dev/null 2>&1 || echo "missing=$command"
 done
+df --output=size,avail / >/dev/null 2>&1 || echo "missing=df --output, from GNU coreutils"
 if docker info >/dev/null 2>&1; then
     echo "docker=yes"
     if docker info --format '{{.SecurityOptions}}' | grep -q rootless; then
