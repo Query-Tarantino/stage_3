@@ -64,8 +64,8 @@ Check before starting:
 **Caption:** the `run_id` of that run of `F1-one-node` in `local`.
 
 ### 1:10 – 1:50 · A workload, and who answers
-**When:** outside any fault run: during the official `course-client` run of block `behaviour`, which already sends the course client to port 80, or between two runs with the cluster still deployed.
-**Screen:** the course client printing its line per minute, and next to it:
+**When:** two takes. The course client's own output during the official `course-client` run of block `behaviour`, which already sends it to port 80, with nothing else sent. The `curl` loop between two runs, with the cluster still deployed, because during `course-client` its searches would count in that run.
+**Screen:** the course client printing its line per minute; then, between runs:
 
 ```bash
 for i in 1 2 3 4 5 6; do
@@ -75,7 +75,7 @@ done
 
 **Show:** `X-Tarantino-Node` changes from one request to the next, so the gateway spreads the searches.
 **Narration:** "The course load client sends its searches to port 80. Each answer says which node computed it, and the gateway spreads them over every ready worker."
-**Caption:** the `run_id` of the `course-client` run if it was recorded there; otherwise "between runs, not measured".
+**Caption:** the `run_id` of the `course-client` run over the client's output, and "between runs, not measured" over the `curl` loop.
 
 ### 1:50 – 3:00 · `kill-node.sh n3` under load, in `local`
 **When:** the same run as the scene at 0:20, from `Step 3` to `Step 5`.
@@ -84,7 +84,7 @@ done
 1. Pane A: `Step 3 … failed_at`, and `kill-node.sh` printing the containers of `n3` it kills.
 2. Pane B: in Consul, the instances on `n3` turn critical.
 3. Pane C: a line `routing upstream=query_ready members=…` without the address of `n3`.
-4. Pane D: `PUBLISHED` keeps growing with `n3` down, and `under_replicated` rises and goes back to 0 after the repair, 30 s later.
+4. Pane D: `PUBLISHED` keeps growing with `n3` down. `under_replicated`, which counts copies on alive nodes (§6.5), rises a few seconds after the kill, once `n3`'s workers miss their heartbeats. The repair starts once `n3` counts as gone, 30 s after its last heartbeat, and brings it back to 0 over the next passes, at most 200 books every 5 s, within the 120 s the node stays down.
 
 **Narration:** "We kill every process on n3 at once. Consul marks it critical and the gateway stops routing to it. The books n3 was downloading and the batch it was writing are taken over by the other workers once their leases expire, and the documents n3 held still have a copy on another node, which control copies again."
 **Caption:** the `run_id`, and "n3 killed at <failed_at>".
@@ -101,7 +101,7 @@ done
 **Caption:** the `run_id`, and `recovered_at`.
 
 ### 3:40 – 4:30 · Design `grid` deployed
-**When:** `status.sh` once step 1 of the first run of `F1-one-node.sh grid` is done. The `curl` to `/internal/placement` goes between runs of `grid`, because §6.8 does not allow it in a measured window.
+**When:** `status.sh` once step 1 of the first run of `F1-one-node.sh grid` is done. The `curl` to `/internal/placement` goes between runs of `grid`, because §6.8 does not allow it in a measured window. It needs `?term=` in the route (§6.8); if the route does not answer it yet, the scene shows only the traced search.
 **Screen:**
 
 ```bash
@@ -122,14 +122,14 @@ curl -s -D - -o /dev/null -H 'X-Tarantino-Trace: 1' "http://$N2:$PORT/documents/
 **When:** the `grid` run, from `Step 3` to `Step 7`, with the four panes.
 **Show:**
 - the same order as in `local`;
-- besides, the `migration` line in the log of the worker that is Hazelcast's master, when it finishes moving partitions (`ssh` to its node and `docker logs … | grep migration`);
+- besides, the `migration` line in the log of Hazelcast's master, when it finishes moving partitions. After `n3` dies the master is the oldest member, normally `n1-w1`, so `ssh` to `n1` and `docker logs tarantino-worker-1 | grep migration`;
 - any failed or timed-out search before the backups are promoted, which §8.3 expects in `grid`. If it happens, it is said.
 
 **Narration:** "Here n3 also owned a quarter of the index. Until Hazelcast removes its member and promotes the backups, searches with a term on n3 can fail; then the partitions migrate while searches go on, and nothing is lost."
 **Caption:** the `run_id`, `failed_at`, `restored_at` and `recovered_at`.
 
 ### 5:30 – 6:00 · A role moved with one `PUT`
-**When:** after the last run of `F1-one-node`, or during the official `role-rotation` run, which does exactly this in every round.
+**When:** during the official `role-rotation` run, which sends this `PUT` itself in every round, so the scene only watches its output and `status.sh`, and the cluster is never left in a state no run declared. Only if it is recorded after the last run of `F1-one-node` instead does D send the `PUT` below, and set the three roles back right after.
 
 ```bash
 curl -s -X PUT -H 'Content-Type: application/json' -d '{"roles": ["indexer"]}' \
