@@ -44,6 +44,16 @@ class ConsulHealthSecondsTest {
     }
 
     @Test
+    void readsARowWithOnlyItsInstantAsAPollWithoutInstances() {
+        ConsulHealthSeconds health = ConsulHealthSeconds.of(List.of(
+                "2026-12-09T10:00:00.200Z,n1-w1,passing,",
+                "2026-12-09T10:00:00.400Z"));
+
+        assertFalse(health.isEmpty());
+        assertEquals("", health.at(SECOND));
+    }
+
+    @Test
     void readsAPollConsulDidNotAnswerAsItsErrorKind() {
         ConsulHealthSeconds health = ConsulHealthSeconds.of(List.of(
                 "2026-12-09T10:00:00.200Z,n1-w1,passing,",

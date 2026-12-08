@@ -18,8 +18,9 @@ import java.util.stream.Stream;
  * The Consul state of each {@code tarantino-query} instance during each second of the load, for {@code timeline.csv}
  * (SPEC §8.4): the last poll of {@code health.csv} (§9) that began before the second ends, on the operator machine's
  * clock, where {@code bench health} runs. A poll reads as {@code <worker_id>:<state>} for each instance, empty when
- * Consul listed none, and {@code unanswered:<error_kind>} when Consul did not answer it. Empty before the first poll and
- * without {@code health.csv}.
+ * Consul listed none, and {@code unanswered:<error_kind>} when Consul did not answer it. A row that stops early, as the
+ * row with only {@code instant} of a poll without instances may, reads its missing fields as empty. Empty before the
+ * first poll and without {@code health.csv}.
  */
 final class ConsulHealthSeconds {
 
@@ -74,7 +75,7 @@ final class ConsulHealthSeconds {
 
     private static String render(List<String[]> poll) {
         return poll.stream()
-                .map(fields -> fields[ERROR_KIND])
+                .map(fields -> field(fields, ERROR_KIND))
                 .filter(errorKind -> !errorKind.isEmpty())
                 .findFirst()
                 .map(errorKind -> UNANSWERED + errorKind)
@@ -83,9 +84,13 @@ final class ConsulHealthSeconds {
 
     private static String instances(List<String[]> poll) {
         return poll.stream()
-                .filter(fields -> !fields[WORKER_ID].isEmpty())
-                .map(fields -> fields[WORKER_ID] + STATE_SEPARATOR + fields[STATE])
+                .filter(fields -> !field(fields, WORKER_ID).isEmpty())
+                .map(fields -> field(fields, WORKER_ID) + STATE_SEPARATOR + field(fields, STATE))
                 .sorted()
                 .collect(Collectors.joining(INSTANCE_SEPARATOR));
+    }
+
+    private static String field(String[] fields, int index) {
+        return index < fields.length ? fields[index] : NONE;
     }
 }
