@@ -12,13 +12,14 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
  * What step 6 of a fault run asks the cluster (SPEC §6.5 and §6.8): {@code GET /index/status} and
  * {@code GET /control/status} through the operations port of a gateway, {@code GET /control/workers}, and the
- * {@code GET /ready/query} of each worker, straight to its host and port. A route that does not answer {@code 200}
- * fails the poll, which then counts the condition as unmet.
+ * {@code GET /ready/query} and {@code GET /internal/placement?gc=true} of each worker, straight to its host and port. A
+ * route that does not answer {@code 200} fails the poll, which then counts the condition as unmet.
  */
 final class OperationsApi {
 
@@ -27,6 +28,7 @@ final class OperationsApi {
     private static final String CONTROL_STATUS = "/control/status";
     private static final String CONTROL_WORKERS = "/control/workers";
     private static final String READY_QUERY = "/ready/query";
+    private static final String PLACEMENT_AFTER_GC = "/internal/placement?gc=true";
     private static final String HTTP = "http://";
     private static final String QUERY_ROLE = "query";
     private static final String INDEX_VERSION_FIELD = "index_version";
@@ -59,12 +61,30 @@ final class OperationsApi {
 
     /** The alive workers {@code control} lists with the role {@code query} assigned. */
     List<QueryWorker> aliveQueryWorkers() {
-        return StreamSupport.stream(get(operations.resolve(CONTROL_WORKERS)).path(WORKERS_FIELD).spliterator(), false)
-                .filter(worker -> worker.path(ALIVE_FIELD).asBoolean())
+        return aliveWorkerNodes()
                 .filter(worker -> StreamSupport.stream(worker.path(ROLES_ASSIGNED_FIELD).spliterator(), false)
                         .anyMatch(role -> role.asText().equals(QUERY_ROLE)))
-                .map(worker -> new QueryWorker(worker.path(WORKER_ID_FIELD).asText(), worker.path(HOST_FIELD).asText(), worker.path(PORT_FIELD).asInt()))
+                .map(OperationsApi::queryWorker)
                 .toList();
+    }
+
+    /** Every alive worker {@code control} lists, whatever its roles. */
+    List<QueryWorker> aliveWorkers() {
+        return aliveWorkerNodes().map(OperationsApi::queryWorker).toList();
+    }
+
+    /** What this worker holds, after a collection, as {@code GET /internal/placement?gc=true} answers it (SPEC §6.8). */
+    JsonNode placement(QueryWorker worker) {
+        return get(URI.create(HTTP + worker.host() + ":" + worker.port() + PLACEMENT_AFTER_GC));
+    }
+
+    private Stream<JsonNode> aliveWorkerNodes() {
+        return StreamSupport.stream(get(operations.resolve(CONTROL_WORKERS)).path(WORKERS_FIELD).spliterator(), false)
+                .filter(worker -> worker.path(ALIVE_FIELD).asBoolean());
+    }
+
+    private static QueryWorker queryWorker(JsonNode worker) {
+        return new QueryWorker(worker.path(WORKER_ID_FIELD).asText(), worker.path(HOST_FIELD).asText(), worker.path(PORT_FIELD).asInt());
     }
 
     /** The index version this worker is ready on, or empty if it is not ready or does not answer. */
