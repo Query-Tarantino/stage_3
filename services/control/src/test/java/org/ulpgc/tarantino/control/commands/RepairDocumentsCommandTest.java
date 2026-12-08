@@ -63,6 +63,28 @@ class RepairDocumentsCommandTest {
     }
 
     @Test
+    void asksAnotherNodeThatHoldsItWhenOneCannotServeTheCopy() {
+        copies.books = List.of(new UnderReplicatedBook(BOOK, DIGEST, List.of("n1", "n2")));
+        replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
+
+        repair(List.of("n1", "n2", "n4"), worker("n1"), worker("n2"), worker("n4"));
+
+        assertEquals(List.of("n1-w1 -> n4", "n2-w1 -> n4"), replicator.asked);
+        assertEquals(List.of(BOOK + " " + DIGEST + " n4"), copies.added);
+    }
+
+    @Test
+    void asksAHolderThatCannotServeACopyNoMoreInThatPass() {
+        copies.books = List.of(new UnderReplicatedBook(11, DIGEST, List.of("n1", "n2")), new UnderReplicatedBook(12, DIGEST, List.of("n1", "n2")));
+        replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
+
+        repair(List.of("n1", "n2", "n4"), worker("n1"), worker("n2"), worker("n4"));
+
+        assertEquals(List.of("n1-w1 -> n4", "n2-w1 -> n4", "n2-w1 -> n4"), replicator.asked);
+        assertEquals(List.of("11 " + DIGEST + " n4", "12 " + DIGEST + " n4"), copies.added);
+    }
+
+    @Test
     void leavesTheBookForTheNextPassWhenTheCopyIsNotAcknowledged() {
         replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
 
