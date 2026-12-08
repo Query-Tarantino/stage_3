@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -97,9 +98,11 @@ class CrawlerRoleTest {
 
     @Test
     void isStoppedOnlyOnceTheThreadsItStartedExitWhenAnotherCannotStart() throws InterruptedException {
+        CountDownLatch polling = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        CrawlerRole role = new CrawlerRole(() -> heldWorker(release), PARALLEL, (name, worker) -> {
+        CrawlerRole role = new CrawlerRole(() -> heldWorker(polling, release), PARALLEL, (name, worker) -> {
             if (!threads.isEmpty()) {
+                awaitWithin(polling);
                 throw new IllegalStateException("No thread for " + name);
             }
             return thread(name, worker);
@@ -138,8 +141,18 @@ class CrawlerRoleTest {
         });
     }
 
-    private static DownloadWorker heldWorker(CountDownLatch release) {
+    private static void awaitWithin(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(JOIN_WITHIN.toMillis(), TimeUnit.MILLISECONDS), "download-0 did not poll its queue");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static DownloadWorker heldWorker(CountDownLatch polling, CountDownLatch release) {
         return workerOn(wait -> {
+            polling.countDown();
             release.await();
             return Optional.empty();
         });
