@@ -6,6 +6,10 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
@@ -13,6 +17,10 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +32,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConsulControlRegistrationTest {
+
+    private static final String CONSUL_IMAGE = "hashicorp/consul:1.22.5";
+    private static final int CONSUL_PORT = 8500;
+    private static final int AT_MOST_SECONDS = 120;
+    private static final int OK = 200;
+    private static final int UNAVAILABLE = 503;
 
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private final List<String> bodies = new CopyOnWriteArrayList<>();
@@ -85,10 +99,44 @@ class ConsulControlRegistrationTest {
         assertTrue(ConsulControlRegistration.of(config(Map.of())).isEmpty());
     }
 
+    @Test
+    @Timeout(AT_MOST_SECONDS)
+    void thePinnedConsulAgentListsTheServiceAndForgetsItOnDeregistration() throws Exception {
+        try (GenericContainer<?> consul = new GenericContainer<>(DockerImageName.parse(CONSUL_IMAGE))
+                .withCommand("agent", "-dev", "-client=0.0.0.0")
+                .withExposedPorts(CONSUL_PORT)
+                .waitingFor(Wait.forHttp("/v1/status/leader").forStatusCode(OK))) {
+            consul.start();
+            URI agentUri = URI.create("http://%s:%d".formatted(consul.getHost(), consul.getMappedPort(CONSUL_PORT)));
+            ConsulControlRegistration registration = ConsulControlRegistration.of(config(Map.of("TARANTINO_CONSUL", agentUri.toString())))
+                    .orElseThrow();
+
+            registration.register();
+            JsonNode service = get(agentUri, "/v1/agent/services").path("control-n2");
+            JsonNode check = get(agentUri, "/v1/agent/checks").path("service:control-n2");
+            registration.deregister();
+
+            assertEquals("tarantino-control", service.path("Service").asText());
+            assertEquals("10.0.0.12", service.path("Address").asText());
+            assertEquals(7004, service.path("Port").asInt());
+            assertEquals(Map.of("worker_id", "control-n2", "node", "n2", "design", "grid"),
+                    TarantinoJson.mapper().convertValue(service.path("Meta"), Map.class));
+            assertEquals("control-n2", check.path("ServiceID").asText());
+            assertEquals(0, get(agentUri, "/v1/agent/services").size());
+        }
+    }
+
+    private static JsonNode get(URI agentUri, String path) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder(agentUri.resolve(path)).build();
+            return TarantinoJson.mapper().readTree(client.send(request, HttpResponse.BodyHandlers.ofString()).body());
+        }
+    }
+
     private void answer(HttpExchange exchange) throws IOException {
         calls.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
         bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-        int status = failuresLeft.getAndUpdate(left -> Math.max(0, left - 1)) > 0 ? 503 : 200;
+        int status = failuresLeft.getAndUpdate(left -> Math.max(0, left - 1)) > 0 ? UNAVAILABLE : OK;
         exchange.sendResponseHeaders(status, 0);
         try (OutputStream body = exchange.getResponseBody()) {
             body.write(new byte[0]);
