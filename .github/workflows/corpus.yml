@@ -3,7 +3,7 @@ name: Corpus
 on:
   push:
     branches: [dev, main]
-    paths: [workload/corpus.sha256]
+    paths: [workload/corpus.sha256, .github/workflows/corpus.yml, cluster/corpus/**]
   workflow_dispatch:
 
 permissions:
