@@ -6,6 +6,9 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
@@ -13,6 +16,10 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConsulRegistrationTest {
 
+    private static final String CONSUL_IMAGE = "hashicorp/consul:1.22.5";
+    private static final int CONSUL_PORT = 8500;
     private static final String HOST = "10.0.0.3";
     private static final int PORT = 7000;
     private static final int ANY_PORT = 0;
@@ -89,6 +98,34 @@ class ConsulRegistrationTest {
         assertTrue(ConsulRegistration.of(config(Optional.empty())).isEmpty());
     }
 
+    @Test
+    @Timeout(AT_MOST_SECONDS)
+    void thePinnedConsulAgentListsBothServicesAndForgetsThemOnDeregistration() throws Exception {
+        try (GenericContainer<?> consul = new GenericContainer<>(DockerImageName.parse(CONSUL_IMAGE))
+                .withCommand("agent", "-dev", "-client=0.0.0.0")
+                .withExposedPorts(CONSUL_PORT)
+                .waitingFor(Wait.forHttp("/v1/status/leader").forStatusCode(OK))) {
+            consul.start();
+            URI agentUri = URI.create("http://%s:%d".formatted(consul.getHost(), consul.getMappedPort(CONSUL_PORT)));
+            TarantinoConfig config = config(Optional.of(agentUri.toString()));
+            ConsulRegistration registration = ConsulRegistration.of(config).orElseThrow();
+
+            registration.register();
+            JsonNode services = get(agentUri, "/v1/agent/services");
+            JsonNode checks = get(agentUri, "/v1/agent/checks");
+            registration.deregister();
+
+            assertEquals(List.of("tarantino-worker", "tarantino-query"),
+                    List.of(services.get("n3-w1").get("Service").asText(), services.get("n3-w1-query").get("Service").asText()));
+            assertEquals(json("""
+                    {"worker_id": "n3-w1", "node": "n3", "design": "grid"}"""), services.get("n3-w1-query").get("Meta"));
+            assertEquals(List.of(HOST, String.valueOf(PORT)),
+                    List.of(services.get("n3-w1").get("Address").asText(), services.get("n3-w1").get("Port").asText()));
+            assertEquals("n3-w1-query", checks.get("service:n3-w1-query").get("ServiceID").asText());
+            assertEquals(0, get(agentUri, "/v1/agent/services").size());
+        }
+    }
+
     private List<Call> fakeAgent(AtomicInteger failuresLeft) throws IOException {
         List<Call> calls = new CopyOnWriteArrayList<>();
         agent = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), ANY_PORT), NO_BACKLOG);
@@ -106,6 +143,13 @@ class ConsulRegistrationTest {
 
     private String agentUrl() {
         return "http://%s:%d".formatted(agent.getAddress().getHostString(), agent.getAddress().getPort());
+    }
+
+    private static JsonNode get(URI agentUri, String path) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder(agentUri.resolve(path)).build();
+            return json(client.send(request, HttpResponse.BodyHandlers.ofString()).body());
+        }
     }
 
     private static JsonNode json(String text) {
