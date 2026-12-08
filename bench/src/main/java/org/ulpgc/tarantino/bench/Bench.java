@@ -16,6 +16,7 @@ import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
 import org.ulpgc.tarantino.bench.load.SearchLatencyTool;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
+import org.ulpgc.tarantino.bench.matrix.MatrixTool;
 import org.ulpgc.tarantino.bench.network.NetworkTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
@@ -60,6 +61,7 @@ public final class Bench {
             Map.entry("recovery-delay", RecoveryDelayTool::run),
             Map.entry("held", HeldTool::run),
             Map.entry("integrity", IntegrityTool::run),
+            Map.entry("matrix", MatrixTool::run),
             Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
             Map.entry("network-client", NetworkTool::measure)));
