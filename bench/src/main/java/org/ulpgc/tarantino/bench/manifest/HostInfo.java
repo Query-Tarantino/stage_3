@@ -11,15 +11,28 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-/** The host a run measured on (SPEC §9): CPU, cores, RAM, the disk that holds the runs and the operating system. */
+/**
+ * A computer of a run (SPEC §9): CPU, cores, RAM, a disk and the operating system. For the operator machine the disk
+ * holds the runs; for a node it holds Docker's data, read over SSH with {@link #ofNode(CommandRunner)}.
+ */
 public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, long freeDiskBytes, String operatingSystem) {
 
+    static final List<String> NODE_HARDWARE = List.of("sh", "-c", String.join("; ",
+            "grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2-",
+            "nproc",
+            "awk '/^MemTotal:/ {print $2}' /proc/meminfo",
+            "df -Pk \"$(docker info --format '{{.DockerRootDir}}')\" | awk 'NR == 2 {print $2, $4}'",
+            ". /etc/os-release && echo \"$PRETTY_NAME $(uname -r) $(uname -m)\""));
     static final List<String> WINDOWS_CPU = List.of("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor).Name");
     static final List<String> MAC_CPU = List.of("sysctl", "-n", "machdep.cpu.brand_string");
 
     private static final Path LINUX_CPU_INFO = Path.of("/proc/cpuinfo");
     private static final String LINUX_CPU_MODEL = "model name";
     private static final String OS_NAME = System.getProperty("os.name");
+    private static final long BYTES_PER_KIB = 1024;
+    private static final String SPACES = "\\s+";
+
+    private enum NodeLine { CPU, CORES, MEMORY_KIB, DOCKER_DISK_KIB, OPERATING_SYSTEM }
 
     public static HostInfo of(CommandRunner runner, Path runsDirectory) {
         FileStore disk = fileStore(runsDirectory);
@@ -27,6 +40,19 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
         return new HostInfo(cpu(runner), Runtime.getRuntime().availableProcessors(), system.getTotalMemorySize(),
                 space(disk, FileStore::getTotalSpace), space(disk, FileStore::getUsableSpace),
                 OS_NAME + " " + System.getProperty("os.version") + " " + System.getProperty("os.arch"));
+    }
+
+    /** A Linux node, from {@link #NODE_HARDWARE} run there. */
+    public static HostInfo ofNode(CommandRunner node) {
+        List<String> lines = node.output(NODE_HARDWARE).lines().map(String::strip).toList();
+        if (lines.size() != NodeLine.values().length) {
+            throw new IllegalStateException("A node described its hardware in " + lines.size() + " lines: " + lines);
+        }
+        String[] diskKib = lines.get(NodeLine.DOCKER_DISK_KIB.ordinal()).split(SPACES);
+        return new HostInfo(lines.get(NodeLine.CPU.ordinal()), Integer.parseInt(lines.get(NodeLine.CORES.ordinal())),
+                Long.parseLong(lines.get(NodeLine.MEMORY_KIB.ordinal())) * BYTES_PER_KIB,
+                Long.parseLong(diskKib[0]) * BYTES_PER_KIB, Long.parseLong(diskKib[1]) * BYTES_PER_KIB,
+                lines.get(NodeLine.OPERATING_SYSTEM.ordinal()));
     }
 
     private static String cpu(CommandRunner runner) {

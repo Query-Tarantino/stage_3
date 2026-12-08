@@ -12,6 +12,7 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.ENQUEUED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.HEARTBEAT_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.LOCATIONS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.NODE;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM;
@@ -32,7 +33,8 @@ public final class MongoIndexes {
                 new IndexModel(Indexes.ascending(STATUS, ENQUEUED_AT)),
                 new IndexModel(Indexes.ascending(STATUS, LEASE_UNTIL)),
                 new IndexModel(Indexes.ascending(BATCH_ID)),
-                new IndexModel(Indexes.ascending(GENERATION, STATUS))));
+                new IndexModel(Indexes.ascending(GENERATION, STATUS)),
+                new IndexModel(Indexes.ascending(LOCATIONS, STATUS))));
         database.getCollection(MongoCollections.WORKERS).createIndexes(List.of(
                 new IndexModel(Indexes.ascending(NODE)),
                 new IndexModel(Indexes.ascending(HEARTBEAT_AT))));

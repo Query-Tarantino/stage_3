@@ -6,17 +6,26 @@ import org.ulpgc.tarantino.bench.charts.ChartsTool;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
 import org.ulpgc.tarantino.bench.coordination.CoordinationTool;
 import org.ulpgc.tarantino.bench.corpus.CorpusTool;
+import org.ulpgc.tarantino.bench.availability.AvailabilityTool;
 import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
+import org.ulpgc.tarantino.bench.fault.FaultTool;
+import org.ulpgc.tarantino.bench.fault.PlacementTool;
+import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
+import org.ulpgc.tarantino.bench.integrity.IntegrityTool;
 import org.ulpgc.tarantino.bench.ingest.IngestTool;
 import org.ulpgc.tarantino.bench.ingest.WorkersTool;
 import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
 import org.ulpgc.tarantino.bench.load.SearchLatencyTool;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
+import org.ulpgc.tarantino.bench.matrix.MatrixTool;
+import org.ulpgc.tarantino.bench.network.NetworkTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
+import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
+import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.util.List;
@@ -39,7 +48,10 @@ public final class Bench {
             Map.entry("search-latency", SearchLatencyTool::run),
             Map.entry("jmh-csv", ofMain(JmhCsvConverter::main)),
             Map.entry("summary", ofMain(SummaryStats::main)),
+            Map.entry("availability", AvailabilityTool::run),
             Map.entry("explain", ofMain(ExplainPlanExporter::main)),
+            Map.entry("fault", FaultTool::run),
+            Map.entry("placement", PlacementTool::run),
             Map.entry("corpus", CorpusTool::run),
             Map.entry("manifest", ManifestTool::run),
             Map.entry("stats", StatsTool::run),
@@ -54,7 +66,15 @@ public final class Bench {
             Map.entry("recovery", RecoveryTool::recovery),
             Map.entry("recovery-compare", RecoveryTool::compare),
             Map.entry("recovery-chart", ChartsTool::recovery),
-            Map.entry("recovery-delay", RecoveryDelayTool::run)));
+            Map.entry("recovery-delay", RecoveryDelayTool::run),
+            Map.entry("record", RecordTool::run),
+            Map.entry("held", HeldTool::run),
+            Map.entry("integrity", IntegrityTool::run),
+            Map.entry("matrix", MatrixTool::run),
+            Map.entry("role-rotation", RoleRotationTool::run),
+            Map.entry("network", NetworkTool::survey),
+            Map.entry("network-server", NetworkTool::serve),
+            Map.entry("network-client", NetworkTool::measure)));
 
     private Bench() {
     }

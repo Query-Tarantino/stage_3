@@ -28,7 +28,7 @@ class MongoIndexesTest {
         MongoIndexes.ensureStateIndexes(database);
 
         assertEquals(Set.of("{_id: 1}", "{status: 1, enqueued_at: 1}", "{status: 1, lease_until: 1}", "{batch_id: 1}",
-                "{generation: 1, status: 1}"), keys(database, MongoCollections.BOOK_STATES));
+                "{generation: 1, status: 1}", "{locations: 1, status: 1}"), keys(database, MongoCollections.BOOK_STATES));
         assertEquals(Set.of("{_id: 1}", "{node: 1}", "{heartbeat_at: 1}"), keys(database, MongoCollections.WORKERS));
     }
 
