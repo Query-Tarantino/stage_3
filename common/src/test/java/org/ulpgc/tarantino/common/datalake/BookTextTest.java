@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.crawler.model.book;
+package org.ulpgc.tarantino.common.datalake;
 
 import org.junit.jupiter.api.Test;
 

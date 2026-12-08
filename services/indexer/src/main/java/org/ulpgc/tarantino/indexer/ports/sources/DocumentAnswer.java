@@ -1,6 +1,6 @@
 package org.ulpgc.tarantino.indexer.ports.sources;
 
-import org.ulpgc.tarantino.indexer.model.book.BookText;
+import org.ulpgc.tarantino.common.datalake.BookText;
 
 /**
  * What one node answered when asked for a book (SPEC §4.6): a copy, not having it, an answer that says neither for this

@@ -2,9 +2,9 @@ package org.ulpgc.tarantino.indexer.benchmarks;
 
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

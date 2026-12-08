@@ -1,7 +1,7 @@
 package org.ulpgc.tarantino.crawler.commands;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 
 /** The document of a book as this node holds it, or the {@code error_code} why it is not stored (SPEC §4.5 and §4.6). */
 public record IngestResult(int bookId, BookText document, BookErrorCode failure) {
