@@ -6,6 +6,9 @@ import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.corpus.CorpusChecksums;
 import org.ulpgc.tarantino.bench.integrity.HttpInstances.IndexStatus;
 import org.ulpgc.tarantino.bench.integrity.IndexReport.BookNotServed;
+import org.ulpgc.tarantino.bench.recovery.Pause;
+import org.ulpgc.tarantino.bench.run.PhaseTimeout;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
@@ -19,6 +22,7 @@ import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,7 +52,8 @@ public final class IntegrityTool {
         }
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
         try (HttpClient client = HttpClient.newHttpClient()) {
-            IntegrityReport report = check(config, MongoDatabases.database(config.mongoUri()), client, Clock.systemUTC());
+            IntegrityReport report = check(config, MongoDatabases.database(config.mongoUri()), client, Clock.systemUTC(),
+                    PhaseTimeout.from(System.getenv()));
             Path file = report.writeTo(Path.of(args.getFirst()));
             LOGGER.info("Integrity of generation {}: {} books ok, data loss {}; saved in {}", report.generation(),
                     report.documents().ok(), report.dataLoss(), file);
@@ -59,13 +64,16 @@ public final class IntegrityTool {
         }
     }
 
-    static IntegrityReport check(TarantinoConfig config, MongoDatabase database, HttpClient client, Clock clock) {
+    static IntegrityReport check(TarantinoConfig config, MongoDatabase database, HttpClient client, Clock clock,
+                                 Duration phaseTimeout) {
         List<WorkerAddress> alive = new WorkerRegistry(database).alive(config.workerTimeout());
         WorkerRequests requests = new WorkerRequests(client, config.peerTimeout());
         MongoIntegrityReads reads = new MongoIntegrityReads(database);
         int generation = new IndexState(database).currentGeneration();
+        HttpInstances instances = new HttpInstances(requests);
+        GridSettlement settlement = new GridSettlement(instances, clock, Pause.ofThread(), phaseTimeout);
         return IntegrityReport.of(clock.instant(), generation, documents(config, alive, requests, reads),
-                StatesReport.of(reads, generation), index(alive, new HttpInstances(requests), reads, generation));
+                StatesReport.of(reads, generation), index(alive, instances, settlement, reads, generation));
     }
 
     private static DocumentsReport documents(TarantinoConfig config, List<WorkerAddress> alive, WorkerRequests requests,
@@ -76,8 +84,12 @@ public final class IntegrityTool {
                 copiesAsked).check(reads.booksWithDocuments());
     }
 
-    private static IndexReport index(List<WorkerAddress> alive, HttpInstances instances, MongoIntegrityReads reads, int generation) {
+    private static IndexReport index(List<WorkerAddress> alive, HttpInstances instances, GridSettlement settlement,
+                                     MongoIntegrityReads reads, int generation) {
         IndexStatus status = instances.indexStatus(alive);
+        if (status.design() == IndexDesign.GRID) {
+            settlement.await(alive, status.indexVersion());
+        }
         List<InstanceIndex> reported = alive.stream().map(worker -> instances.instance(worker, status.design())).toList();
         Set<String> ready = reported.stream().filter(InstanceIndex::ready).map(InstanceIndex::workerId).collect(Collectors.toSet());
         List<Integer> publishedBooks = reads.publishedBooks();
