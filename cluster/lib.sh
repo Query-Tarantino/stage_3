@@ -120,7 +120,7 @@ export_unset_from() {
 }
 
 export_lab_defaults() {
-    local nodes first file files=() port=$DEFAULT_PUBLIC_PORT
+    local nodes first file files=() port=
     if [[ -f $DEPLOYMENT ]]; then
         files=("$DEPLOYMENT" "cluster/designs/$(file_value "$DEPLOYMENT" DESIGN).env")
     fi
@@ -136,7 +136,7 @@ export_lab_defaults() {
     if [[ -f $RESOURCES ]]; then
         port=$(file_value "$RESOURCES" TARANTINO_PUBLIC_PORT)
     fi
-    export_if_unset TARANTINO_PUBLIC_URL "http://$first:$port"
+    export_if_unset TARANTINO_PUBLIC_URL "http://$first:${port:-$DEFAULT_PUBLIC_PORT}"
     export_if_unset TARANTINO_OPERATIONAL_URL "http://$first:$OPERATIONS_PORT"
     export_if_unset TARANTINO_MONGO_URI "$(mongo_uri "${nodes[@]:0:SERVER_COUNT}")"
 }
