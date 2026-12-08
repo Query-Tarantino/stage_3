@@ -8,9 +8,14 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,11 +24,13 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ManifestToolTest {
 
+    private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
     private static final String DOCKER_INFO = """
             {"ServerVersion":"28.3.2","OperatingSystem":"Docker Desktop","NCPU":8,"MemTotal":8222093312}
             """;
@@ -39,7 +46,7 @@ class ManifestToolTest {
     @Test
     void startsARunNamedAfterTheExperimentAndCommitAndFinishesIt() throws IOException {
         int started = ManifestTool.run(List.of("start", runsDirectory.toString(), "recovery-04-r2", "0",
-                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
 
         String runId = printed.toString(StandardCharsets.UTF_8).strip();
         Path runDirectory = runsDirectory.resolve(runId);
@@ -53,7 +60,7 @@ class ManifestToolTest {
                 Map.of("TARANTINO_RECONCILE_SECONDS", "3"))), manifest.services());
         assertNull(manifest.end());
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("finish", runDirectory.toString()), stack(), System.out, Optional.empty(), Map.of()));
 
         Manifest finished = Manifest.readFrom(runDirectory);
         assertFalse(finished.end().isBefore(finished.start()));
@@ -61,9 +68,20 @@ class ManifestToolTest {
     }
 
     @Test
+    void recordsTheTarantinoVariablesOfTheScriptThatOpenedTheRun() {
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "design-comparison", "0", "--", "run.sh"), stack(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(),
+                Map.of("TARANTINO_MEASUREMENT_SECONDS", "120", "TARANTINO_REPETITIONS", "3", "HOME", "/home/operator"));
+
+        Manifest manifest = Manifest.readFrom(runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()));
+
+        assertEquals(Map.of("TARANTINO_MEASUREMENT_SECONDS", "120", "TARANTINO_REPETITIONS", "3"), manifest.tarantinoVariables());
+    }
+
+    @Test
     void writesSnakeCaseJsonWithUtcDates() throws IOException {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "4", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
 
         Path written = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).resolve(Manifest.FILE_NAME);
         JsonNode manifest = TarantinoJson.mapper().readTree(Files.readString(written));
@@ -76,11 +94,11 @@ class ManifestToolTest {
     @Test
     void recordsEachTrialWithTheReplicasRunningWhenItStarts() {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "coordination-cost", "0", "--", "run.sh"), stack(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty());
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
         String runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip()).toString();
 
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out, Optional.empty()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-1-rep-1"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.DONE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2-rep-1"), stack("c1\nc2\n"), System.out, Optional.empty(), Map.of()));
 
         List<Trial> trials = Manifest.readFrom(Path.of(runDirectory)).trials();
         assertEquals(List.of("replicas-1-rep-1", "replicas-2-rep-1"), trials.stream().map(Trial::name).toList());
@@ -89,7 +107,114 @@ class ManifestToolTest {
 
     @Test
     void recordsTheSessionAndEveryNodeOfALabRunInsteadOfThisMachinesStack() throws IOException {
-        LabFiles lab = new LabFiles(Files.writeString(runsDirectory.resolve("inventory.env"), """
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of(worker("n1-w1", "n1", "10.0.0.11", true), worker("n2-w1", "n2", "10.0.0.12", false));
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                return host.equals("10.0.0.11") && port == 7000 ? NOW.plusMillis(250) : NOW;
+            }
+        });
+
+        Path runDirectory = startAndFinishWithOneTrial(lab);
+
+        Manifest manifest = Manifest.readFrom(runDirectory);
+        assertEquals("20261209-081812-lab-network-3f2a9c1", manifest.session().labNetworkRunId());
+        assertEquals("eno1", manifest.session().inventory().get("TARANTINO_INTERFACE_n1"));
+        assertNull(manifest.session().deployment());
+        assertNull(manifest.docker());
+        assertEquals(Map.of(), manifest.services());
+        assertEquals(List.of("n1", "n2"), manifest.nodes().stream().map(NodeManifest::name).toList());
+        NodeManifest n1 = manifest.nodes().getFirst();
+        NodeManifest n2 = manifest.nodes().get(1);
+        assertEquals("10.0.0.12", n2.address());
+        assertEquals(12, n2.host().cores());
+        assertTrue(n2.docker().rootless());
+        assertEquals("-Xmx4g", n2.processes().get("worker").javaToolOptions());
+        assertEquals(List.of("n1-w1"), n1.workers().stream().map(worker -> worker.path("worker_id").asText()).toList());
+        assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtStart());
+        assertEquals(new ClockOffset(250.0, 0.0), n1.clockOffsetAtEnd());
+        assertNull(n2.clockOffsetAtStart());
+        assertEquals(1000, n1.linkSpeedMbps());
+        assertNull(n2.linkSpeedMbps());
+        assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
+    }
+
+    @Test
+    void recordsWhatWasDeployedWhenTheRunStarted() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of();
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                return NOW;
+            }
+        });
+        Files.writeString(runsDirectory.resolve("deployment.env"), """
+                DESIGN=grid
+                CONFIGURATION=W4
+                TARANTINO_GRID_BACKUPS=0
+                """);
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(Map.of("DESIGN", "grid", "CONFIGURATION", "W4", "TARANTINO_GRID_BACKUPS", "0"), manifest.session().deployment());
+    }
+
+    @Test
+    void readsANodesClockFromItsNextAliveWorkerWhenOneIsAlreadyGone() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of(worker("n1-w1", "n1", "10.0.0.11", true), worker("n1-w2", "n1", "10.0.0.21", true),
+                        worker("n2-w1", "n2", "10.0.0.12", true));
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                if (host.equals("10.0.0.21")) {
+                    return NOW.plusMillis(250);
+                }
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+        });
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(new ClockOffset(250.0, 0.0), manifest.nodes().getFirst().clockOffsetAtStart());
+        assertNull(manifest.nodes().get(1).clockOffsetAtEnd());
+        assertNotNull(manifest.end());
+    }
+
+    @Test
+    void recordsTheNodesOfALabRunOpenedBeforeTheClusterAnswers() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                throw new UncheckedIOException(new ConnectException("Connection refused"));
+            }
+        });
+
+        Manifest manifest = Manifest.readFrom(startAndFinishWithOneTrial(lab));
+
+        assertEquals(2, manifest.nodes().size());
+        assertTrue(manifest.nodes().stream().allMatch(node -> node.workers().isEmpty() && node.clockOffsetAtEnd() == null));
+        assertNotNull(manifest.end());
+    }
+
+    private Lab lab(ClusterApi cluster) throws IOException {
+        return new Lab(Files.writeString(runsDirectory.resolve("inventory.env"), """
                 TARANTINO_NODES="n1 n2"
                 TARANTINO_ADDRESS_n1=10.0.0.11
                 TARANTINO_ADDRESS_n2=10.0.0.12
@@ -97,40 +222,36 @@ class ManifestToolTest {
                 """), Files.writeString(runsDirectory.resolve("session.env"), """
                 SESSION_ID=20261209-081500
                 LAB_NETWORK_RUN_ID=20261209-081812-lab-network-3f2a9c1
-                """));
+                """), cluster, Clock.fixed(NOW, ZoneOffset.UTC), Map.of());
+    }
 
+    private Path startAndFinishWithOneTrial(Lab lab) {
         ManifestTool.run(List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
-                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab));
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab), Map.of());
         Path runDirectory = runsDirectory.resolve(printed.toString(StandardCharsets.UTF_8).strip());
-        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab));
+        ManifestTool.run(List.of("trial", runDirectory.toString(), "design-local-rep-1"), lab(), System.out, Optional.of(lab), Map.of());
+        ManifestTool.run(List.of("finish", runDirectory.toString()), lab(), System.out, Optional.of(lab), Map.of());
+        return runDirectory;
+    }
 
-        Manifest manifest = Manifest.readFrom(runDirectory);
-        assertEquals("20261209-081812-lab-network-3f2a9c1", manifest.session().labNetworkRunId());
-        assertEquals("eno1", manifest.session().inventory().get("TARANTINO_INTERFACE_n1"));
-        assertNull(manifest.docker());
-        assertEquals(Map.of(), manifest.services());
-        assertEquals(List.of("n1", "n2"), manifest.nodes().stream().map(NodeManifest::name).toList());
-        NodeManifest n2 = manifest.nodes().get(1);
-        assertEquals("10.0.0.12", n2.address());
-        assertEquals(12, n2.host().cores());
-        assertTrue(n2.docker().rootless());
-        assertEquals("-Xmx4g", n2.processes().get("worker").javaToolOptions());
-        assertEquals(List.of("n1", "n2"), List.copyOf(manifest.trials().getFirst().nodes().keySet()));
+    private static JsonNode worker(String workerId, String node, String host, boolean alive) {
+        return TarantinoJson.mapper().createObjectNode().put("worker_id", workerId).put("node", node).put("host", host)
+                .put("port", 7000).put("alive", alive);
     }
 
     @Test
     void answersWrongUsageWithoutTheCommandOrTheConcurrency() {
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "0"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("start", runsDirectory.toString(), "x", "many", "--", "run.sh"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("finish"), stack(), System.out, Optional.empty(), Map.of()));
     }
 
     @Test
     void answersWrongUsageForATrialNotNamedAfterItsFactorsAndRepetition() {
         String runDirectory = runsDirectory.toString();
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out, Optional.empty()));
-        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out, Optional.empty()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "replicas-2"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory, "../replicas-2-rep-1"), stack(), System.out, Optional.empty(), Map.of()));
+        assertEquals(ManifestTool.WRONG_USAGE, ManifestTool.run(List.of("trial", runDirectory), stack(), System.out, Optional.empty(), Map.of()));
     }
 
     private static CommandRunner stack() {
@@ -143,6 +264,7 @@ class ManifestToolTest {
                 "nproc", " Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz\n12\n16084984\n502468108288 401227632640\nUbuntu 24.04.2 LTS\n",
                 "'docker' 'info'", "{\"ServerVersion\":\"28.3.2\",\"SecurityOptions\":[\"name=rootless\"]}",
                 "'docker' 'ps'", "w1\n",
+                "'cat' '/sys/class/net/eno1/speed'", "1000\n",
                 "'docker' 'inspect' 'w1'", """
                         [{"Config": {"Labels": {"com.docker.compose.service": "worker"}, "Env": ["JAVA_TOOL_OPTIONS=-Xmx4g"]}}]""");
         return command -> command.getFirst().equals("ssh")

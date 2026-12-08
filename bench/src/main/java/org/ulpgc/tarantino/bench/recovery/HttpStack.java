@@ -37,8 +37,12 @@ public class HttpStack implements Stack {
     }
 
     public static HttpStack of(Map<String, String> environment) {
-        return new HttpStack(environment.getOrDefault(PUBLIC_URL, DEFAULT_PUBLIC_URL),
-                environment.getOrDefault(OPERATIONAL_URL, DEFAULT_OPERATIONAL_URL));
+        return new HttpStack(environment.getOrDefault(PUBLIC_URL, DEFAULT_PUBLIC_URL), operationalUrl(environment));
+    }
+
+    /** The operations port of the gateway {@code bench} asks, from {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7). */
+    public static String operationalUrl(Map<String, String> environment) {
+        return environment.getOrDefault(OPERATIONAL_URL, DEFAULT_OPERATIONAL_URL);
     }
 
     @Override

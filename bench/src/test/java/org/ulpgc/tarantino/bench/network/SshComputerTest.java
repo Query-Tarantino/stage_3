@@ -13,7 +13,7 @@ class SshComputerTest {
 
     @Test
     void runsEachEndInABenchContainerWithHostNetworkingOverSsh() {
-        SshComputer node = new SshComputer("n2", "10.0.0.12", IMAGE, command -> "");
+        SshComputer node = new SshComputer("n2", "10.0.0.12", "10.0.0.12", IMAGE, command -> "");
 
         assertEquals(List.of("ssh", "-n", "-o", "BatchMode=yes", "10.0.0.12",
                         "docker run --rm --network host " + IMAGE + " network-server 7099"),
@@ -22,7 +22,7 @@ class SshComputerTest {
 
     @Test
     void namesTheServerContainerSoItCanBeRemovedWhenTheServerHasToBeEnded() {
-        SshComputer node = new SshComputer("n2", "10.0.0.12", IMAGE, command -> "");
+        SshComputer node = new SshComputer("n2", "10.0.0.12", "10.0.0.12", IMAGE, command -> "");
 
         assertEquals(List.of("ssh", "-n", "-o", "BatchMode=yes", "10.0.0.12",
                         "docker run --rm --name tarantino-network-server --network host " + IMAGE + " network-server 7099"),
@@ -34,7 +34,7 @@ class SshComputerTest {
     @Test
     void readsTheMeasureFromTheLastLineTheClientPrinted() {
         List<List<String>> ran = new ArrayList<>();
-        SshComputer node = new SshComputer("n1", "10.0.0.11", IMAGE, command -> {
+        SshComputer node = new SshComputer("n1", "10.0.0.11", "10.0.0.11", IMAGE, command -> {
             ran.add(command);
             return "Unable to find image locally\n212.0,655.5,111.13\n\n";
         });
