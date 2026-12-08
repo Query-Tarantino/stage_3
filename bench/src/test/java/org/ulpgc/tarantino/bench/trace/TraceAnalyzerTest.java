@@ -395,6 +395,88 @@ class TraceAnalyzerTest {
                 .anyMatch(d -> d.reason() == MetricValue.UnavailableReason.AMBIGUOUS_CORRELATION));
     }
 
+    @Test
+    void roleMoveWithRoleNotActiveDoesNotCountAsGatewayFailureAndExcludesSaturatedCancelledRows() {
+        TraceCaseInput roleMove = TraceCaseInput.roleMove(
+                1,
+                true,
+                "n2-w1",
+                Optional.of("10.0.0.12:7000"),
+                T0,
+                Optional.of(T0.plusSeconds(10)),
+                Optional.of(T0.plusSeconds(12)),
+                Optional.of(T0.plusSeconds(20)));
+
+        ClockAdjustment clockAdjustment = ClockAdjustment.resolveManifestOffsets(Map.of(
+                "n1", new ClockAdjustment.NodeManifestOffsets(
+                        Optional.of(Duration.ofMillis(100)),
+                        Optional.of(Duration.ofMillis(140))),
+                "n2", new ClockAdjustment.NodeManifestOffsets(
+                        Optional.of(Duration.ofMillis(-50)),
+                        Optional.of(Duration.ofMillis(-20))))).adjustment();
+
+        GatewayRoutingEntry removed = new GatewayRoutingEntry(
+                "query_ready", List.of("10.0.0.11:7000"), T0.plusSeconds(3).plusMillis(100), "n1");
+        GatewayRoutingEntry added = new GatewayRoutingEntry(
+                "query_ready", List.of("10.0.0.11:7000", "10.0.0.12:7000"), T0.plusSeconds(14).plusMillis(100), "n1");
+
+        RoleEvent stopped = new RoleEvent(
+                "query",
+                RoleEvent.State.ACTIVE,
+                RoleEvent.State.STOPPED,
+                2L,
+                T0.plusSeconds(1).minusMillis(50),
+                "n2-w1",
+                "n2");
+        RoleEvent active = new RoleEvent(
+                "query",
+                RoleEvent.State.STOPPED,
+                RoleEvent.State.ACTIVE,
+                3L,
+                T0.plusSeconds(11).minusMillis(50),
+                "n2-w1",
+                "n2");
+
+        HealthObservation criticalRoleNotActive = HealthObservation.of(
+                T0.plusSeconds(2), "n2-w1", "10.0.0.12", 7000, HealthObservation.State.CRITICAL);
+        HealthObservation passingAgain = HealthObservation.of(
+                T0.plusSeconds(13), "n2-w1", "10.0.0.12", 7000, HealthObservation.State.PASSING);
+
+        LoadObservation retriedOk = LoadObservation.ok(
+                T0.plusSeconds(2), "/documents/love", 8_000L, "req-retried", "n1-w1", "n1");
+        GatewayAccessEntry retriedGateway = access(
+                T0.plusSeconds(2).plusMillis(100),
+                "req-retried",
+                200,
+                "10.0.0.12:7000, 10.0.0.11:7000",
+                "503, 200",
+                "0.002, 0.006",
+                List.of("10.0.0.12:7000", "10.0.0.11:7000"),
+                List.of("503", "200"),
+                List.of("0.002", "0.006"));
+        LoadObservation saturated = LoadObservation.saturated(T0.plusSeconds(5), "/documents/love");
+        LoadObservation cancelled = LoadObservation.cancelled(T0.plusSeconds(6), "/documents/love", OptionalLong.empty());
+        LoadObservation routedAfterRejoin = LoadObservation.ok(
+                T0.plusSeconds(15), "/documents/love", 4_000L, "req-after", "n2-w1", "n2");
+
+        TraceAnalyzer.TraceAnalysisResult result = analyzer.analyze(new TraceAnalyzer.AnalysisInput(
+                List.of(roleMove),
+                RoutingTimeline.of(List.of(removed, added), clockAdjustment),
+                correlator.correlate(List.of(retriedOk, saturated, cancelled, routedAfterRejoin), List.of(retriedGateway)),
+                List.of(criticalRoleNotActive, passingAgain),
+                List.of(stopped, active),
+                List.of(),
+                ENDPOINTS,
+                clockAdjustment,
+                Optional.of("n1")));
+
+        TraceAnalyzer.CaseAnalysis analysis = result.caseAnalyses().getFirst();
+        assertEquals(3.0, analysis.leavePropagationSeconds().orElseThrow(), 1e-6);
+        assertEquals(4.0, analysis.roleRejoinPropagationSeconds().orElseThrow(), 1e-6);
+        assertEquals(1L, analysis.requestsRetried().orElseThrow());
+        assertEquals(0L, analysis.requestsFailed().orElseThrow());
+    }
+
     private static GatewayAccessEntry access(
             Instant time,
             String requestId,

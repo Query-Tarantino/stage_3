@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -399,6 +400,40 @@ class LoadCsvReaderTest {
         assertTrue(
                 error.getMessage().contains(expectedDetailFragment),
                 () -> "Expected '" + expectedDetailFragment + "' in: " + error.getMessage());
+    }
+
+    @Test
+    void readsFaultLoadSchemaWithSequenceEmptyErrorKindSaturatedAndCancelledRows() throws IOException {
+        String csv = """
+                sequence,scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe
+                1,2026-12-08T10:00:00.000Z,2026-12-08T10:00:00.002Z,2026-12-08T10:00:00.014Z,/documents/sherlock,query,200,12000,req-1,n1-w1,n1,v3,,
+                2,2026-12-08T10:00:00.020Z,2026-12-08T10:00:00.021Z,2026-12-08T10:00:00.030Z,/documents/watson,probe,503,9000,req-2,n2-w1,n2,v3,http_error,
+                3,2026-12-08T10:00:00.040Z,,2026-12-08T10:00:00.040Z,/documents/holmes,query,,,,,,,saturated,
+                4,2026-12-08T10:00:00.060Z,,2026-12-08T10:00:00.061Z,/documents/moriarty,probe,,,,,,,cancelled,
+                5,2026-12-08T10:00:00.080Z,2026-12-08T10:00:00.081Z,2026-12-08T10:00:00.095Z,/documents/irene,probe,200,14000,req-5,n1-w1,n1,v3,,ok
+                """;
+
+        List<LoadObservation> rows = reader.read(new StringReader(csv));
+
+        assertEquals(5, rows.size());
+        assertEquals(Instant.parse("2026-12-08T10:00:00.002Z"), rows.get(0).instant());
+        assertTrue(rows.get(0).isSuccess());
+        assertFalse(rows.get(0).isFailed());
+
+        assertTrue(rows.get(1).isHttpError());
+        assertTrue(rows.get(1).isFailed());
+
+        assertEquals(Instant.parse("2026-12-08T10:00:00.040Z"), rows.get(2).instant());
+        assertEquals(LoadObservation.ErrorKind.SATURATED, rows.get(2).errorKind());
+        assertFalse(rows.get(2).isSuccess());
+        assertFalse(rows.get(2).isFailed());
+
+        assertEquals(Instant.parse("2026-12-08T10:00:00.060Z"), rows.get(3).instant());
+        assertEquals(LoadObservation.ErrorKind.CANCELLED, rows.get(3).errorKind());
+        assertFalse(rows.get(3).isSuccess());
+        assertFalse(rows.get(3).isFailed());
+
+        assertTrue(rows.get(4).isSuccess());
     }
 
     private static void writeGzip(Path path, String content) throws IOException {

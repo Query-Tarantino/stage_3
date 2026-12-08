@@ -34,6 +34,8 @@ import java.util.zip.GZIPInputStream;
 public final class LoadCsvReader {
 
     public static final String COLUMN_INSTANT = "instant";
+    public static final String COLUMN_SCHEDULED_AT = "scheduled_at";
+    public static final String COLUMN_STARTED_AT = "started_at";
     public static final String COLUMN_PATH = "path";
     public static final String COLUMN_STATUS = "status";
     public static final String COLUMN_LATENCY_US = "latency_us";
@@ -47,8 +49,7 @@ public final class LoadCsvReader {
     private static final int MIN_HTTP_STATUS = 100;
     private static final int MAX_HTTP_STATUS = 599;
 
-    private static final List<String> MANDATORY_COLUMNS = List.of(
-            COLUMN_INSTANT,
+    private static final List<String> COMMON_MANDATORY_COLUMNS = List.of(
             COLUMN_PATH,
             COLUMN_STATUS,
             COLUMN_LATENCY_US,
@@ -139,14 +140,15 @@ public final class LoadCsvReader {
     }
 
     private static LoadObservation parseRow(List<String> row, HeaderMapping header, long rowNumber) {
-        Instant instant = parseInstant(row.get(header.instantIndex()), rowNumber);
+        Instant instant = parseObservationInstant(row, header, rowNumber);
         String path = parseRequiredText(row.get(header.pathIndex()), COLUMN_PATH, rowNumber);
         OptionalInt status = parseOptionalStatus(row.get(header.statusIndex()), rowNumber);
         OptionalLong latencyMicros = parseOptionalLatency(row.get(header.latencyIndex()), rowNumber);
         Optional<String> requestId = header.optionalField(row, header.requestIdIndex());
         Optional<String> worker = header.optionalField(row, header.workerIndex());
         Optional<String> node = header.optionalField(row, header.nodeIndex());
-        LoadObservation.ErrorKind errorKind = parseErrorKind(row.get(header.errorKindIndex()), rowNumber);
+        LoadObservation.ErrorKind errorKind = parseErrorKind(
+                row.get(header.errorKindIndex()), header.faultLoadFormat(), rowNumber);
 
         try {
             return new LoadObservation(instant, path, status, latencyMicros, requestId, worker, node, errorKind);
@@ -155,16 +157,29 @@ public final class LoadCsvReader {
         }
     }
 
-    private static Instant parseInstant(String raw, long rowNumber) {
+    private static Instant parseObservationInstant(List<String> row, HeaderMapping header, long rowNumber) {
+        if (!header.faultLoadFormat()) {
+            return parseInstant(row.get(header.instantIndex()), COLUMN_INSTANT, rowNumber);
+        }
+        if (header.startedAtIndex() >= 0) {
+            String startedRaw = row.get(header.startedAtIndex()).strip();
+            if (!startedRaw.isEmpty()) {
+                return parseInstant(startedRaw, COLUMN_STARTED_AT, rowNumber);
+            }
+        }
+        return parseInstant(row.get(header.scheduledAtIndex()), COLUMN_SCHEDULED_AT, rowNumber);
+    }
+
+    private static Instant parseInstant(String raw, String column, long rowNumber) {
         String trimmed = raw.strip();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Row " + rowNumber + ", column '" + COLUMN_INSTANT + "': value is blank");
+            throw new IllegalArgumentException("Row " + rowNumber + ", column '" + column + "': value is blank");
         }
         try {
             return Instant.parse(trimmed);
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException(
-                    "Row " + rowNumber + ", column '" + COLUMN_INSTANT + "': invalid ISO-8601 instant '" + raw + "'", e);
+                    "Row " + rowNumber + ", column '" + column + "': invalid ISO-8601 instant '" + raw + "'", e);
         }
     }
 
@@ -213,9 +228,12 @@ public final class LoadCsvReader {
         return OptionalLong.of(micros);
     }
 
-    private static LoadObservation.ErrorKind parseErrorKind(String raw, long rowNumber) {
+    private static LoadObservation.ErrorKind parseErrorKind(String raw, boolean faultLoadFormat, long rowNumber) {
         String normalized = raw.strip().toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) {
+            if (faultLoadFormat) {
+                return LoadObservation.ErrorKind.NONE;
+            }
             throw new IllegalArgumentException(
                     "Row " + rowNumber + ", column '" + COLUMN_ERROR_KIND + "': value is blank");
         }
@@ -224,6 +242,8 @@ public final class LoadCsvReader {
             case "http_error" -> LoadObservation.ErrorKind.HTTP_ERROR;
             case "timeout" -> LoadObservation.ErrorKind.TIMEOUT;
             case "connection_error" -> LoadObservation.ErrorKind.CONNECTION_ERROR;
+            case "saturated" -> LoadObservation.ErrorKind.SATURATED;
+            case "cancelled" -> LoadObservation.ErrorKind.CANCELLED;
             default -> throw new IllegalArgumentException(
                     "Row " + rowNumber + ", column '" + COLUMN_ERROR_KIND + "': unknown error_kind '" + raw + "'");
         };
@@ -231,7 +251,10 @@ public final class LoadCsvReader {
 
     private record HeaderMapping(
             int columnCount,
+            boolean faultLoadFormat,
             int instantIndex,
+            int scheduledAtIndex,
+            int startedAtIndex,
             int pathIndex,
             int statusIndex,
             int latencyIndex,
@@ -256,16 +279,28 @@ public final class LoadCsvReader {
                             "Row 1 (header): duplicate column '" + name + "'");
                 }
             }
-            List<String> missing = MANDATORY_COLUMNS.stream()
-                    .filter(column -> !indices.containsKey(column))
-                    .toList();
+            List<String> missing = new ArrayList<>();
+            boolean hasInstant = indices.containsKey(COLUMN_INSTANT);
+            boolean hasScheduledAt = indices.containsKey(COLUMN_SCHEDULED_AT);
+            if (!hasInstant && !hasScheduledAt) {
+                missing.add(COLUMN_INSTANT);
+            }
+            for (String column : COMMON_MANDATORY_COLUMNS) {
+                if (!indices.containsKey(column)) {
+                    missing.add(column);
+                }
+            }
             if (!missing.isEmpty()) {
                 throw new IllegalArgumentException(
                         "Row 1 (header): missing mandatory columns " + missing);
             }
+            boolean faultLoad = !hasInstant && hasScheduledAt;
             return new HeaderMapping(
                     rawHeaders.size(),
-                    indices.get(COLUMN_INSTANT),
+                    faultLoad,
+                    indices.getOrDefault(COLUMN_INSTANT, -1),
+                    indices.getOrDefault(COLUMN_SCHEDULED_AT, -1),
+                    indices.getOrDefault(COLUMN_STARTED_AT, -1),
                     indices.get(COLUMN_PATH),
                     indices.get(COLUMN_STATUS),
                     indices.get(COLUMN_LATENCY_US),

@@ -32,7 +32,9 @@ public record LoadObservation(
         NONE,
         HTTP_ERROR,
         TIMEOUT,
-        CONNECTION_ERROR
+        CONNECTION_ERROR,
+        SATURATED,
+        CANCELLED
     }
 
     public LoadObservation {
@@ -65,6 +67,9 @@ public record LoadObservation(
         }
         if (errorKind == ErrorKind.HTTP_ERROR && (status.isEmpty() || status.getAsInt() == HTTP_OK)) {
             throw new IllegalArgumentException("ErrorKind.HTTP_ERROR requires a non-200 HTTP status");
+        }
+        if ((errorKind == ErrorKind.SATURATED || errorKind == ErrorKind.CANCELLED) && status.isPresent()) {
+            throw new IllegalArgumentException("ErrorKind." + errorKind + " must have empty HTTP status");
         }
     }
 
@@ -133,6 +138,32 @@ public record LoadObservation(
                 ErrorKind.CONNECTION_ERROR);
     }
 
+    /** Creates a saturated open-loop drop observation (never sent; neither success nor failure per SPEC §8.4). */
+    public static LoadObservation saturated(Instant instant, String path) {
+        return new LoadObservation(
+                instant,
+                path,
+                OptionalInt.empty(),
+                OptionalLong.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                ErrorKind.SATURATED);
+    }
+
+    /** Creates a cancelled open-loop observation cut by shutdown (neither success nor failure per SPEC §8.4). */
+    public static LoadObservation cancelled(Instant instant, String path, OptionalLong latencyMicros) {
+        return new LoadObservation(
+                instant,
+                path,
+                OptionalInt.empty(),
+                latencyMicros,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                ErrorKind.CANCELLED);
+    }
+
     /** {@code true} when the request completed with HTTP 200 and {@link ErrorKind#NONE}. */
     public boolean isSuccess() {
         return errorKind == ErrorKind.NONE;
@@ -140,7 +171,9 @@ public record LoadObservation(
 
     /** {@code true} when the request failed with an HTTP error, timeout or connection error. */
     public boolean isFailed() {
-        return errorKind != ErrorKind.NONE;
+        return errorKind == ErrorKind.HTTP_ERROR
+                || errorKind == ErrorKind.TIMEOUT
+                || errorKind == ErrorKind.CONNECTION_ERROR;
     }
 
     /** {@code true} when the request received a non-200 HTTP response. */

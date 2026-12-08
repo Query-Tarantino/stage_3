@@ -8,12 +8,26 @@ readonly DEFAULT_REPETITIONS="${TARANTINO_REPETITIONS:-3}"
 readonly DEFAULT_FAULT_RATE="${TARANTINO_FAULT_RATE:-50}"
 readonly DEFAULT_POLL_SECONDS="${TARANTINO_TRACE_POLL_SECONDS:-0.2}"
 readonly DEFAULT_CASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-300}"
-readonly DEFAULT_PUBLIC_PORT="${TARANTINO_PUBLIC_PORT:-80}"
 readonly DEFAULT_OPS_PORT="${TARANTINO_OPS_PORT:-8081}"
 readonly DEFAULT_WORKER_PORT="${TARANTINO_WORKER_PORT:-7000}"
 readonly BENCH_JAR="${TARANTINO_BENCH_JAR:-bench/target/bench-1.0-SNAPSHOT.jar}"
 readonly RUNS_DIR="${TARANTINO_RUNS_DIR:-benchmarks/runs}"
 readonly CLUSTER_DIR="${TARANTINO_CLUSTER_DIR:-cluster}"
+readonly CHAOS_DIR="${TARANTINO_CHAOS_DIR:-scripts/chaos}"
+
+resolve_public_port() {
+    if [[ -n ${TARANTINO_PUBLIC_PORT:-} ]]; then
+        printf '%s\n' "$TARANTINO_PUBLIC_PORT"
+        return
+    fi
+    local port=""
+    if [[ -f "$CLUSTER_DIR/resources.env" ]]; then
+        port=$(awk -F= '$1 == "TARANTINO_PUBLIC_PORT" { print $2 }' "$CLUSTER_DIR/resources.env" | tr -d '\r' | tail -n 1)
+    fi
+    printf '%s\n' "${port:-80}"
+}
+
+readonly DEFAULT_PUBLIC_PORT="$(resolve_public_port)"
 
 readonly WORKER_JOIN="n4-w1"
 readonly WORKER_LEAVE="n3-w1"
@@ -209,16 +223,22 @@ require_executable() {
 
 node_host() {
     local node=$1
-    local var_name="TARANTINO_${node^^}_HOST"
-    local host="${!var_name:-}"
+    local addr_var="TARANTINO_ADDRESS_${node}"
+    local host="${!addr_var:-}"
+    if [[ -n $host ]]; then
+        printf '%s\n' "$host"
+        return
+    fi
+    local legacy_var="TARANTINO_${node^^}_HOST"
+    host="${!legacy_var:-}"
     if [[ -n $host ]]; then
         printf '%s\n' "$host"
         return
     fi
     if [[ -f "$CLUSTER_DIR/inventory.env" ]]; then
-        host=$(awk -F= -v k="${node^^}_HOST" '$1 == k { print $2 }' "$CLUSTER_DIR/inventory.env" | tr -d '\r' | tail -n 1)
+        host=$(awk -F= -v k="TARANTINO_ADDRESS_${node}" '$1 == k { print $2 }' "$CLUSTER_DIR/inventory.env" | tr -d '\r' | tail -n 1)
     fi
-    [[ -n $host ]] || fail "cannot resolve host for $node (set $var_name or provide $CLUSTER_DIR/inventory.env)"
+    [[ -n $host ]] || fail "cannot resolve host for $node (set $addr_var or provide $CLUSTER_DIR/inventory.env)"
     printf '%s\n' "$host"
 }
 
@@ -320,7 +340,7 @@ run_case_join_or_recover() {
 
     wait_cluster_ready "$design" "$ops_url" "$DEFAULT_CASE_TIMEOUT_SECONDS"
     command_at=$(utc_now)
-    "$CLUSTER_DIR/start-process.sh" "$node" worker
+    "$CHAOS_DIR/start-process.sh" "$node" worker
     health_ok_at=$(wait_http_200 "$worker_url/health" "$DEFAULT_CASE_TIMEOUT_SECONDS" || true)
     ready_ok_at=$(wait_http_200 "$worker_url/ready/query" "$DEFAULT_CASE_TIMEOUT_SECONDS" || true)
     wait_cluster_ready "$design" "$ops_url" "$DEFAULT_CASE_TIMEOUT_SECONDS"
@@ -339,7 +359,7 @@ run_case_leave() {
 
     wait_cluster_ready "$design" "$ops_url" "$DEFAULT_CASE_TIMEOUT_SECONDS"
     command_at=$(utc_now)
-    "$CLUSTER_DIR/kill-process.sh" "$node" worker
+    "$CHAOS_DIR/kill-process.sh" "$node" worker
     wait_http_not_200 "$worker_url/ready/query" "$DEFAULT_CASE_TIMEOUT_SECONDS" || true
     wait_cluster_ready "$design" "$ops_url" "$DEFAULT_CASE_TIMEOUT_SECONDS"
     window_end_at=$(utc_now)
@@ -373,8 +393,8 @@ run_live() {
     local design=$1 repetitions=$2
     require_executable "$CLUSTER_DIR/teardown.sh"
     require_executable "$CLUSTER_DIR/deploy.sh"
-    require_executable "$CLUSTER_DIR/start-process.sh"
-    require_executable "$CLUSTER_DIR/kill-process.sh"
+    require_executable "$CHAOS_DIR/start-process.sh"
+    require_executable "$CHAOS_DIR/kill-process.sh"
     require_executable "$CLUSTER_DIR/collect.sh"
 
     local n1_host gateway_url ops_url run_id run_dir rep
