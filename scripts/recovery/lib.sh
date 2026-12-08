@@ -18,6 +18,7 @@ readonly PAUSE_LONGER_THAN_LEASE_SECONDS=10
 readonly WRONG_USAGE=2
 readonly EVERY_PROFILE="*"
 readonly DESIGNS=(local grid)
+readonly DEFAULT_TAKE=transactional
 readonly BENCH_ENVIRONMENT=(-e TARANTINO_PUBLIC_URL=http://worker:7000 -e TARANTINO_OPERATIONAL_URL=http://control:7004 -e TARANTINO_WORKLOAD=workload)
 
 COMPOSE=(docker compose -f docker-compose.dev.yml --env-file scripts/recovery/recovery.env)
@@ -77,7 +78,7 @@ start_missing_workers() {
 }
 
 run_experiment() {
-    echo "recovery-$SCRIPT_NUMBER-$TARANTINO_INDEX_DESIGN-r$WORKERS"
+    echo "recovery-$SCRIPT_NUMBER-$TARANTINO_INDEX_DESIGN-${TARANTINO_QUEUE_TAKE:-$DEFAULT_TAKE}-r$WORKERS"
 }
 
 open_run() {
