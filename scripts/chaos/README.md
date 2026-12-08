@@ -45,4 +45,6 @@ scripts/chaos/kill-process.sh n3 worker       # one process: worker, worker2, co
 scripts/chaos/start-process.sh n3 worker
 ```
 
+Each command prints what it stops or starts, the node and the instant right before it, which a scenario takes as `failed_at` or `restored_at`. It reaches the node over SSH at its `TARANTINO_ADDRESS_<node>` of `cluster/inventory.env`, as `TARANTINO_SSH_USER`, else the one in the inventory, else the current user, and runs `docker compose --env-file node.env` in `~/tarantino`. So the `node.env` that `deploy.sh` writes there also holds Compose's own `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE` and `COMPOSE_PROFILES` for that node, and each process is the Compose service of the same name: `restore-node.sh` brings back exactly the profiles that were deployed, and `start-process.sh n4 worker` starts a worker even where the configuration ran none.
+
 A killed process refuses connections at once, while a paused one keeps them open and never answers, so the two kinds of failure are detected at different speeds. Every run records which one it induced, and the report never mixes them in one figure. Killing the containers is the node failure the professors accept, and nothing here needs root.
