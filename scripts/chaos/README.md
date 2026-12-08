@@ -7,6 +7,8 @@ scripts/chaos/F1-one-node.sh local
 scripts/chaos/F1-one-node.sh grid
 ```
 
+Each script runs its runs of the scenario in one design, one after the other, each from a fresh deployment, and writes every run to `benchmarks/runs/<run_id>/` with its `log.txt`. With `--dry-run` it only prints its row, its expected behaviour and the eight steps. It needs a started session, and it calls `bench` and `checks` through `cluster/bench.sh` and `cluster/checks.sh` with `TARANTINO_OPERATIONAL_URL`, `TARANTINO_PUBLIC_URL` and `TARANTINO_MONGO_URI` of the lab in their environment.
+
 | Scenario | Configuration | Stops, at the same instant | Within the declared tolerance |
 | --- | --- | --- | --- |
 | `F1-one-node.sh <design>` | `W4` | `n3`: a worker, a MongoDB secondary, a Consul server and a `control` follower | Yes, in both designs |
