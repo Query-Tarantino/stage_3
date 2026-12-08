@@ -145,7 +145,7 @@ public final class ControlFactory {
     private static RequeueLostMessagesCommand requeueLostMessages(TarantinoConfig config, Connections connections) {
         return new RequeueLostMessagesCommand(queueSizes(connections),
                 new MongoLostMessages(connections.database(), config.requeue()), downloadQueue(connections),
-                indexQueue(connections), transitionLog(config), Clock.systemUTC());
+                indexQueue(connections), transitionLog(config), Clock.systemUTC(), config.requeue());
     }
 
     private static DeleteAbandonedPostingsCommand deleteAbandonedPostings(TarantinoConfig config, Connections connections) {

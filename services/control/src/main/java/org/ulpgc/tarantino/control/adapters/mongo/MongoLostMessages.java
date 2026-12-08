@@ -9,6 +9,7 @@ import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.control.model.LostBook;
 import org.ulpgc.tarantino.control.ports.LostMessages;
 
 import java.time.Duration;
@@ -42,12 +43,12 @@ public class MongoLostMessages implements LostMessages {
     }
 
     @Override
-    public List<Integer> lost(BookStatus status, int limit) {
+    public List<LostBook> lost(BookStatus status, int limit) {
         return states.find(waitingTooLong(status))
-                .projection(Projections.include(ID))
+                .projection(Projections.include(ID, ENQUEUED_AT))
                 .sort(Sorts.ascending(ENQUEUED_AT, ID))
                 .limit(limit)
-                .map(state -> state.getInteger(ID))
+                .map(state -> new LostBook(state.getInteger(ID), state.getDate(ENQUEUED_AT).toInstant()))
                 .into(new ArrayList<>());
     }
 
