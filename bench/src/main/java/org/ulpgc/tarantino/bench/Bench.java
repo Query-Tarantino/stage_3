@@ -13,6 +13,7 @@ import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.fault.PlacementTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
+import org.ulpgc.tarantino.bench.index.IndexingTool;
 import org.ulpgc.tarantino.bench.integrity.IntegrityTool;
 import org.ulpgc.tarantino.bench.ingest.IngestTool;
 import org.ulpgc.tarantino.bench.ingest.WorkersTool;
@@ -29,6 +30,7 @@ import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
 import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
+import org.ulpgc.tarantino.bench.trial.ReadyTool;
 
 import java.util.List;
 import java.util.Map;
@@ -64,6 +66,7 @@ public final class Bench {
             Map.entry("ingest-throughput", IngestTool::run),
             Map.entry("ingest-workers", WorkersTool::run),
             Map.entry("index-throughput", IndexTool::run),
+            Map.entry("indexing", IndexingTool::run),
             Map.entry("charts", ChartsTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),
@@ -72,6 +75,7 @@ public final class Bench {
             Map.entry("recovery-chart", ChartsTool::recovery),
             Map.entry("recovery-delay", RecoveryDelayTool::run),
             Map.entry("record", RecordTool::run),
+            Map.entry("ready", ReadyTool::run),
             Map.entry("held", HeldTool::run),
             Map.entry("integrity", IntegrityTool::run),
             Map.entry("matrix", MatrixTool::run),
