@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.bench.charts.ChartsTool;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
 import org.ulpgc.tarantino.bench.coordination.CoordinationTool;
 import org.ulpgc.tarantino.bench.corpus.CorpusTool;
+import org.ulpgc.tarantino.bench.availability.AvailabilityTool;
 import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
 import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
@@ -42,6 +43,7 @@ public final class Bench {
             Map.entry("search-latency", SearchLatencyTool::run),
             Map.entry("jmh-csv", ofMain(JmhCsvConverter::main)),
             Map.entry("summary", ofMain(SummaryStats::main)),
+            Map.entry("availability", AvailabilityTool::run),
             Map.entry("explain", ofMain(ExplainPlanExporter::main)),
             Map.entry("fault", FaultTool::run),
             Map.entry("corpus", CorpusTool::run),

@@ -1,0 +1,101 @@
+package org.ulpgc.tarantino.bench.availability;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;
+import org.ulpgc.tarantino.bench.fault.FaultRun;
+import org.ulpgc.tarantino.bench.stats.SummaryStats;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * {@code bench availability <run dir>} (SPEC §8.4, step 8): the availability of a fault run from its {@code fault.json}
+ * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}. It
+ * refuses a run without the compressed load, which only a load that stopped cleanly writes.
+ */
+public final class AvailabilityTool {
+
+    static final String TIMELINE = "timeline.csv";
+    static final String RECOVERY_SECONDS = "recovery_seconds";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AvailabilityTool.class);
+    private static final int DONE = 0;
+    private static final int REFUSED = 1;
+    private static final int WRONG_USAGE = 2;
+    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses";
+    private static final String SEPARATOR = ",";
+    private static final String LINE_END = "\n";
+    private static final double MILLISECONDS_PER_SECOND = 1000;
+
+    private AvailabilityTool() {
+    }
+
+    public static int run(List<String> args) {
+        if (args.size() != 1) {
+            LOGGER.error("Usage: bench availability <run dir>");
+            return WRONG_USAGE;
+        }
+        Path runDirectory = Path.of(args.getFirst());
+        FaultRun fault = FaultRun.read(runDirectory);
+        if (fault.failedAt() == null || fault.restoredAt() == null) {
+            LOGGER.error("{} has no failed_at or restored_at in {}", runDirectory, FaultRun.FILE_NAME);
+            return REFUSED;
+        }
+        if (!FaultLoadFile.existsIn(runDirectory)) {
+            LOGGER.error("{} has no {}: the load did not stop cleanly and the run does not count", runDirectory, FaultLoadFile.FILE);
+            return REFUSED;
+        }
+        List<LoadRequest> requests = FaultLoadFile.read(runDirectory);
+        String configuration = "scenario=" + fault.scenario() + ",design=" + fault.design();
+        Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
+        Arrays.stream(Period.values()).forEach(period -> new PeriodFigures(inPeriod(requests, period, fault)).figures()
+                .forEach((metric, figure) -> append(summary, metric, configuration + ",period=" + period.value(), figure)));
+        recoverySeconds(fault).ifPresentOrElse(seconds -> append(summary, RECOVERY_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
+                () -> LOGGER.warn("{} never reached its recovery condition: no {}", runDirectory, RECOVERY_SECONDS));
+        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault);
+        LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
+        return DONE;
+    }
+
+    private static List<LoadRequest> inPeriod(List<LoadRequest> requests, Period period, FaultRun fault) {
+        return requests.stream().filter(request -> Period.of(request.scheduledAt(), fault) == period).toList();
+    }
+
+    private static Optional<Double> recoverySeconds(FaultRun fault) {
+        return Optional.ofNullable(fault.recoveredAt())
+                .map(recoveredAt -> Duration.between(fault.failedAt(), recoveredAt).toMillis() / MILLISECONDS_PER_SECOND);
+    }
+
+    private static void append(Path summary, String metric, String configuration, Figure figure) {
+        try {
+            SummaryStats.appendToSummary(summary, metric, configuration, SummaryStats.calculate(List.of(figure.value())), figure.unit());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault) {
+        Stream<String> rows = seconds.stream().map(second -> Stream.of(second.second().toString(),
+                        Period.of(second.second(), fault).value(),
+                        String.valueOf(second.count(LoadRequest::answered)),
+                        String.valueOf(second.count(LoadRequest::failed)),
+                        String.valueOf(second.count(LoadRequest::timedOut)),
+                        String.valueOf(second.count(request -> !request.sent())),
+                        String.valueOf(second.count(LoadRequest::incorrect)))
+                .collect(Collectors.joining(SEPARATOR)));
+        try {
+            Files.writeString(file, Stream.concat(Stream.of(TIMELINE_HEADER), rows).map(row -> row + LINE_END).collect(Collectors.joining()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}
