@@ -73,8 +73,79 @@ not stop \code{n1}, and every fault scenario knows which ones it stops. Processe
 scenarios decide when each one comes back. A deployment always starts from \code{cluster/teardown.sh}, which deletes the
 volumes of every node, so a design never starts over the data of the other.
 
-\pending{A and C: one diagram per design, processes per node, data placement and the path of a request, drawn from
-\code{cluster/status.sh} and \code{placement/} of the official \code{W4} deployments}
+Figures~\ref{fig:deployment-local} and~\ref{fig:deployment-grid} show both designs in \code{W4}: what runs on each
+node, where the index and the documents live, and the path of a search.
+
+\tikzset{
+  deployhost/.style={draw=inkmuted, fill=hostfill, rounded corners=2pt, minimum width=3.8cm, minimum height=5.3cm,
+    anchor=north west},
+  deployproc/.style={draw=inkmuted, fill=white, rounded corners=1.5pt, text width=3.4cm, align=center,
+    font=\scriptsize, inner sep=2pt},
+  deploydata/.style={deployproc, fill=gridline},
+  deployedge/.style={-{Stealth[length=4pt]}, line width=0.9pt},
+  deploylabel/.style={font=\scriptsize, fill=white, inner sep=1pt},
+}
+
+\newcommand{\deploymentdiagram}[5]{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \foreach \host/\x in {n1/0, n2/4.1, n3/8.2, n4/12.3} {
+    \node[deployhost] (\host) at (\x, 0) {};
+    \node[font=\small\bfseries, anchor=north west] at (\x + 0.1, -0.05) {\code{\host}};
+  }
+  \foreach \host/\x in {n1/1.9, n2/6.0} {
+    \node[deployproc] (gateway-\host) at (\x, -0.75) {gateway :80, :8081};
+  }
+  \foreach \host/\x in {n1/1.9, n2/6.0, n3/10.1, n4/14.2} {
+    \node[deployproc, draw=#1, line width=0.9pt, minimum height=1.15cm] (worker-\host) at (\x, -1.75)
+      {\textbf{worker \code{\host-w1}} :7000\\ \code{crawler}, \code{indexer}, \code{query}\\ #2};
+    \node[deploydata] (datalake-\host) at (\x, -4.95) {datalake: its copies};
+  }
+  \foreach \host/\x/\role in {n1/1.9/leader, n2/6.0/follower, n3/10.1/follower} {
+    \node[deployproc] (control-\host) at (\x, -2.75) {\code{control} :7004, \role};
+  }
+  \foreach \host/\x/\role in {n1/1.9/primary, n2/6.0/secondary, n3/10.1/secondary} {
+    \node[deploydata] (mongo-\host) at (\x, -3.5) {\code{mongod} :27017, \role\\ #3};
+    \node[deployproc] (consul-\host) at (\x, -4.35) {Consul server :8500};
+  }
+  \node[deployproc] (consul-n4) at (14.2, -4.35) {Consul client :8500};
+  \node[draw=inkmuted, dashed, rounded corners=2pt, minimum width=16.1cm, align=center, font=\scriptsize,
+    anchor=north west] (hazelcast) at (0, -5.55) {Hazelcast cluster \code{tarantino}, one member in every worker: #4};
+  \node[deployproc, text width=2.6cm] (clients) at (1.9, 1.15) {Clients};
+  \node[deployproc, text width=2.6cm] (operator) at (14.2, 1.15) {Operator machine};
+  \draw[deployedge, draw=#1] (clients) -- node[deploylabel, right] {1} (gateway-n1);
+  \draw[deployedge, draw=#1] (gateway-n1.north east) ++(-0.3, 0) |- (8.2, 0.45)
+    -| node[deploylabel, pos=0.75, right] {2} (worker-n3.north);
+  \draw[deployedge, draw=inkmuted, dashed] (operator)
+    -| node[deploylabel, pos=0.25, above] {\code{/ingest}, \code{/control}} (gateway-n2.north);
+  #5
+\end{tikzpicture}%
+}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{\deploymentdiagram{designlocal}{a whole copy of the index}%
+  {\code{postings_g1}, \code{metadata_g1}}%
+  {the two queues and the topic}{}}
+\caption{Design \code{local} in \code{W4}: the processes of each node, where the index and the documents live, and
+the path of a search. 1: a client sends it to a gateway; 2: the gateway sends it to a worker whose \code{query} is
+ready, which answers from its own copy of the index, loaded from MongoDB. Drawn from \spec{2.4} and \spec{11.2};
+checked against \code{cluster/status.sh} of \pending{F5: the official \code{W4} deployment of \code{local}}.}
+\label{fig:deployment-local}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{\deploymentdiagram{designgrid}{its partitions and backups}{\code{batches_g1} only}%
+  {the two queues, the topic and the maps \code{postings-g1} and \code{metadata-g1}}%
+  {\draw[deployedge, draw=designgrid] (worker-n3.west) -- node[deploylabel, above] {3} (worker-n2.east);
+   \draw[deployedge, draw=designgrid] (worker-n3.east) -- node[deploylabel, above] {3} (worker-n4.west);}}
+\caption{Design \code{grid} in \code{W4}, as in Figure~\ref{fig:deployment-local}. 3: for each term of the search, the
+worker that received it runs a task on the member that owns the term, here on \code{n2} and \code{n4}, and ranks the
+results itself. Each partition has one synchronous backup on another node. Drawn from \spec{2.4} and \spec{11.3};
+checked against \code{cluster/status.sh} and \code{placement/} of \pending{F5: the official \code{W4} deployment of
+\code{grid}}.}
+\label{fig:deployment-grid}
+\end{figure}
 
 \subsection{The node-by-task matrix}
 \label{sec:deployment-matrix}
