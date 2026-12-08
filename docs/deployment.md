@@ -29,6 +29,23 @@ TARANTINO_WORKER_HEAP=<a quarter of the model's RAM, in whole GiB and at least 2
 TARANTINO_PUBLIC_PORT=80   # 8080 if a container cannot publish port 80 on the lab computers
 ```
 
+If the clone has no `cluster/resources.env`, `session.sh start` writes it with that rule and port 80, or 8080 if rootless Docker cannot publish port 80 on the nodes, and `session.sh end` commits it with the session's runs.
+
+## What each computer needs
+
+| Computer | Needs |
+| --- | --- |
+| Operator machine | Bash, `curl`, `ssh`, `ssh-copy-id`, `ssh-keygen`, `gzip`, `tar`, `sha256sum`, `getent`, `ip` and `awk`; Docker that answers its user without `sudo`; GitHub and Docker Hub. No Java: `bench` and `checks` run from the `tarantino-bench` image |
+| Every node | An SSH server; Docker that answers the user without `sudo`, through the `docker` group or rootless, in the same mode on every node; `gunzip`, `tar`, `ip`, `awk`, `nproc` and `df`. Docker Compose v2.33.0, which `session.sh start` installs in `~/.docker/cli-plugins/` where it is missing |
+
+The images are `querytarantino/tarantino-worker`, `tarantino-control`, `tarantino-gateway` and `tarantino-bench` at the full commit of the session, which `.github/workflows/images.yml` pushes on every push to `dev`; `querytarantino/tarantino-corpus`, tagged after `workload/corpus.sha256` by `corpus.yml`; and `mongo:7.0.48`, `hashicorp/consul:1.22.5` and `alpine/git:v2.56.1`, never `latest`.
+
+Every SSH connection goes as `TARANTINO_SSH_USER` if it is set, else as the one in `cluster/inventory.env`, else as the current user. Set it before `session.sh start` if the nodes' account is not the operator's:
+
+```bash
+export TARANTINO_SSH_USER=<the account on the nodes>
+```
+
 ## Starting a session
 
 On the operator machine, with a commit of `dev` whose images CI has pushed to Docker Hub:
@@ -39,7 +56,9 @@ bash session.sh start <commit> <host of n1> <host of n2> <host of n3> <host of n
 cd ~/tarantino/stage_3
 ```
 
-It clones the repository at that commit; installs an SSH key on each node where key access fails, which asks the member's password once per node; checks every computer; installs Compose in `~/.docker/cli-plugins/` where it is missing; writes `cluster/inventory.env`; pulls every image once and loads it on every node; fills and checks the corpus mirror of every node; and writes the session's first run, `lab-network`. The nodes never pull from Docker Hub. If Docker Hub refuses a pull because of its limit for the lab's address:
+It checks the operator machine and clones the repository at that commit, with `git` or the `alpine/git` image. It installs an SSH key on each node where key access fails, which asks the member's password once per node. Then it checks every node and lists every problem before it stops (the table at the end says what to do with each): a home shared with another computer, Docker that does not answer the user or runs rootless on some nodes only, a missing tool, a CPU, core count or RAM other than `n1`'s, RAM below four times `TARANTINO_WORKER_HEAP`, less than 20 GiB free for Docker, no route to the operator machine, or a public port that rootless Docker cannot publish.
+
+Once every node passes, it installs Compose where it is missing; writes `cluster/inventory.env`; copies `cluster/` and `workload/` to `~/tarantino/stage_3` on every node, which need neither `git` nor GitHub; pulls every image once and loads it on every node; fills and checks the corpus mirror of every node; writes `~/tarantino/session.env`; and opens, measures and finishes the session's first run, `lab-network`, with its manifest. The nodes never pull from Docker Hub. If Docker Hub refuses a pull because of its limit for the lab's address:
 
 ```bash
 docker login -u querytarantino      # the team's read-only token, from the shared folder
@@ -54,7 +73,7 @@ cluster/deploy.sh local W4          # or grid; and W1, W2, W3, W4, W2P4 or W6
 cluster/status.sh
 ```
 
-`deploy.sh` takes the design from `cluster/designs/<design>.env`, the nodes that run a worker from `cluster/configurations/<configuration>.env`, the timing from `cluster/timing.env` and the heap and public port from `cluster/resources.env`. It writes each node's environment and profiles to `~/tarantino/node.env` on that node, then starts, waiting for each step: MongoDB on `n1` to `n3` and the replica set; Consul; `control` on `n1` until it is the leader, then on `n2` and `n3`; the workers of the configuration; the gateways. It returns when every worker of the configuration is alive in `GET /control/workers`.
+`deploy.sh` takes the design from `cluster/designs/<design>.env`, the nodes that run a worker from `cluster/configurations/<configuration>.env`, the timing from `cluster/timing.env` and the heap and public port from `cluster/resources.env`. It writes each node's environment and profiles to `~/tarantino/node.env` on that node, then starts, waiting for each step: MongoDB on `n1` to `n3` and the replica set, with `n1` as the primary; Consul, until it has a leader; `control` on `n1`, then the workers of the configuration, and `control` on `n2` and `n3` once `control-n1` holds the leadership; the gateways. It exits 0 when every worker of the configuration is alive in `GET /control/workers`, and 1 if one still is not after 300 s. So `control-n1` leads every run that does not stop `n1`.
 
 `status.sh` prints, for every node, its containers, and then the Hazelcast members, the replica set, the Consul members and the worker registry with each worker's node and roles.
 
@@ -63,6 +82,15 @@ The leader seeds `workload/sample_ids.txt` unless `TARANTINO_CANDIDATES` says ot
 ```bash
 TARANTINO_CANDIDATES=mirror cluster/deploy.sh grid W4
 ```
+
+Before each run that measures, check every node's corpus against `workload/corpus.sha256`. It exits 1 naming the node and the books that differ; filling the mirror again repairs them:
+
+```bash
+cluster/sync-mirror.sh --check      # only checks
+cluster/sync-mirror.sh              # fills and checks
+```
+
+`cluster/bench.sh` and `cluster/checks.sh` run the `bench` and `checks` jars from `tarantino-bench`. They pass on every `TARANTINO_*` variable of their environment and fill in `TARANTINO_PUBLIC_URL`, `TARANTINO_OPERATIONAL_URL`, `TARANTINO_CONSUL` and `TARANTINO_MONGO_URI` from the inventory when they are unset, so the scripts of `scripts/` need no addresses.
 
 ## Trying it
 
@@ -117,10 +145,14 @@ The resource samples are not collected afterwards: `bench record` streams them f
 | `session.sh start` asks for a password on every command | The key was not installed: run it again and type the password when `ssh-copy-id` asks |
 | A pull fails with `toomanyrequests` | Docker Hub's limit for the lab's address: `docker login` with the team's read-only token, then start again |
 | `session.sh start` refuses a computer | Its model, RAM or free disk differ from `n1`'s: use another free computer |
+| `session.sh start` says a node shares its home with another computer | The lab mounts the same home on several computers (NFS?): each node needs its own `~/tarantino`, so use computers that do not share it |
+| `session.sh start` says Docker does not answer the user | The account is neither in the `docker` group nor running rootless Docker on that node; every node needs the same mode |
+| `session.sh start` says a node has no route to this operator machine | The node cannot reach the operator machine over the lab network: use another free computer |
 | A worker stays out of `GET /control/workers` | `docker compose logs worker` on its node: it waits for MongoDB or Hazelcast, or it exited because the deployment has the other design |
 | The workers do not form one Hazelcast cluster | Port 5701 between the nodes, and `TARANTINO_ADVERTISE_HOST` and `TARANTINO_HAZELCAST` in the node's `~/tarantino/node.env` |
 | The replica set has no primary | `mongosh --eval 'rs.status()'` on `n1`; port 27017 between `n1`, `n2` and `n3` |
-| `deploy.sh` waits for the leader forever | `docker compose logs control` on `n1`: it waits for the replica set |
+| `deploy.sh` exits 1 waiting for the leader or the workers | `cluster/status.sh`, then `docker compose logs control` on `n1`, which waits for the replica set, or `docker compose logs worker` on the node of a missing worker |
+| `cluster/sync-mirror.sh --check` exits 1 | A book of that node's mirror differs from `workload/corpus.sha256`: run `cluster/sync-mirror.sh` again |
 | The gateway does not start | Whether a container can publish the public port: `TARANTINO_PUBLIC_PORT=8080` in `cluster/resources.env`, in a PR |
 | The gateway answers `503` to every search | `curl <address>:7000/ready/query` on each worker: `reasons` says why none is ready |
 | A worker is alive and gets no searches | Its `tarantino-query` check in the Consul UI, `http://<address of n1>:8500` |
