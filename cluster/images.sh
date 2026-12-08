@@ -6,7 +6,7 @@ source cluster/lib.sh
 
 readonly WRONG_USAGE=2
 readonly FULL_COMMIT='^[0-9a-f]{40}$'
-readonly IMAGES=(tarantino-bench)
+readonly NODE_COMPOSE=cluster/compose.node.yml
 
 fail_usage() {
     echo "Usage: $0 <full commit SHA>" >&2
@@ -41,15 +41,19 @@ load_on_every_node() {
     return "$failed"
 }
 
+images_of() {
+    echo "$BENCH_IMAGE:$1"
+    sed -n 's/^ *image: *//p' "$NODE_COMPOSE" | sed "s/\${IMAGE_TAG[^}]*}/$1/" | sort -u
+}
+
 main() {
     if [[ $# -ne 1 || ! $1 =~ $FULL_COMMIT ]]; then
         fail_usage
     fi
-    local image reference references=()
-    for image in "${IMAGES[@]}"; do
-        reference=$IMAGE_PREFIX$image:$1
+    local reference references
+    mapfile -t references < <(images_of "$1")
+    for reference in "${references[@]}"; do
         pull_once "$reference"
-        references+=("$reference")
     done
     read_inventory
     ARCHIVE=$(mktemp)
