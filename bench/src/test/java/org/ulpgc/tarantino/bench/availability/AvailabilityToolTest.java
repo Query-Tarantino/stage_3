@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.availability;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
@@ -68,9 +69,9 @@ class AvailabilityToolTest {
                 "rejoin_search_seconds,\"scenario=F1-one-node,design=local\",3.50")
                 .forEach(expected -> assertTrue(summary.contains(expected), expected + " in\n" + summary));
         List<String> timeline = Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE));
-        assertTrue(timeline.contains("2026-12-09T10:00:11Z,during,0,1,0,1,0,0,0,"), String.join("\n", timeline));
-        assertTrue(timeline.contains("2026-12-09T10:00:20Z,after,1,0,0,0,1,0,0,restore nodes=n3"), String.join("\n", timeline));
-        assertTrue(timeline.contains("2026-12-09T10:00:23Z,after,1,0,0,0,0,0,0,"), String.join("\n", timeline));
+        assertTrue(timeline.contains("2026-12-09T10:00:11Z,during,0,1,0,1,0,0,0,,"), String.join("\n", timeline));
+        assertTrue(timeline.contains("2026-12-09T10:00:20Z,after,1,0,0,0,1,0,0,,restore nodes=n3"), String.join("\n", timeline));
+        assertTrue(timeline.contains("2026-12-09T10:00:23Z,after,1,0,0,0,0,0,0,,"), String.join("\n", timeline));
     }
 
     @Test
@@ -92,7 +93,26 @@ class AvailabilityToolTest {
         List.of("gateway_retries," + BEFORE + ",0.00", "gateway_retries," + DURING + ",1.00",
                         "detection_seconds,\"scenario=F1-one-node,design=local\",6.00")
                 .forEach(expected -> assertTrue(summary.contains(expected), () -> expected + " in " + summary));
-        assertTrue(Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE)).contains("2026-12-09T10:00:11Z,during,2,0,0,0,0,1,0,"));
+        assertTrue(Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE)).contains("2026-12-09T10:00:11Z,during,2,0,0,0,0,1,0,n1-w1;n3-w1,"));
+    }
+
+    @Test
+    void namesTheWorkersOfTheLastRenderOfQueryReadyInEachSecond() throws IOException {
+        writeFault(RECOVERED_AT);
+        writeLoad(List.of(row("10:00:01.000", "10:00:01.001", "query", "200", "1000", "", ""),
+                row("10:00:15.000", "10:00:15.001", "query", "200", "1000", "", ""),
+                row("10:00:16.200", "10:00:16.201", "query", "200", "1000", "", "")));
+        writeManifest(500);
+        writeGatewayLog(List.of(
+                "routing upstream=query_ready members=10.0.0.11:7000,10.0.0.13:7000 at=2026-12-09T10:00:02.500Z gateway=n1",
+                "routing upstream=query_ready members=10.0.0.11:7000,10.0.0.99:7000 at=2026-12-09T10:00:16.500Z gateway=n1"));
+
+        assertEquals(0, AvailabilityTool.run(List.of(run.toString())));
+
+        List<String> timeline = Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE));
+        List.of("2026-12-09T10:00:01Z,before,1,0,0,0,0,0,0,,", "2026-12-09T10:00:15Z,during,1,0,0,0,0,0,0,n1-w1;n3-w1,",
+                        "2026-12-09T10:00:16Z,during,1,0,0,0,0,0,0,10.0.0.99:7000;n1-w1,")
+                .forEach(expected -> assertTrue(timeline.contains(expected), () -> expected + " in\n" + String.join("\n", timeline)));
     }
 
     @Test
@@ -125,7 +145,8 @@ class AvailabilityToolTest {
     }
 
     private static NodeManifest node(String name, String address, ClockOffset atStart) {
-        return new NodeManifest(name, address, null, null, Map.of(), null, List.of(), atStart, null);
+        JsonNode worker = TarantinoJson.mapper().valueToTree(Map.of("worker_id", name + "-w1", "node", name, "host", address, "port", 7000));
+        return new NodeManifest(name, address, null, null, Map.of(), null, List.of(worker), atStart, null);
     }
 
     private void writeGatewayLog(List<String> lines) throws IOException {
