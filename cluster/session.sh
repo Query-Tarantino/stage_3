@@ -37,6 +37,7 @@ PROBLEMS=()
 
 fail_usage() {
     echo "Usage: $0 start <full commit SHA> <host of n1> <host of n2> <host of n3> [<host of n4> ...]" >&2
+    echo "       $0 end" >&2
     exit "$WRONG_USAGE"
 }
 
@@ -284,6 +285,36 @@ start() {
     echo "Session $session_id is ready at $commit on ${NODES[*]}"
 }
 
+end_session() {
+    local session_id branch name email token path paths=()
+    cd "$CLONE"
+    source cluster/lib.sh
+    session_id=$(file_value "$SESSION_ENV_FILE" SESSION_ID)
+    [[ -n $session_id ]] || fail "$SESSION_ENV_FILE has no SESSION_ID: no session was started here"
+    branch=runs/$session_id
+    cluster/teardown.sh
+    read -r -p "Name for the commit of the runs: " name
+    read -r -p "Email for the commit of the runs: " email
+    run_git "$CLONE" checkout --quiet -B "$branch"
+    for path in "$RUNS" "$RESOURCES"; do
+        if [[ -e $path ]]; then
+            paths+=("$path")
+        fi
+    done
+    run_git "$CLONE" add "${paths[@]}"
+    if run_git "$CLONE" diff --cached --quiet; then
+        echo "No runs to push"
+    else
+        run_git "$CLONE" -c user.name="$name" -c user.email="$email" commit --quiet -m "Add the runs of session $session_id"
+        read -r -s -p "GitHub token to push $branch (nothing stores it): " token
+        echo
+        run_git "$CLONE" -c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')" \
+            push --quiet "$REPOSITORY_URL" "$branch"
+        echo "Pushed $branch: open a pull request from it to dev"
+    fi
+    docker logout >/dev/null
+}
+
 main() {
     case ${1:-} in
         start)
@@ -292,6 +323,13 @@ main() {
             fi
             shift
             start "$@"
+            ;;
+        end)
+            [[ $# -eq 1 ]] || fail_usage
+            if ! running_from_clone; then
+                exec bash "$CLONE/cluster/session.sh" end
+            fi
+            end_session
             ;;
         *) fail_usage ;;
     esac
