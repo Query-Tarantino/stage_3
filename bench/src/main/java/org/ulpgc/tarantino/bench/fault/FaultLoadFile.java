@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.bench.availability;
+package org.ulpgc.tarantino.bench.fault;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -23,9 +23,9 @@ import java.util.zip.GZIPInputStream;
  * {@code load/fault-load.csv.gz} of a fault run (SPEC §9), read by the names of its columns and put back in the order
  * the open loop planned the requests, since they are written in the order they end.
  */
-final class FaultLoadFile {
+public final class FaultLoadFile {
 
-    static final Path FILE = Path.of("load", "fault-load.csv.gz");
+    public static final Path FILE = Path.of("load", "fault-load.csv.gz");
 
     private static final String SCHEDULED_AT_COLUMN = "scheduled_at";
     private static final String STARTED_AT_COLUMN = "started_at";
@@ -42,11 +42,11 @@ final class FaultLoadFile {
     private FaultLoadFile() {
     }
 
-    static boolean existsIn(Path runDirectory) {
+    public static boolean existsIn(Path runDirectory) {
         return Files.isRegularFile(runDirectory.resolve(FILE));
     }
 
-    static List<LoadRequest> read(Path runDirectory) {
+    public static List<LoadRequest> read(Path runDirectory) {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 new GZIPInputStream(Files.newInputStream(runDirectory.resolve(FILE))), StandardCharsets.UTF_8))) {
             List<String> header = List.of(lines.readLine().split(SEPARATOR));

@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.bench.availability;
+package org.ulpgc.tarantino.bench.fault;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -11,7 +11,7 @@ import java.util.OptionalLong;
  * answer, and the verdict on a probe. A {@code saturated} or {@code cancelled} request was never sent, or was cut by the
  * end of the load, so it is neither an answer nor a failure (§8.4).
  */
-record LoadRequest(Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
+public record LoadRequest(Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
                    String workerId, String node, String indexVersion, String errorKind, String probe) {
 
     static final String SATURATED = "saturated";
@@ -22,33 +22,33 @@ record LoadRequest(Instant scheduledAt, Optional<Instant> startedAt, OptionalInt
     private static final int OK = 200;
     private static final double MICROSECONDS_PER_MILLISECOND = 1000;
 
-    boolean sent() {
+    public boolean sent() {
         return !errorKind.equals(SATURATED) && !errorKind.equals(CANCELLED);
     }
 
-    boolean answered() {
+    public boolean answered() {
         return errorKind.isEmpty() && status.orElse(0) == OK;
     }
 
-    boolean timedOut() {
+    public boolean timedOut() {
         return errorKind.equals(TIMEOUT);
     }
 
-    boolean failed() {
+    public boolean failed() {
         return sent() && !answered() && !timedOut();
     }
 
-    boolean incorrect() {
+    public boolean incorrect() {
         return !probe.isEmpty() && !probe.equals(CORRECT_PROBE);
     }
 
-    Optional<Double> latencyMillis() {
+    public Optional<Double> latencyMillis() {
         return answered() && latencyMicros.isPresent()
                 ? Optional.of(latencyMicros.getAsLong() / MICROSECONDS_PER_MILLISECOND)
                 : Optional.empty();
     }
 
-    Optional<Duration> startLag() {
+    public Optional<Duration> startLag() {
         return startedAt.map(started -> Duration.between(scheduledAt, started));
     }
 }

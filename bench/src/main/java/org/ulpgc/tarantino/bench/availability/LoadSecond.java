@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.bench.availability;
 
+import org.ulpgc.tarantino.bench.fault.LoadRequest;
+
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
