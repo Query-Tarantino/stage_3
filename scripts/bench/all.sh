@@ -173,11 +173,12 @@ compatible_fault_runs() {
 }
 
 refusals() {
-    local commit full_commit lab_network overrides changes
+    local commit full_commit lab_network session_commit overrides changes
     commit=$(repo_git rev-parse --short HEAD) || { echo "git cannot read this clone"; return; }
     full_commit=$(repo_git rev-parse HEAD)
     lab_network=$(source "$SESSION_ENV" 2> /dev/null && echo "${LAB_NETWORK_RUN_ID:-}")
-    [[ $lab_network == *-"$commit" ]] || echo "the session in $SESSION_ENV was not started at $commit"
+    session_commit=${lab_network##*-}
+    [[ -n $lab_network && $full_commit == "$session_commit"* ]] || echo "the session in $SESSION_ENV was not started at $commit"
     repo_git fetch -q origin dev && repo_git merge-base --is-ancestor HEAD origin/dev || echo "$commit is not on origin/dev"
     changes=$(repo_git status --porcelain -- ":(top,exclude)$RUNS_DIR") || changes="git status failed"
     [[ -z $changes ]] || echo "git status shows changes outside $RUNS_DIR"
