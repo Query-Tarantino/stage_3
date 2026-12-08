@@ -12,18 +12,18 @@ state_hypotheses() {
     echo "H3: process_memory_max of the workers during ingestion and indexing is 50 to 150 MiB higher with 250, about 0.7 MB per book in flight, and no worker runs out of memory"
 }
 
-trial_names() {
+trials() {
     local repetition design
     for repetition in $(repetitions); do
         for design in "${KNOWN_DESIGNS[@]}"; do
-            echo "batch-100-design-$design-rep-$repetition"
+            echo "batch-100-design-$design-rep-$repetition $design W4 $WITHOUT_SEARCH TARANTINO_INDEX_BATCH=100"
         done
     done
 }
 
 main() {
     read_block_flags "$@"
-    print_plan
+    run_block index-batch "$@"
 }
 
 main "$@"
