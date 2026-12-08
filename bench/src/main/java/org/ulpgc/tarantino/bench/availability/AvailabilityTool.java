@@ -28,8 +28,8 @@ import java.util.stream.Stream;
  * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}, with
  * the recovery time and the first answer of a restored worker, and from the log of the gateway of {@code n1}, which the
  * load goes through, its retries and the instant its routing left out every worker of the stopped nodes; and from the
- * transition lines of {@code logs/} and {@code held.json}, the takeover of held work and the return of the restored
- * workers to it. It refuses a
+ * transition lines of {@code logs/} and {@code held.json}, the takeover of held work, the return of the restored
+ * workers to it and the stale answers. It refuses a
  * run without the compressed load, which only a load that stopped cleanly writes.
  */
 public final class AvailabilityTool {
@@ -39,13 +39,16 @@ public final class AvailabilityTool {
     static final String REJOIN_SEARCH_SECONDS = "rejoin_search_seconds";
     static final String GATEWAY_RETRIES = "gateway_retries";
     static final String DETECTION_SECONDS = "detection_seconds";
+    static final String STALE_RESPONSES = "stale_responses";
     static final String LOAD_GATEWAY = "n1";
+    static final String READY_MAX_LAG_VARIABLE = "TARANTINO_READY_MAX_LAG_SECONDS";
+    static final Duration DEFAULT_READY_MAX_LAG = Duration.ofSeconds(10);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AvailabilityTool.class);
     private static final int DONE = 0;
     private static final int REFUSED = 1;
     private static final int WRONG_USAGE = 2;
-    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries";
+    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries,stale_responses";
     private static final String SEPARATOR = ",";
     private static final String LINE_END = "\n";
     private static final double MILLISECONDS_PER_SECOND = 1000;
@@ -78,13 +81,17 @@ public final class AvailabilityTool {
         rejoinSearchSeconds(requests, fault).ifPresentOrElse(seconds -> append(summary, REJOIN_SEARCH_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
                 () -> LOGGER.warn("No worker of {} answered the load after the restore: no {}", fault.stoppedNodes(), REJOIN_SEARCH_SECONDS));
         RunNodes nodes = RunNodes.of(runDirectory);
-        new WorkFigures(WorkerTransition.of(runDirectory, nodes), fault).of(HeldWork.readFrom(runDirectory))
+        List<WorkerTransition> transitions = WorkerTransition.of(runDirectory, nodes);
+        new WorkFigures(transitions, fault).of(HeldWork.readFrom(runDirectory))
                 .forEach((metric, figure) -> append(summary, metric, configuration, figure));
+        StaleResponses stale = new StaleResponses(transitions, readyMaxLag(nodes));
+        Arrays.stream(Period.values()).forEach(period -> append(summary, STALE_RESPONSES, configuration + ",period=" + period.value(),
+                new Figure(inPeriod(requests, period, fault).stream().filter(stale).count(), PeriodFigures.REQUESTS)));
         Optional<GatewayLog> gateway = GatewayLog.read(runDirectory, LOAD_GATEWAY);
         gateway.ifPresentOrElse(log -> appendGatewayFigures(summary, configuration, requests, fault, log, nodes),
                 () -> LOGGER.warn("{} has no log of the gateway of {}: no {} and no {}", runDirectory, LOAD_GATEWAY, GATEWAY_RETRIES, DETECTION_SECONDS));
         Predicate<LoadRequest> retried = request -> gateway.map(log -> log.retried(request.requestId())).orElse(false);
-        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried);
+        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried, stale);
         LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
         return DONE;
     }
@@ -134,7 +141,15 @@ public final class AvailabilityTool {
         }
     }
 
-    private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault, Predicate<LoadRequest> retried) {
+    private static Duration readyMaxLag(RunNodes nodes) {
+        return nodes.processVariable(READY_MAX_LAG_VARIABLE).map(Long::parseLong).map(Duration::ofSeconds).orElseGet(() -> {
+            LOGGER.warn("No process of the run sets {}: stale answers are judged with its default, {}", READY_MAX_LAG_VARIABLE, DEFAULT_READY_MAX_LAG);
+            return DEFAULT_READY_MAX_LAG;
+        });
+    }
+
+    private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault, Predicate<LoadRequest> retried,
+                                      Predicate<LoadRequest> stale) {
         Stream<String> rows = seconds.stream().map(second -> Stream.of(second.second().toString(),
                         Period.of(second.second(), fault).value(),
                         String.valueOf(second.count(LoadRequest::answered)),
@@ -142,7 +157,8 @@ public final class AvailabilityTool {
                         String.valueOf(second.count(LoadRequest::timedOut)),
                         String.valueOf(second.count(request -> !request.sent())),
                         String.valueOf(second.count(LoadRequest::incorrect)),
-                        String.valueOf(second.count(retried)))
+                        String.valueOf(second.count(retried)),
+                        String.valueOf(second.count(stale)))
                 .collect(Collectors.joining(SEPARATOR)));
         try {
             Files.writeString(file, Stream.concat(Stream.of(TIMELINE_HEADER), rows).map(row -> row + LINE_END).collect(Collectors.joining()));

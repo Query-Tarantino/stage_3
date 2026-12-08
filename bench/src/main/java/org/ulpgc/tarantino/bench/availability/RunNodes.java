@@ -45,6 +45,14 @@ final class RunNodes {
         return Optional.ofNullable(nodes.get(node)).map(NodeManifest::address);
     }
 
+    /** The value of {@code TARANTINO_*} variable {@code name} in the first process of a node that sets it. */
+    Optional<String> processVariable(String name) {
+        return nodes.values().stream()
+                .flatMap(node -> Optional.ofNullable(node.processes()).orElse(Map.of()).values().stream())
+                .flatMap(process -> Optional.ofNullable(process.tarantinoVariables()).map(variables -> variables.get(name)).stream())
+                .findFirst();
+    }
+
     /** {@code at}, read on {@code node}'s clock, on the operator machine's clock. */
     Instant onOperator(String node, Instant at) {
         Optional<ClockOffset> offset = Optional.ofNullable(nodes.get(node))
