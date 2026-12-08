@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoFields;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -33,6 +34,8 @@ class MongoBookClaimsTest {
 
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 3;
+    private static final String WORKER_ID = "n1-w1";
+    private static final DownloadedDocument DOCUMENT = new DownloadedDocument(List.of("n1"), "3883cd162f1449db7e8fe731d35f3a52d0913fab023b94030885fb651cef3fe0", 30);
     private static final Instant OLD_ENQUEUED_AT = Instant.parse("2026-10-21T10:00:00Z");
     private static final Instant OLD_LEASE_UNTIL = Instant.parse("2026-10-21T10:01:00Z");
 
@@ -50,6 +53,7 @@ class MongoBookClaimsTest {
         Document state = state();
         assertEquals(BookStatus.DOWNLOADING.name(), state.getString(MongoFields.STATUS));
         assertEquals(1, state.getInteger(MongoFields.ATTEMPTS));
+        assertEquals(WORKER_ID, state.getString(MongoFields.OWNER));
         assertNotNull(state.getDate(MongoFields.LEASE_UNTIL));
     }
 
@@ -71,7 +75,7 @@ class MongoBookClaimsTest {
         MongoBookClaims claims = claims();
         new BookStates(database()).create(1342);
         String claimId = claims.claim(1342).orElseThrow();
-        claims.finish(1342, claimId);
+        claims.finish(1342, claimId, DOCUMENT);
 
         assertFalse(claims.renew(1342, claimId));
         assertFalse(state().containsKey(MongoFields.LEASE_UNTIL));
@@ -83,15 +87,19 @@ class MongoBookClaimsTest {
         new BookStates(database()).create(1342);
         String claimId = claims.claim(1342).orElseThrow();
 
-        List<Boolean> outcomes = TwoAtOnce.call(() -> claims.finish(1342, claimId));
+        List<Boolean> outcomes = TwoAtOnce.call(() -> claims.finish(1342, claimId, DOCUMENT));
 
         assertEquals(1, outcomes.stream().filter(Boolean::booleanValue).count());
         Document state = state();
         assertEquals(BookStatus.DOWNLOADED.name(), state.getString(MongoFields.STATUS));
         assertNotNull(state.getDate(MongoFields.DOWNLOADED_AT));
+        assertEquals(List.of("n1"), state.getList(MongoFields.LOCATIONS, String.class));
+        assertEquals(DOCUMENT.sha256(), state.getString(MongoFields.SHA256));
+        assertEquals(30, state.getInteger(MongoFields.BYTES));
         assertTrue(state.containsKey(MongoFields.LAST_ERROR));
         assertNull(state.get(MongoFields.LAST_ERROR));
         assertFalse(state.containsKey(MongoFields.CLAIM_ID));
+        assertFalse(state.containsKey(MongoFields.OWNER));
         assertFalse(state.containsKey(MongoFields.LEASE_UNTIL));
     }
 
@@ -101,7 +109,7 @@ class MongoBookClaimsTest {
         new BookStates(database()).create(1342);
         claims.claim(1342);
 
-        assertFalse(claims.finish(1342, "another-claim"));
+        assertFalse(claims.finish(1342, "another-claim", DOCUMENT));
         assertEquals(BookStatus.DOWNLOADING.name(), state().getString(MongoFields.STATUS));
     }
 
@@ -118,6 +126,7 @@ class MongoBookClaimsTest {
         assertEquals(BookErrorCode.NETWORK_ERROR.name(), state.getString(MongoFields.LAST_ERROR));
         assertTrue(state.getDate(MongoFields.ENQUEUED_AT).toInstant().isAfter(OLD_ENQUEUED_AT));
         assertFalse(state.containsKey(MongoFields.CLAIM_ID));
+        assertFalse(state.containsKey(MongoFields.OWNER));
         assertFalse(state.containsKey(MongoFields.LEASE_UNTIL));
     }
 
@@ -133,7 +142,7 @@ class MongoBookClaimsTest {
 
     @Test
     void failsARetryableErrorOnceTheAttemptsAreUsed() {
-        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, 1);
+        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, 1, WORKER_ID);
         String claimId = claimedWithAnOldEnqueuedAt(claims);
 
         assertEquals(Optional.of(BookStatus.FAILED), claims.fail(1342, claimId, BookErrorCode.STORAGE_ERROR));
@@ -167,7 +176,7 @@ class MongoBookClaimsTest {
     }
 
     private MongoBookClaims claims() {
-        return new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS);
+        return new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID);
     }
 
     private Document state() {

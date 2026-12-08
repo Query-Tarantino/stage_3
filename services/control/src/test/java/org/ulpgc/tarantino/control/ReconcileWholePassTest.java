@@ -12,6 +12,7 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +56,7 @@ class ReconcileWholePassTest {
     private static final Duration EXPIRED = Duration.ofSeconds(-1);
     private static final Duration LONG_AGO = Duration.ofHours(-1);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration SHORT_REQUEUE = Duration.ofSeconds(2);
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -91,9 +94,22 @@ class ReconcileWholePassTest {
         assertEquals(BookStatus.DOWNLOADED.name(), status(84));
         assertEquals(BookStatus.PUBLISHED.name(), status(11));
         assertEquals(0, collection(MongoCollections.postings(1)).countDocuments());
-        assertEquals(List.of(2701), enqueued(MessagingContracts.BOOKS_TO_DOWNLOAD));
+        assertEquals(List.of(), enqueued(MessagingContracts.BOOKS_TO_DOWNLOAD));
         assertEquals(List.of(84), enqueued(MessagingContracts.BOOKS_TO_INDEX));
         assertTrue(reconcile.lastReconciliation().isPresent());
+    }
+
+    @Test
+    void requeuesALostMessageOnThePassOneRequeueIntervalAfterTheOneThatFoundItMissing() throws Exception {
+        ReconcileCommand reconcile = reconcileCommand(Map.of("TARANTINO_BATCH_TIMEOUT_SECONDS", "1",
+                "TARANTINO_REQUEUE_SECONDS", String.valueOf(SHORT_REQUEUE.toSeconds())));
+        queuedLongAgo(2701);
+
+        reconcile.execute();
+        Thread.sleep(SHORT_REQUEUE);
+        reconcile.execute();
+
+        assertEquals(List.of(2701), enqueued(MessagingContracts.BOOKS_TO_DOWNLOAD));
     }
 
     @Test
@@ -119,15 +135,21 @@ class ReconcileWholePassTest {
     }
 
     private ReconcileCommand reconcileCommand() throws IOException, InterruptedException {
+        return reconcileCommand(Map.of());
+    }
+
+    private ReconcileCommand reconcileCommand(Map<String, String> timings) throws IOException, InterruptedException {
         int port = freePort();
         member = Hazelcast.newHazelcastInstance(member(port));
-        TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_MONGO_URI", mongo.uri(),
-                "TARANTINO_HAZELCAST", "127.0.0.1:" + port, "TARANTINO_HAZELCAST_CLUSTER", CLUSTER), TarantinoService.CONTROL);
+        Map<String, String> variables = new HashMap<>(timings);
+        variables.putAll(Map.of("TARANTINO_MONGO_URI", mongo.uri(),
+                "TARANTINO_HAZELCAST", "127.0.0.1:" + port, "TARANTINO_HAZELCAST_CLUSTER", CLUSTER));
+        TarantinoConfig config = TarantinoConfig.from(variables, TarantinoService.CONTROL);
         connections = Connections.open(config);
         awaitConnected();
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         MongoIndexes.ensureStateIndexes(database());
-        return ControlFactory.reconcileCommand(config, connections);
+        return ControlFactory.reconcileCommand(config, connections, () -> true);
     }
 
     private void downloading(int bookId, int attempts) {

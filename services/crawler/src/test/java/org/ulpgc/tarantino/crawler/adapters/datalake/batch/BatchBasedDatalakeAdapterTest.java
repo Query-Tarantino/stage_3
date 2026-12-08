@@ -2,7 +2,9 @@ package org.ulpgc.tarantino.crawler.adapters.datalake.batch;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.common.datalake.DatalakePaths;
 import org.ulpgc.tarantino.crawler.model.book.BookText;
+import org.ulpgc.tarantino.crawler.model.book.StoredDocuments;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
@@ -27,12 +29,13 @@ class BatchBasedDatalakeAdapterTest {
     }
 
     @Test
-    void findsPathsOfStoredBooksOnly() {
+    void readsStoredBooksOnly() {
         DatalakeStorage datalake = new BatchBasedDatalakeAdapter(root);
-        StoredPaths stored = datalake.save(new BookText(5, "header", "body"));
+        BookText book = new BookText(5, "Título: Niño", "café");
+        datalake.save(book);
 
-        assertEquals(Optional.of(stored), datalake.pathsOf(5));
-        assertTrue(datalake.pathsOf(6).isEmpty());
+        assertEquals(Optional.of(book), datalake.read(5));
+        assertTrue(datalake.read(6).isEmpty());
     }
 
     @Test
@@ -40,6 +43,24 @@ class BatchBasedDatalakeAdapterTest {
         DatalakeStorage datalake = new BatchBasedDatalakeAdapter(root);
         Files.delete(datalake.save(new BookText(5, "header", "body")).header());
 
-        assertTrue(datalake.pathsOf(5).isEmpty());
+        assertTrue(datalake.read(5).isEmpty());
+    }
+
+    @Test
+    void countsTheBooksItHoldsWithBothFilesAndTheirBytes() throws IOException {
+        BatchBasedDatalakeAdapter datalake = new BatchBasedDatalakeAdapter(root);
+        BookText first = new BookText(5, "Título: Niño", "café");
+        BookText second = new BookText(64317, "header", "body");
+        datalake.save(first);
+        datalake.save(second);
+        Files.delete(datalake.save(new BookText(7, "header", "body")).body());
+        Files.writeString(DatalakePaths.temporary(root.resolve("0/8.header.txt")), "header");
+
+        assertEquals(new StoredDocuments(2, first.bytes() + second.bytes()), datalake.stored());
+    }
+
+    @Test
+    void holdsNothingBeforeItsFirstBook() {
+        assertEquals(StoredDocuments.NONE, new BatchBasedDatalakeAdapter(root.resolve("datalake")).stored());
     }
 }
