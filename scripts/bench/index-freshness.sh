@@ -67,7 +67,9 @@ require_inputs() {
 }
 
 operational_gateway() {
-    (source "$INVENTORY" && echo "http://${TARANTINO_ADDRESS_n1:?}:$OPERATIONAL_PORT")
+    local address
+    address=$(sed -n 's/^TARANTINO_ADDRESS_n1=//p' "$INVENTORY" | tail -n 1 | tr -d "\"'\r")
+    [[ -n $address ]] && echo "http://$address:$OPERATIONAL_PORT"
 }
 
 measure() {
