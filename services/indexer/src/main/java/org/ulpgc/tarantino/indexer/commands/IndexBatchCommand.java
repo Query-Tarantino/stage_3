@@ -11,6 +11,8 @@ import org.ulpgc.tarantino.common.operations.Lease;
 import org.ulpgc.tarantino.common.operations.Transition;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
+import org.ulpgc.tarantino.indexer.model.book.BookLookup;
 import org.ulpgc.tarantino.indexer.model.book.ParsedBook;
 import org.ulpgc.tarantino.indexer.model.terms.BatchPostings;
 import org.ulpgc.tarantino.indexer.model.terms.TermPostings;
@@ -30,16 +32,16 @@ import java.util.stream.Gatherers;
 
 /**
  * Indexes one batch (SPEC §5.1): opens it in the write generation, claims its books, writes their metadata and
- * postings and publishes it. Until it is published nothing it wrote is visible; if its lease is lost first, it marks
- * no book and announces nothing, and {@code control} abandons it. The postings go in {@code bulkWrite}s of
- * {@value #POSTINGS_PER_WRITE} terms, so a crash between two of them leaves the batch half-written. It stops at the
- * indexer's crash points of SPEC §8. A heartbeat renews the batch's lease while it is open; once the lease is lost, it
- * writes nothing else and does not publish.
+ * postings through the design's {@link IndexWriter} and publishes it with the terms and postings it wrote. Until it is
+ * published nothing it wrote is visible; if its lease is lost first, it marks no book and announces nothing, and
+ * {@code control} abandons it. The postings go in chunks of {@value #POSTINGS_PER_WRITE} terms, so a crash between two of
+ * them leaves the batch half-written in either design. It stops at the indexer's crash points of SPEC §8.2. A heartbeat
+ * renews the batch's lease while it is open; once the lease is lost, it writes nothing else and does not publish.
  */
 public class IndexBatchCommand {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(IndexBatchCommand.class);
-    /** Terms per postings {@code bulkWrite}, which the batch-writing benchmark also uses. */
+    /** Terms per postings write, which the batch-writing benchmark also uses. */
     public static final int POSTINGS_PER_WRITE = 1_000;
 
     private final BatchStore batches;
@@ -95,20 +97,34 @@ public class IndexBatchCommand {
             LOGGER.info("Batch {} has no books to index; it is left to expire", batch.batchId());
             return;
         }
-        boolean written = write(batch, parsed, lease);
-        if (!written || lease.lost()) {
+        Optional<BatchCounts> written = write(batch, parsed, lease);
+        if (written.isEmpty() || lease.lost()) {
             LOGGER.warn("Batch {} lost its lease while writing; control abandons it", batch.batchId());
             return;
         }
-        publish(batch, parsed.stream().map(book -> book.metadata().bookId()).toList());
+        publish(batch, parsed.stream().map(book -> book.metadata().bookId()).toList(), written.get());
     }
 
+    /** A book that cannot be read now leaves the batch as unavailable, and one that is gone fails (SPEC §4.6). */
     private Optional<ParsedBook> parse(Batch batch, int bookId, Lease lease) {
-        Optional<ParsedBook> book = reader.read(bookId);
-        if (book.isEmpty()) {
-            failAtIndexing(batch, bookId, lease);
+        return switch (reader.find(bookId)) {
+            case BookLookup.Found found -> Optional.of(reader.parse(found.text()));
+            case BookLookup.Unavailable _ -> {
+                releaseUnreadable(batch, bookId, lease);
+                yield Optional.empty();
+            }
+            case BookLookup.Lost _ -> {
+                failAtIndexing(batch, bookId, lease);
+                yield Optional.empty();
+            }
+        };
+    }
+
+    /** Only while the batch keeps its lease: once it is lost, the job writes nothing else (SPEC §5.1). */
+    private void releaseUnreadable(Batch batch, int bookId, Lease lease) {
+        if (!lease.lost() && batches.releaseUnreadable(batch, bookId)) {
+            log.write(Transition.book(bookId, BookStatus.INDEXING, BookStatus.DOWNLOADED).inBatch(batch.batchId(), batch.generation()));
         }
-        return book;
     }
 
     /** Only while the batch keeps its lease: once it is lost, the job writes nothing else (SPEC §5.1). */
@@ -118,37 +134,34 @@ public class IndexBatchCommand {
         }
     }
 
-    /** Writes the batch's metadata and postings; false as soon as its lease is lost before one of the writes. */
-    private boolean write(Batch batch, List<ParsedBook> books, Lease lease) {
+    /** Writes the batch's metadata and postings and counts what it wrote; empty as soon as its lease is lost before one of the writes. */
+    private Optional<BatchCounts> write(Batch batch, List<ParsedBook> books, Lease lease) {
         if (lease.lost()) {
-            return false;
+            return Optional.empty();
         }
         writer.writeMetadata(batch.generation(), books.stream().map(ParsedBook::metadata).toList());
-        List<List<TermPostings>> postingsChunks = BatchPostings.of(books.stream()
-                        .collect(Collectors.toMap(book -> book.metadata().bookId(), ParsedBook::frequencies)))
-                .stream()
-                .gather(Gatherers.windowFixed(POSTINGS_PER_WRITE))
-                .toList();
-        for (List<TermPostings> chunk : postingsChunks) {
+        List<TermPostings> postings = BatchPostings.of(books.stream()
+                .collect(Collectors.toMap(book -> book.metadata().bookId(), ParsedBook::frequencies)));
+        for (List<TermPostings> chunk : postings.stream().gather(Gatherers.windowFixed(POSTINGS_PER_WRITE)).toList()) {
             if (lease.lost()) {
-                return false;
+                return Optional.empty();
             }
             writer.writePostings(batch, chunk);
-            crashPoints.hit(CrashPoint.DURING_BATCH_WRITE);
+            crashPoints.hit(CrashPoint.INDEXER_DURING_BATCH_WRITE);
         }
-        return true;
+        return Optional.of(BatchCounts.of(postings));
     }
 
-    private void publish(Batch batch, List<Integer> bookIds) {
-        Optional<Instant> publishedAt = batches.publish(batch, bookIds);
+    private void publish(Batch batch, List<Integer> bookIds, BatchCounts counts) {
+        Optional<Instant> publishedAt = batches.publish(batch, bookIds, counts);
         if (publishedAt.isEmpty()) {
             LOGGER.warn("Batch {} lost its lease before publishing; control abandons it", batch.batchId());
             return;
         }
         log.write(Transition.batch(batch.batchId(), BatchStatus.WRITING, BatchStatus.PUBLISHED, batch.generation()));
-        crashPoints.hit(CrashPoint.AFTER_PUBLISH);
+        crashPoints.hit(CrashPoint.INDEXER_AFTER_PUBLISH);
         markPublished(batch, bookIds);
-        crashPoints.hit(CrashPoint.AFTER_MARK);
+        crashPoints.hit(CrashPoint.INDEXER_AFTER_MARK);
         announcer.announce(new BatchPublished(batch.batchId(), batch.generation(), bookIds.size(), publishedAt.get()));
     }
 

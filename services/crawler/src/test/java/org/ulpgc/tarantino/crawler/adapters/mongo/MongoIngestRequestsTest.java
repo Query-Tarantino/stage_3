@@ -28,6 +28,7 @@ class MongoIngestRequestsTest {
 
     private static final Duration LEASE = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 3;
+    private static final String WORKER_ID = "n1-w1";
     private static final Instant OLD_ENQUEUED_AT = Instant.parse("2026-10-21T10:00:00Z");
 
     @RegisterExtension
@@ -60,7 +61,7 @@ class MongoIngestRequestsTest {
 
     private void failedWithAnOldEnqueuedAt(MongoIngestRequests requests) {
         requests.create(1342);
-        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS);
+        MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS, WORKER_ID);
         claims.fail(1342, claims.claim(1342).orElseThrow(), BookErrorCode.NOT_FOUND);
         database().getCollection(MongoCollections.BOOK_STATES)
                 .updateOne(Filters.eq(MongoFields.ID, 1342), Updates.set(MongoFields.ENQUEUED_AT, Date.from(OLD_ENQUEUED_AT)));

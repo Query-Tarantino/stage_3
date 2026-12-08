@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.BookTask;
 
 import java.io.IOException;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class TarantinoServerTest {
 
@@ -45,6 +47,18 @@ class TarantinoServerTest {
 
         assertEquals(503, response.statusCode());
         assertEquals("{\"status\":\"DOWN\",\"down\":[\"mongo\",\"snapshot\"]}", response.body());
+    }
+
+    @Test
+    void tellsTheTimeOfItsProcess() throws IOException, InterruptedException {
+        app = TarantinoServer.start(config(Map.of()), List.of(), NO_ROUTES);
+        Instant before = Instant.now();
+
+        HttpResponse<String> response = get(ProcessTime.PATH);
+
+        assertEquals(200, response.statusCode());
+        Instant now = TarantinoJson.read(response.body(), ProcessTime.class).now();
+        assertFalse(now.isBefore(before) || now.isAfter(Instant.now()));
     }
 
     @Test

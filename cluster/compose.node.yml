@@ -1,0 +1,115 @@
+x-process: &process
+  network_mode: host
+  pull_policy: never
+  restart: "no"
+
+x-node-environment: &node-environment
+  - ../../node.env
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 5s
+  timeout: 5s
+  retries: 12
+  start_period: 10s
+
+x-jvm: &jvm
+  <<: *process
+  env_file: *node-environment
+  stop_grace_period: 30s
+
+x-worker: &worker
+  <<: *jvm
+  image: querytarantino/tarantino-worker:${IMAGE_TAG:?IMAGE_TAG is the commit of the images}
+  volumes:
+    - datalake:/data/datalake
+    - ../workload:/app/workload:ro
+    - mirror:/data/mirror:ro
+
+x-worker-environment: &worker-environment
+  TARANTINO_DATALAKE: /data/datalake
+  TARANTINO_WORKLOAD: /app/workload
+  TARANTINO_MIRROR: /data/mirror
+  TARANTINO_CONSUL: http://127.0.0.1:8500
+  JAVA_TOOL_OPTIONS: -Xmx${TARANTINO_WORKER_HEAP:?TARANTINO_WORKER_HEAP comes from cluster/resources.env} -XX:+ExitOnOutOfMemoryError
+
+services:
+  worker:
+    <<: *worker
+    profiles: [worker]
+    environment:
+      <<: *worker-environment
+      TARANTINO_PORT: "7000"
+      TARANTINO_HAZELCAST_PORT: "5701"
+      TARANTINO_WORKER_ID: ${TARANTINO_NODE:?TARANTINO_NODE names the node}-w1
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-fsS", "http://localhost:7000/health"]
+
+  worker2:
+    <<: *worker
+    profiles: [worker2]
+    environment:
+      <<: *worker-environment
+      TARANTINO_PORT: "7010"
+      TARANTINO_HAZELCAST_PORT: "5702"
+      TARANTINO_WORKER_ID: ${TARANTINO_NODE:?TARANTINO_NODE names the node}-w2
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-fsS", "http://localhost:7010/health"]
+
+  control:
+    <<: *jvm
+    image: querytarantino/tarantino-control:${IMAGE_TAG:?IMAGE_TAG is the commit of the images}
+    profiles: [control]
+    environment:
+      TARANTINO_PORT: "7004"
+      TARANTINO_WORKLOAD: /app/workload
+      TARANTINO_MIRROR: /data/mirror
+      TARANTINO_CONSUL: http://127.0.0.1:8500
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:+ExitOnOutOfMemoryError
+    volumes:
+      - ../workload:/app/workload:ro
+      - mirror:/data/mirror:ro
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-fsS", "http://localhost:7004/health"]
+
+  mongo:
+    <<: *process
+    image: mongo:7.0.48
+    profiles: [mongo]
+    env_file: *node-environment
+    command: ["--replSet", "tarantino-rs", "--bind_ip_all", "--port", "27017"]
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo:/etc/tarantino/mongo:ro
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+
+  consul:
+    <<: *process
+    image: hashicorp/consul:1.22.5
+    profiles: [consul-server, consul-client]
+    env_file: *node-environment
+    entrypoint: ["/bin/sh", "/consul/config/start-consul.sh"]
+    volumes:
+      - ./consul:/consul/config:ro
+      - consul-data:/consul/data
+
+  gateway:
+    <<: *process
+    image: querytarantino/tarantino-gateway:${IMAGE_TAG:?IMAGE_TAG is the commit of the images}
+    profiles: [gateway]
+    env_file: *node-environment
+
+volumes:
+  datalake:
+    name: datalake
+  mongo-data:
+    name: mongo-data
+  consul-data:
+    name: consul-data
+  mirror:
+    name: mirror
+    external: true

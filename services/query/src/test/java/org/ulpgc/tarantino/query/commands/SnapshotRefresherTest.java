@@ -1,6 +1,8 @@
 package org.ulpgc.tarantino.query.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.model.IndexVersion;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot;
@@ -24,7 +26,9 @@ class SnapshotRefresherTest {
     private static final MetadataReader NO_METADATA = (generation, bookIds) -> List.of();
 
     private final FakeBatches batches = new FakeBatches();
-    private final SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA);
+    private static final SnapshotLog SNAPSHOT_LOG = new SnapshotLog(new WorkerIdentity("n1-w1", "n1"));
+
+    private final SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, SNAPSHOT_LOG);
 
     @Test
     void hasNoSnapshotUntilItsFirstRefresh() {
@@ -63,7 +67,7 @@ class SnapshotRefresherTest {
                         84, new BookFilter(List.of("en", "de"), 1818));
             }
         };
-        SnapshotRefresher customRefresher = new SnapshotRefresher(batches, metadata);
+        SnapshotRefresher customRefresher = new SnapshotRefresher(batches, metadata, SNAPSHOT_LOG);
         batches.publish(1, "a", List.of(1342, 84));
 
         customRefresher.refresh();
@@ -92,10 +96,10 @@ class SnapshotRefresherTest {
     @Test
     void logsEachBatchOnceWhenItEntersTheSnapshotAndAllOfANewGeneration() {
         List<String> logged = new ArrayList<>();
-        SnapshotRefresher logging = new SnapshotRefresher(batches, NO_METADATA, new SnapshotLog() {
+        SnapshotRefresher logging = new SnapshotRefresher(batches, NO_METADATA, new SnapshotLog(new WorkerIdentity("n1-w1", "n1")) {
             @Override
-            public void write(String batchId, int generation) {
-                logged.add(batchId + "@" + generation);
+            public void write(String batchId, int generation, String indexVersion, long loadMillis) {
+                logged.add(batchId + "@" + indexVersion);
             }
         });
         batches.publish(1, "a", List.of(1342));
@@ -107,7 +111,8 @@ class SnapshotRefresherTest {
 
         logging.refresh();
 
-        assertEquals(List.of("a@1", "b@2", "c@2"), logged);
+        String secondGeneration = IndexVersion.of(2, List.of("b", "c"));
+        assertEquals(List.of("a@" + IndexVersion.of(1, List.of("a")), "b@" + secondGeneration, "c@" + secondGeneration), logged);
     }
 
     @Test
