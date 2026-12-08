@@ -86,7 +86,7 @@ public class RepairDocumentsCommand {
     private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target) {
         for (WorkerAddress holder : holders) {
             ReplicationOutcome outcome = replicator.replicate(holder, bookId, target);
-            if (outcome != ReplicationOutcome.NOT_HELD) {
+            if (outcome == ReplicationOutcome.COPIED || outcome == ReplicationOutcome.TARGET_WITHOUT_WORKER) {
                 return outcome;
             }
         }

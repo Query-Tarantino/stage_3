@@ -12,6 +12,9 @@ public enum ReplicationOutcome {
     /** {@code 404}: this worker's node does not hold the book, so another node that holds it is asked. */
     NOT_HELD,
 
-    /** {@code 503}, no answer in time or anything else: the repair tries again on its next pass. */
+    /**
+     * {@code 503}, no answer in time or anything else: another node that holds the book is asked, and if none copies it,
+     * the repair tries again on its next pass.
+     */
     UNAVAILABLE
 }
