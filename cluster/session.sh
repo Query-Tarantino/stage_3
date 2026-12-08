@@ -67,7 +67,7 @@ clone() {
     lib=$(curl -fsSL "$RAW_URL/$commit/cluster/lib.sh") || fail "GitHub has no cluster/lib.sh at $commit"
     source /dev/stdin <<< "$lib"
     if [[ -d $CLONE ]]; then
-        [[ $(repository_commit "$CLONE") == "$commit" ]] || fail "$CLONE holds another commit; remove it to start a session at $commit"
+        [[ $(repository_commit "$CLONE" 2>/dev/null) == "$commit" ]] || fail "$CLONE holds another commit; remove it to start a session at $commit"
         return
     fi
     echo "Cloning $commit into $CLONE"
