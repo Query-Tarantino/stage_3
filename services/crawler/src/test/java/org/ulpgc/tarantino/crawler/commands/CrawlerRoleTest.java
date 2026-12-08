@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -94,6 +95,26 @@ class CrawlerRoleTest {
         assertTrue(threads.isEmpty());
     }
 
+    @Test
+    void isStoppedOnlyOnceTheThreadsItStartedExitWhenAnotherCannotStart() throws InterruptedException {
+        CountDownLatch release = new CountDownLatch(1);
+        CrawlerRole role = new CrawlerRole(() -> heldWorker(release), PARALLEL, (name, worker) -> {
+            if (!threads.isEmpty()) {
+                throw new IllegalStateException("No thread for " + name);
+            }
+            return thread(name, worker);
+        });
+
+        assertThrows(IllegalStateException.class, role::start);
+        assertEquals(RoleState.STOPPING, role.state());
+
+        release.countDown();
+        joinAll();
+
+        assertEquals(RoleState.STOPPED, role.state());
+        assertEquals(1, threads.size());
+    }
+
     private CrawlerRole role() {
         return new CrawlerRole(CrawlerRoleTest::idleWorker, PARALLEL, this::thread);
     }
@@ -111,15 +132,25 @@ class CrawlerRoleTest {
     }
 
     private static DownloadWorker idleWorker() {
-        DownloadQueue empty = wait -> {
+        return workerOn(wait -> {
             Thread.sleep(EMPTY_QUEUE_WAIT);
             return Optional.empty();
-        };
+        });
+    }
+
+    private static DownloadWorker heldWorker(CountDownLatch release) {
+        return workerOn(wait -> {
+            release.await();
+            return Optional.empty();
+        });
+    }
+
+    private static DownloadWorker workerOn(DownloadQueue queue) {
         DownloadBookCommand neverUsed = new DownloadBookCommand(null, null, null, task -> {
         }, task -> {
         }, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC(), point -> {
         }, renewal -> null);
-        return new DownloadWorker(empty, neverUsed, point -> {
+        return new DownloadWorker(queue, neverUsed, point -> {
         });
     }
 }
