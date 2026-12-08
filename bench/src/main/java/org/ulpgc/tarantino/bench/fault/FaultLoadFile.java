@@ -26,6 +26,7 @@ import java.util.zip.GZIPInputStream;
 public final class FaultLoadFile {
 
     public static final Path FILE = Path.of("load", "fault-load.csv.gz");
+    static final Path LIVE_FILE = Path.of("load", "fault-load.csv");
 
     private static final String SCHEDULED_AT_COLUMN = "scheduled_at";
     private static final String STARTED_AT_COLUMN = "started_at";
@@ -38,6 +39,7 @@ public final class FaultLoadFile {
     private static final String PROBE_COLUMN = "probe";
     private static final String SEPARATOR = ",";
     private static final int KEEP_EMPTY_FIELDS = -1;
+    private static final String LINE_END = "\n";
 
     private FaultLoadFile() {
     }
@@ -49,17 +51,40 @@ public final class FaultLoadFile {
     public static List<LoadRequest> read(Path runDirectory) {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
                 new GZIPInputStream(Files.newInputStream(runDirectory.resolve(FILE))), StandardCharsets.UTF_8))) {
-            List<String> header = List.of(lines.readLine().split(SEPARATOR));
-            Map<String, Integer> columns = IntStream.range(0, header.size()).boxed()
-                    .collect(Collectors.toMap(header::get, Function.identity()));
-            return lines.lines()
-                    .filter(line -> !line.isBlank())
-                    .map(line -> request(columns, line.split(SEPARATOR, KEEP_EMPTY_FIELDS)))
-                    .sorted(Comparator.comparing(LoadRequest::scheduledAt))
-                    .toList();
+            return requests(lines.lines().toList());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * The rows the load has written so far to {@code load/fault-load.csv} (SPEC §8.4), without a last line it is still
+     * writing; none before it has written its header.
+     */
+    static List<LoadRequest> readLive(Path runDirectory) {
+        Path file = runDirectory.resolve(LIVE_FILE);
+        if (!Files.isRegularFile(file)) {
+            return List.of();
+        }
+        try {
+            String text = Files.readString(file);
+            List<String> lines = text.substring(0, text.lastIndexOf(LINE_END) + 1).lines().toList();
+            return lines.isEmpty() ? List.of() : requests(lines);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<LoadRequest> requests(List<String> lines) {
+        List<String> header = List.of(lines.getFirst().split(SEPARATOR));
+        Map<String, Integer> columns = IntStream.range(0, header.size()).boxed()
+                .collect(Collectors.toMap(header::get, Function.identity()));
+        return lines.stream()
+                .skip(1)
+                .filter(line -> !line.isBlank())
+                .map(line -> request(columns, line.split(SEPARATOR, KEEP_EMPTY_FIELDS)))
+                .sorted(Comparator.comparing(LoadRequest::scheduledAt))
+                .toList();
     }
 
     private static LoadRequest request(Map<String, Integer> columns, String[] fields) {
