@@ -17,6 +17,7 @@ import java.util.Set;
  * and {@code bench fault <run dir> failed|restored|recovered} (SPEC §9): writes {@code fault.json} at step 1 of a fault
  * run, then each instant of §8.4 once, in order, so a result is never overwritten. {@code recovered} polls the declared
  * recovery condition and writes the first instant it held, or leaves {@code recovered_at} {@code null} and fails.
+ * {@code baseline} waits for the healthy baseline of step 1 and writes nothing.
  */
 public final class FaultTool {
 
@@ -24,25 +25,28 @@ public final class FaultTool {
     private static final int DONE = 0;
     private static final int REFUSED = 1;
     private static final int NOT_RECOVERED = 1;
+    private static final int NO_BASELINE = 1;
     private static final int WRONG_USAGE = 2;
     private static final String START = "start";
+    private static final String BASELINE = "baseline";
     private static final int START_ARGUMENTS = 8;
     private static final int INSTANT_ARGUMENTS = 2;
     private static final Set<String> DESIGNS = Set.of("local", "grid");
     private static final Set<String> FAILURE_KINDS = Set.of("stop", "pause");
     private static final Map<String, Boolean> TOLERANCES = Map.of("yes", true, "no", false);
     private static final String USAGE = "Usage: bench fault <run dir> start <scenario> <local|grid> <configuration> <stop|pause> <yes|no> <node>..."
-            + " | bench fault <run dir> failed|restored|recovered";
+            + " | bench fault <run dir> baseline|failed|restored|recovered";
 
     private FaultTool() {
     }
 
     public static int run(List<String> args) {
         Clock clock = Clock.systemUTC();
-        return run(args, clock, new ClusterRecovery(System.getenv(), clock));
+        ClusterRecovery cluster = new ClusterRecovery(System.getenv(), clock);
+        return run(args, clock, cluster, cluster);
     }
 
-    static int run(List<String> args, Clock clock, Recovery recovery) {
+    static int run(List<String> args, Clock clock, Recovery recovery, Baseline baseline) {
         if (args.size() < INSTANT_ARGUMENTS) {
             return wrongUsage();
         }
@@ -50,6 +54,9 @@ public final class FaultTool {
         String command = args.get(1);
         if (command.equals(START)) {
             return start(runDirectory, args);
+        }
+        if (command.equals(BASELINE) && args.size() == INSTANT_ARGUMENTS) {
+            return waitForBaseline(runDirectory, clock, baseline);
         }
         Optional<FaultInstant> instant = FaultInstant.named(command);
         if (args.size() != INSTANT_ARGUMENTS || instant.isEmpty()) {
@@ -70,6 +77,16 @@ public final class FaultTool {
         FaultRun.started(args.get(2), args.get(3), args.get(4), args.subList(START_ARGUMENTS - 1, args.size()), args.get(5),
                 TOLERANCES.get(args.get(6))).writeTo(runDirectory);
         LOGGER.info("Started {} in {}", FaultRun.FILE_NAME, runDirectory);
+        return DONE;
+    }
+
+    private static int waitForBaseline(Path runDirectory, Clock clock, Baseline baseline) {
+        FaultRun.read(runDirectory);
+        if (!baseline.reachedFrom(clock.instant())) {
+            LOGGER.error("{} never reached its healthy baseline: the run stops here and does not count", runDirectory);
+            return NO_BASELINE;
+        }
+        LOGGER.info("{} reached its healthy baseline", runDirectory);
         return DONE;
     }
 

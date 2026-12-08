@@ -92,9 +92,9 @@ class ClusterConditionsTest {
         state(11, BookStatus.PUBLISHED);
         state(84, BookStatus.PUBLISHED);
         state(1342, BookStatus.INDEXING);
-        PublishedTranches tranches = new PublishedTranches(MongoDatabases.database(mongo.uri()), PublishedTranches.bookIdsOf(workload));
+        PublishedTranches tranches = new PublishedTranches(MongoDatabases.database(mongo.uri()), PublishedTranches.bookIdsOf(workload, PublishedTranches.BOTH_TRANCHES));
 
-        assertEquals(Optional.of("2 of the 3 books of both tranches are PUBLISHED"), tranches.unmetAt(NOW));
+        assertEquals(Optional.of("2 of the 3 books of the tranches are PUBLISHED"), tranches.unmetAt(NOW));
     }
 
     private void state(int bookId, BookStatus status) {

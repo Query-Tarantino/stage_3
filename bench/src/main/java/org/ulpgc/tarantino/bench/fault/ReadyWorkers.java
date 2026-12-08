@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Every alive worker is ready on the same index version, the one {@code GET /index/status} reports (SPEC §8.4, step 6).
- * A fault run keeps every role at its default, so these are the alive workers with the role {@code query}.
+ * Every alive worker with the role {@code query} is ready on the same index version, the one {@code GET /index/status}
+ * reports (SPEC §8.4, steps 1 and 6).
  */
 record ReadyWorkers(OperationsApi operations) implements RecoveryCondition {
 
