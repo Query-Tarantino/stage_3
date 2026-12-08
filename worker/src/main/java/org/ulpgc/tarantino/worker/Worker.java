@@ -70,7 +70,8 @@ public final class Worker implements AutoCloseable {
                 member::instance);
         QueryRole query = QueryFactory.role(config, connections);
         PlacementRoutes placement = new PlacementRoutes(config.identity(), config.indexDesign().variableValue(),
-                IndexerFactory.gridStorage(config, connections), CrawlerFactory.storedDocuments(config), Runtime.getRuntime());
+                IndexerFactory.gridStorage(config, connections), CrawlerFactory.storedDocuments(config),
+                QueryFactory.placement(query), QueryFactory.termPlacement(config, connections), Runtime.getRuntime());
         Javalin app = Startup.start(config, connections, List.of(),
                 CrawlerFactory.routes(config, connections)
                         .andThen(IndexerFactory.routes(config, connections))
