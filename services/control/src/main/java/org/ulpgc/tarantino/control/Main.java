@@ -9,7 +9,7 @@ import org.ulpgc.tarantino.common.operations.LeaderLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
-import org.ulpgc.tarantino.control.adapters.consul.ConsulControlRegistration;
+import org.ulpgc.tarantino.control.adapters.consul.ConsulControlRegistration;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
