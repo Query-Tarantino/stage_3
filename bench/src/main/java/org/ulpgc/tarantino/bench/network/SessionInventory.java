@@ -1,13 +1,11 @@
 package org.ulpgc.tarantino.bench.network;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
+import org.ulpgc.tarantino.bench.run.EnvFile;
+
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * The nodes of a session as {@code cluster/inventory.env} lists them (SPEC §2.4): {@code TARANTINO_NODES}, the names in
@@ -19,30 +17,21 @@ public record SessionInventory(List<Node> nodes) {
 
     private static final String NODES = "TARANTINO_NODES";
     private static final String ADDRESS_PREFIX = "TARANTINO_ADDRESS_";
-    private static final String ASSIGNMENT = "=";
-    private static final String COMMENT = "#";
     private static final String NAME_SEPARATORS = "[\\s,]+";
-    private static final String QUOTES = "^[\"']|[\"']$";
 
     /** One node of the session, by its name and its lab address. */
     public record Node(String name, String address) {
     }
 
     public static SessionInventory read(Path file) {
-        try {
-            return parse(Files.readAllLines(file));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return of(EnvFile.read(file));
     }
 
     static SessionInventory parse(List<String> lines) {
-        Map<String, String> variables = lines.stream()
-                .map(String::strip)
-                .filter(line -> line.contains(ASSIGNMENT) && !line.startsWith(COMMENT))
-                .collect(Collectors.toMap(line -> line.substring(0, line.indexOf(ASSIGNMENT)).strip(),
-                        line -> line.substring(line.indexOf(ASSIGNMENT) + 1).strip().replaceAll(QUOTES, ""),
-                        (first, last) -> last));
+        return of(EnvFile.parse(lines));
+    }
+
+    private static SessionInventory of(Map<String, String> variables) {
         String names = required(variables, NODES);
         return new SessionInventory(Arrays.stream(names.split(NAME_SEPARATORS))
                 .filter(name -> !name.isEmpty())

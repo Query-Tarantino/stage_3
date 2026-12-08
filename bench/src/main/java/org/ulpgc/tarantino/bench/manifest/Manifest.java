@@ -13,21 +13,24 @@ import java.util.stream.Stream;
 
 /**
  * The {@code manifest.json} of a run (SPEC §9); {@code end} stays {@code null} until the run finishes, and
- * {@code trials} stays empty in a run without trials.
+ * {@code trials} stays empty in a run without trials. On the development stack {@code docker} and {@code services}
+ * describe this machine's stack, and {@code session} is {@code null} and {@code nodes} empty; on the lab {@code host}
+ * is the operator machine, {@code docker} is {@code null} and {@code services} empty, and every node is in
+ * {@code nodes}.
  */
 public record Manifest(String runId, GitState git, List<String> command, Instant start, Instant end, HostInfo host,
-                       DockerState docker, Map<String, ServiceConfiguration> services, int clientConcurrency,
-                       List<Trial> trials) {
+                       DockerState docker, Map<String, ServiceConfiguration> services, LabSession session,
+                       List<NodeManifest> nodes, int clientConcurrency, List<Trial> trials) {
 
     public static final String FILE_NAME = "manifest.json";
 
     public Manifest withEnd(Instant end) {
-        return new Manifest(runId, git, command, start, end, host, docker, services, clientConcurrency, trials);
+        return new Manifest(runId, git, command, start, end, host, docker, services, session, nodes, clientConcurrency, trials);
     }
 
     public Manifest withTrial(Trial trial) {
         List<Trial> withNext = Stream.concat(trials.stream(), Stream.of(trial)).toList();
-        return new Manifest(runId, git, command, start, end, host, docker, services, clientConcurrency, withNext);
+        return new Manifest(runId, git, command, start, end, host, docker, services, session, nodes, clientConcurrency, withNext);
     }
 
     public static Manifest readFrom(Path runDirectory) {

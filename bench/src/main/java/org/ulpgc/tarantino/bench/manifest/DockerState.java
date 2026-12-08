@@ -7,18 +7,29 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.stream.StreamSupport;
 
-/** The Docker version and the resources it gives the containers (SPEC §9), from {@code docker info}. */
-public record DockerState(String version, String operatingSystem, int cpus, long memoryBytes) {
+/**
+ * The Docker version, the resources it gives the containers and whether it runs rootless (SPEC §2.4 and §9), from
+ * {@code docker info}.
+ */
+public record DockerState(String version, String operatingSystem, int cpus, long memoryBytes, boolean rootless) {
 
     static final List<String> INFO = List.of("docker", "info", "--format", "{{json .}}");
+
+    private static final String ROOTLESS = "name=rootless";
 
     private static final ObjectMapper MAPPER = TarantinoJson.mapper();
 
     public static DockerState of(CommandRunner runner) {
         JsonNode info = tree(runner.output(INFO));
         return new DockerState(info.path("ServerVersion").asText(), info.path("OperatingSystem").asText(),
-                info.path("NCPU").asInt(), info.path("MemTotal").asLong());
+                info.path("NCPU").asInt(), info.path("MemTotal").asLong(), rootless(info));
+    }
+
+    private static boolean rootless(JsonNode info) {
+        return StreamSupport.stream(info.path("SecurityOptions").spliterator(), false)
+                .anyMatch(option -> option.asText().contains(ROOTLESS));
     }
 
     static JsonNode tree(String json) {
