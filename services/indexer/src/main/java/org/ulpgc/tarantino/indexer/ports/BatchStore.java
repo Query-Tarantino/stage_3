@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.indexer.ports;
 
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -13,7 +14,7 @@ public interface BatchStore {
     /** The target of a {@code RUNNING} rebuild, or the current generation (SPEC §5.4). */
     int writeGeneration();
 
-    /** “Open a batch”, after ensuring the indexes of its generation. */
+    /** “Open a batch”, after ensuring the index of its generation's batches (SPEC §4.4). */
     Batch open(int generation);
 
     /** “Claim its books”: the books that are now {@code INDEXING} in the batch, ascending. */
@@ -31,8 +32,8 @@ public interface BatchStore {
      */
     boolean releaseUnreadable(Batch batch, int bookId);
 
-    /** “Publish a batch”: its {@code published_at}, or empty if its lease was lost. */
-    Optional<Instant> publish(Batch batch, List<Integer> bookIds);
+    /** “Publish a batch” with its books, ascending, and what it wrote: its {@code published_at}, or empty if its lease was lost. */
+    Optional<Instant> publish(Batch batch, List<Integer> bookIds, BatchCounts counts);
 
     /**
      * Marks one book of the batch {@code PUBLISHED}, the second write of “Publish a batch”: false if it is no longer

@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.bench.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.manifest.CommandRunner;
+import org.ulpgc.tarantino.bench.manifest.SshCommandRunner;
 
 import java.io.IOException;
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.stream.Stream;
  * with host networking, as {@code bench network-server} or {@code bench network-client} (SPEC §9). Killing the local
  * {@code ssh} does not stop the remote container, so a server that has to be ended is also removed by its name.
  */
-record SshComputer(String name, String address, String benchImage, CommandRunner runner) implements Computer {
+record SshComputer(String name, String address, String sshDestination, String benchImage, CommandRunner runner) implements Computer {
 
     static final String SERVER_CONTAINER = "tarantino-network-server";
 
@@ -55,7 +56,7 @@ record SshComputer(String name, String address, String benchImage, CommandRunner
         return LinkMeasure.parse(lines.getLast());
     }
 
-    /** {@code ssh -n -o BatchMode=yes <address> docker run --rm --network host <image> <bench arguments>}. */
+    /** {@code ssh -n -o BatchMode=yes <ssh destination> docker run --rm --network host <image> <bench arguments>}. */
     List<String> command(String... benchArguments) {
         return command(List.of(), benchArguments);
     }
@@ -68,13 +69,13 @@ record SshComputer(String name, String address, String benchImage, CommandRunner
         return ssh(remote);
     }
 
-    /** {@code ssh -n -o BatchMode=yes <address> docker rm -f tarantino-network-server}. */
+    /** {@code ssh -n -o BatchMode=yes <ssh destination> docker rm -f tarantino-network-server}. */
     List<String> removeServerCommand() {
         return ssh("docker rm -f " + SERVER_CONTAINER);
     }
 
     private List<String> ssh(String remote) {
-        return List.of("ssh", "-n", "-o", "BatchMode=yes", address, remote);
+        return SshCommandRunner.command(sshDestination, remote);
     }
 
     private void end(Process server) {
