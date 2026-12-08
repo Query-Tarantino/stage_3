@@ -23,7 +23,7 @@ import java.util.zip.GZIPInputStream;
 /**
  * {@code gateway/<node>.log.gz} of a run (SPEC §4.8 and §9): the requests the gateway sent to a second instance, whose
  * {@code upstream_addr} lists more than one, and each render of {@code query_ready} with its members, on the gateway
- * node's clock.
+ * node's clock. A render with no member lists them as {@code -}.
  */
 final class GatewayLog {
 
@@ -35,6 +35,7 @@ final class GatewayLog {
     private static final String UPSTREAM_ADDR_FIELD = "upstream_addr";
     private static final String UPSTREAM_SEPARATOR = ",";
     private static final String MEMBER_SEPARATOR = ",";
+    private static final String NO_MEMBERS = "-";
     private static final String PORT_SEPARATOR = ":";
 
     private final Set<String> retriedRequestIds;
@@ -81,7 +82,8 @@ final class GatewayLog {
     }
 
     private static RoutingRender render(Matcher routing) {
-        List<String> members = routing.group(1).isEmpty() ? List.of() : Arrays.asList(routing.group(1).split(MEMBER_SEPARATOR));
+        String listed = routing.group(1);
+        List<String> members = listed.isEmpty() || listed.equals(NO_MEMBERS) ? List.of() : Arrays.asList(listed.split(MEMBER_SEPARATOR));
         return new RoutingRender(Instant.parse(routing.group(2)), members);
     }
 
