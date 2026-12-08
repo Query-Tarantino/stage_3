@@ -22,7 +22,7 @@ public class Main {
     public static void main(String[] args) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.QUERY);
         Connections connections = Connections.open(config);
-        SnapshotRefresher snapshots = QueryFactory.snapshotRefresher(connections);
+        SnapshotRefresher snapshots = QueryFactory.snapshotRefresher(config, connections);
         ScheduledExecutorService refresher = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("snapshot").factory());
         Runnable refresh = WorkerThreads.exitingIfItDies(snapshots::refreshOrKeep);
         Runnable askForRefresh = () -> refresher.execute(refresh);
