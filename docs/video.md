@@ -86,7 +86,7 @@ done
 3. Pane C: a line `routing upstream=query_ready members=…` without the address of `n3`.
 4. Pane D: `PUBLISHED` keeps growing with `n3` down. `under_replicated`, which counts copies on alive nodes (§6.5), rises a few seconds after the kill, once `n3`'s workers miss their heartbeats. The repair starts once `n3` counts as gone, 30 s after its last heartbeat, and brings it back to 0 over the next passes, at most 200 books every 5 s, within the 120 s the node stays down.
 
-**Narration:** "We kill every process on n3 at once. Consul marks it critical and the gateway stops routing to it. The books n3 was downloading and the batch it was writing are taken over by the other workers once their leases expire, and the documents n3 held still have a copy on another node, which control copies again."
+**Narration:** "We kill every process on n3 at once. Consul marks it critical and the gateway stops routing to it. The books n3 was downloading are taken over once their leases expire, the books of the batch it was writing are indexed again by the other workers, and the documents n3 held still have a copy on another node, which control copies again."
 **Caption:** the `run_id`, and "n3 killed at <failed_at>".
 
 ### 3:00 – 3:40 · `restore-node.sh n3`
