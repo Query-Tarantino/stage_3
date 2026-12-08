@@ -1225,6 +1225,7 @@ The report gives every step with its runs, says which one decided, where the cho
 | `health.csv`, `routing.csv`, `trace.csv` | The Consul state of each `tarantino-query` instance every 200 ms, the members of `query_ready` after each render, and the events of a routing trace (§12.4) |
 | `matrix.csv` | `role-rotation` only: the node-by-task matrix (§13.4) |
 | `held.json`, `timeline.csv`, `integrity.json` | `node-loss` only (§8.4 and §8.5) |
+| `fault.json` | `node-loss` only: `scenario`, `design`, `configuration`, `stopped_nodes`, `failure_kind` (`stop` or `pause`) and `within_tolerance` of its row of §8.3, and `failed_at`, `restored_at` and `recovered_at` (§8.4), `null` until reached; `recovered_at` stays `null` when the recovery condition never held. The scenario writes it with `bench fault <run dir> start <scenario> <design> <configuration> <failure kind> <within tolerance> <node>…` at step 1, and `bench fault <run dir> failed`, `restored` or `recovered` at each of those instants, on the operator machine's clock. `bench integrity`, `bench availability` and `bench fault-summary` read it |
 | `fault-summary.csv` | The rows of §8.5 for the fault runs it was given |
 | `course-client.log` | `course-client` only: the output of the course client |
 | `documents.json` | `course-client` only: each path `checks documents` asked again, and the answers it compared |
