@@ -32,6 +32,10 @@ public final class DocumentsCheck {
 
     private BookCheck checked(StoredBook book) {
         String expected = expectedDigests.get(book.bookId());
+        if (expected == null) {
+            throw new IllegalStateException("Book " + book.bookId() + " is stored but missing from workload/documents.sha256:"
+                    + " the reference is incomplete, so its copies cannot be judged");
+        }
         Map<String, CopyState> copies = book.locations().stream().collect(Collectors.toMap(Function.identity(),
                 node -> digests.copy(node, book.bookId(), expected), (first, second) -> first, LinkedHashMap::new));
         List<String> corruptNodes = copies.entrySet().stream()
