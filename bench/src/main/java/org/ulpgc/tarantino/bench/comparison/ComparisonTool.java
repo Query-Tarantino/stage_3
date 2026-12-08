@@ -70,7 +70,7 @@ public final class ComparisonTool {
         RunContext run = RunContext.of(EXPERIMENT, git.commit(), runsDirectory);
         try {
             Manifest manifest = new Manifest(run.runId(), git, command, Instant.now(), null, HostInfo.of(runner, runsDirectory),
-                    null, Map.of(), NO_CLIENTS, List.of());
+                    null, Map.of(), null, List.of(), Map.of(), NO_CLIENTS, List.of());
             manifest.writeTo(run.runDirectory());
             measurements.addAll(RemoteTasks.write(runs, run.runDirectory()));
             ComparisonTables tables = ComparisonTables.of(measurements);

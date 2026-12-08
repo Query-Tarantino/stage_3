@@ -180,7 +180,8 @@ class ComparisonToolTest {
 
     private static void manifest(Path run, String commit, List<String> trials) {
         new Manifest(run.getFileName().toString(), new GitState(commit, true, "dev"), List.of(), Instant.now(), Instant.now(),
-                null, null, Map.of(), 0, trials.stream().map(trial -> new Trial(trial, Map.of())).toList()).writeTo(run);
+                null, null, Map.of(), null, List.of(), Map.of(), 0,
+                trials.stream().map(trial -> new Trial(trial, Map.of(), Map.of())).toList()).writeTo(run);
     }
 
     private static void assertContains(List<String> lines, String line) {
