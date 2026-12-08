@@ -51,7 +51,7 @@ public final class AvailabilityTool {
     private static final int DONE = 0;
     private static final int REFUSED = 1;
     private static final int WRONG_USAGE = 2;
-    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries,stale_responses,events";
+    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries,stale_responses,query_ready,events";
     private static final String SEPARATOR = ",";
     private static final String LINE_END = "\n";
     private static final double MILLISECONDS_PER_SECOND = 1000;
@@ -97,7 +97,8 @@ public final class AvailabilityTool {
                 () -> LOGGER.warn("{} has no log of the gateway of {}: no {} and no {}", runDirectory, LOAD_GATEWAY, GATEWAY_RETRIES, DETECTION_SECONDS));
         Predicate<LoadRequest> retried = request -> gateway.map(log -> log.retried(request.requestId())).orElse(false);
         TimelineEvents events = TimelineEvents.of(logLines, transitions, held.map(WorkFigures::heldBookIds).orElse(Set.of()), fault, nodes);
-        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried, stale, events);
+        QueryReadySeconds queryReady = QueryReadySeconds.of(gateway, LOAD_GATEWAY, nodes);
+        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried, stale, queryReady, events);
         LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
         return DONE;
     }
@@ -155,7 +156,7 @@ public final class AvailabilityTool {
     }
 
     private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault, Predicate<LoadRequest> retried,
-                                      Predicate<LoadRequest> stale, TimelineEvents events) {
+                                      Predicate<LoadRequest> stale, QueryReadySeconds queryReady, TimelineEvents events) {
         Stream<String> rows = seconds.stream().map(second -> Stream.of(second.second().toString(),
                         Period.of(second.second(), fault).value(),
                         String.valueOf(second.count(LoadRequest::answered)),
@@ -165,6 +166,7 @@ public final class AvailabilityTool {
                         String.valueOf(second.count(LoadRequest::incorrect)),
                         String.valueOf(second.count(retried)),
                         String.valueOf(second.count(stale)),
+                        queryReady.at(second.second()),
                         events.of(second.second()))
                 .collect(Collectors.joining(SEPARATOR)));
         try {

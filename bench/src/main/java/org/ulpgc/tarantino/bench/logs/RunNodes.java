@@ -25,6 +25,10 @@ public final class RunNodes {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RunNodes.class);
     private static final double NANOS_PER_MILLI = 1_000_000.0;
+    private static final String HOST = "host";
+    private static final String PORT = "port";
+    private static final String WORKER_ID = "worker_id";
+    private static final String PORT_SEPARATOR = ":";
 
     private final Map<String, NodeManifest> nodes;
 
@@ -43,6 +47,18 @@ public final class RunNodes {
 
     public Optional<String> address(String node) {
         return Optional.ofNullable(nodes.get(node)).map(NodeManifest::address);
+    }
+
+    /**
+     * The {@code worker_id} of the worker the manifest lists at {@code host:port}, as nginx names a member of an
+     * upstream, from the {@code host} and {@code port} of {@code GET /control/workers} (SPEC §6.5).
+     */
+    public Optional<String> workerAt(String member) {
+        return nodes.values().stream()
+                .flatMap(node -> Optional.ofNullable(node.workers()).orElse(List.of()).stream())
+                .filter(worker -> member.equals(worker.path(HOST).asText() + PORT_SEPARATOR + worker.path(PORT).asText()))
+                .map(worker -> worker.path(WORKER_ID).asText())
+                .findFirst();
     }
 
     /** The value of {@code TARANTINO_*} variable {@code name} in the first process of a node that sets it. */
