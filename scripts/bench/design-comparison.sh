@@ -22,12 +22,12 @@ state_hypotheses() {
     echo "Index memory H6: index_memory plus index_backup_memory per worker is 250 to 450 MiB in local, the whole index in every search instance, flat from W1 to W4. In grid it is (1 + min(1, N - 1)) x G / N, with G = 350 to 600 MiB for the whole grid index and N the workers: 350 to 600 at W1 and W2, 233 to 400 at W3 and 175 to 300 at W4 and W2P4. We expect G to be about 1.35 times the local copy, so grid holds less per worker than local at W3, W4 and W2P4"
 }
 
-trial_names() {
+trials() {
     local repetition configuration design
     for repetition in $(repetitions); do
         for configuration in "${CONFIGURATIONS[@]}"; do
             for design in "${DESIGNS[@]}"; do
-                echo "design-$design-config-$configuration-rep-$repetition"
+                echo "design-$design-config-$configuration-rep-$repetition $design $configuration $WITH_SEARCH"
             done
         done
     done
@@ -37,7 +37,7 @@ main() {
     read_block_flags "$@"
     require_designs "${DESIGNS[@]}"
     require_one_of configuration "${KNOWN_CONFIGURATIONS[*]}" "${CONFIGURATIONS[@]}"
-    print_plan
+    run_block design-comparison "$@"
 }
 
 main "$@"

@@ -71,6 +71,16 @@ class SwitchGenerationCommandTest {
         }
 
         @Override
+        public boolean currentDegraded() {
+            return false;
+        }
+
+        @Override
+        public int open() {
+            throw new UnsupportedOperationException("step 6.2 never opens a rebuild");
+        }
+
+        @Override
         public boolean readyToSwitch(int target) {
             return ready;
         }

@@ -2,16 +2,19 @@ package org.ulpgc.tarantino.indexer.commands;
 
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.CrashPoint;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.BatchPublished;
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.CrashPoints;
 import org.ulpgc.tarantino.common.operations.Lease;
 import org.ulpgc.tarantino.common.operations.Transition;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
+import org.ulpgc.tarantino.indexer.model.book.BookLookup;
 import org.ulpgc.tarantino.indexer.model.book.BookMetadata;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 import org.ulpgc.tarantino.indexer.model.terms.TermPostings;
 import org.ulpgc.tarantino.indexer.ports.BatchStore;
 import org.ulpgc.tarantino.indexer.ports.IndexWriter;
@@ -43,7 +46,7 @@ class IndexBatchCommandTest {
     private final CrashPoints crashPoints = new CrashPoints(Optional.empty()) {
         @Override
         public void hit(CrashPoint point) {
-            steps.add(point.point());
+            steps.add(point.variableValue());
         }
     };
     private final Lease lease = new Lease() {
@@ -64,13 +67,14 @@ class IndexBatchCommandTest {
     private final RecordingWriter writer = new RecordingWriter();
     private final List<BatchPublished> announced = new ArrayList<>();
     private final List<Transition> transitions = new ArrayList<>();
-    private final TransitionLog log = new TransitionLog() {
+    private final TransitionLog log = new TransitionLog(new WorkerIdentity("n1-w1", "n1")) {
         @Override
         public void write(Transition transition) {
             transitions.add(transition);
         }
     };
     private final Map<Integer, BookText> datalake = new HashMap<>();
+    private final Set<Integer> unavailable = new HashSet<>();
 
     @Test
     void publishesTheClaimedBooksWithTheirMetadataAndPostings() {
@@ -83,6 +87,7 @@ class IndexBatchCommandTest {
         assertEquals(List.of(new TermPostings("prejudice", List.of(1342), List.of(1)),
                 new TermPostings("pride", List.of(84, 1342), List.of(1, 2))), writer.postings);
         assertEquals(Map.of(BATCH_ID, List.of(84, 1342)), batches.published);
+        assertEquals(Map.of(BATCH_ID, new BatchCounts(2, 3)), batches.counts);
         assertEquals(Set.of(84, 1342), batches.marked);
         assertEquals(List.of(new BatchPublished(BATCH_ID, 1, 2, PUBLISHED_AT)), announced);
     }
@@ -144,13 +149,24 @@ class IndexBatchCommandTest {
     }
 
     @Test
+    void publishesTheTermsAndPostingsOfEveryChunkItWrote() {
+        store(1342, "Title: Pride and Prejudice", distinctWords(1_500));
+        store(84, "Title: Frankenstein", distinctWords(1_200));
+
+        command().execute(books(1342, 84));
+
+        assertEquals(List.of(1_000, 500), writer.postingsChunkSizes);
+        assertEquals(Map.of(BATCH_ID, new BatchCounts(1_500, 2_700)), batches.counts);
+    }
+
+    @Test
     void reachesEachCrashPointBetweenTheRightSteps() {
         store(1342, "Title: Pride and Prejudice", "pride");
 
         command().execute(books(1342));
 
-        assertEquals(List.of("after-dequeue", "open", "metadata", "postings", "during-batch-write", "publish",
-                "after-publish", "mark", "after-mark", "announce"), steps);
+        assertEquals(List.of("indexer:after-dequeue", "open", "metadata", "postings", "indexer:during-batch-write", "publish",
+                "indexer:after-publish", "mark", "indexer:after-mark", "announce"), steps);
     }
 
     @Test
@@ -174,6 +190,31 @@ class IndexBatchCommandTest {
         assertEquals(List.of(), writer.metadata);
         assertEquals(List.of(), writer.postings);
         assertEquals(Map.of(), batches.published);
+    }
+
+    @Test
+    void releasesABookItCannotReadNowWithoutFailingItAndPublishesTheRest() {
+        store(1342, "Title: Pride and Prejudice", "pride");
+        batches.downloaded.add(84);
+        unavailable.add(84);
+
+        command().execute(books(1342, 84));
+
+        assertEquals(List.of(84), batches.released);
+        assertEquals(List.of(), batches.failed);
+        assertEquals(Map.of(BATCH_ID, List.of(1342)), batches.published);
+        assertTrue(transitions.contains(Transition.book(84, BookStatus.INDEXING, BookStatus.DOWNLOADED).inBatch(BATCH_ID, 1)));
+    }
+
+    @Test
+    void releasesNoBookOnceItsLeaseIsLost() {
+        batches.downloaded.add(84);
+        unavailable.add(84);
+        leaseLostAfterStep = "open";
+
+        command().execute(books(84));
+
+        assertEquals(List.of(), batches.released);
     }
 
     @Test
@@ -242,8 +283,15 @@ class IndexBatchCommandTest {
         return books;
     }
 
+    private BookLookup lookup(int bookId) {
+        if (unavailable.contains(bookId)) {
+            return new BookLookup.Unavailable();
+        }
+        return Optional.ofNullable(datalake.get(bookId)).<BookLookup>map(BookLookup.Found::new).orElseGet(BookLookup.Lost::new);
+    }
+
     private IndexBatchCommand command() {
-        BookReader reader = new BookReader(bookId -> Optional.ofNullable(datalake.get(bookId)), new Tokenizer(Set.of("and")));
+        BookReader reader = new BookReader(this::lookup, new Tokenizer(Set.of("and")));
         return new IndexBatchCommand(batches, reader, writer, this::announce, log, crashPoints, renewal -> {
             this.renewal = renewal;
             return lease;
@@ -260,7 +308,9 @@ class IndexBatchCommandTest {
         private final Set<Integer> downloaded = new HashSet<>();
         private final Set<Integer> indexing = new HashSet<>();
         private final List<Integer> failed = new ArrayList<>();
+        private final List<Integer> released = new ArrayList<>();
         private final Map<String, List<Integer>> published = new HashMap<>();
+        private final Map<String, BatchCounts> counts = new HashMap<>();
         private final Set<Integer> marked = new HashSet<>();
         private final Set<Integer> completedByControl = new HashSet<>();
         private final List<String> renewed = new ArrayList<>();
@@ -298,12 +348,19 @@ class IndexBatchCommandTest {
         }
 
         @Override
-        public Optional<Instant> publish(Batch batch, List<Integer> bookIds) {
+        public boolean releaseUnreadable(Batch batch, int bookId) {
+            released.add(bookId);
+            return indexing.remove(bookId);
+        }
+
+        @Override
+        public Optional<Instant> publish(Batch batch, List<Integer> bookIds, BatchCounts batchCounts) {
             steps.add("publish");
             if (leaseLost) {
                 return Optional.empty();
             }
             published.put(batch.batchId(), bookIds);
+            counts.put(batch.batchId(), batchCounts);
             return Optional.of(PUBLISHED_AT);
         }
 

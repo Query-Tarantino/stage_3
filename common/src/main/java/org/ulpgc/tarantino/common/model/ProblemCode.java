@@ -5,7 +5,9 @@ public enum ProblemCode {
     MISSING_PARAMETER(400),
     INVALID_PARAMETER(400),
     BOOK_NOT_FOUND(404),
+    WORKER_NOT_FOUND(404),
     NOT_DOWNLOADED(409),
+    NOT_READY(503),
     DEPENDENCY_UNAVAILABLE(503);
 
     private final int status;
