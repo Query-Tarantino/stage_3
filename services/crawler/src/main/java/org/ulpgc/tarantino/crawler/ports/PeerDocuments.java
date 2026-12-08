@@ -1,7 +1,7 @@
 package org.ulpgc.tarantino.crawler.ports;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 
 import java.util.Optional;

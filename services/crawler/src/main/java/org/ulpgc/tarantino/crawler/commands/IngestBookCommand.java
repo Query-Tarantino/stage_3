@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.crawler.commands;
 
+import org.ulpgc.tarantino.common.datalake.GutenbergText;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.operations.Lease;
-import org.ulpgc.tarantino.crawler.model.book.GutenbergText;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
@@ -45,7 +45,8 @@ public class IngestBookCommand {
 
     public DownloadResult download(int bookId) {
         try {
-            return DownloadResult.success(GutenbergText.bookText(bookId, downloader.rawText(bookId)));
+            return DownloadResult.success(GutenbergText.split(bookId, downloader.rawText(bookId))
+                    .orElseThrow(() -> new DownloadException(BookErrorCode.MISSING_MARKERS, "Missing Gutenberg markers in book " + bookId)));
         } catch (DownloadException e) {
             return DownloadResult.failure(bookId, e.reason());
         }

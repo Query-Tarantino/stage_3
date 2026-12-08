@@ -35,8 +35,8 @@ jobs:
           java-version: "25"
           cache: maven
 
-      - name: Package the bench and checks jars
-        run: mvn -B -ntp -pl bench,checks -am package -DskipTests
+      - name: Package the jars of every image
+        run: mvn -B -ntp -pl bench,checks,worker,services/control -am package -DskipTests
 
       - name: Log in to Docker Hub
         env:
@@ -48,6 +48,24 @@ jobs:
           IMAGE: ${{ env.REGISTRY_USER }}/tarantino-bench:${{ github.sha }}
         run: |
           docker build --platform linux/amd64 --file bench/Dockerfile --tag "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Push tarantino-worker and tarantino-control
+        env:
+          SERVICES: worker:worker/target/worker-1.0-SNAPSHOT.jar control:services/control/target/control-1.0-SNAPSHOT.jar
+          TAG: ${{ github.sha }}
+        run: |
+          for service in $SERVICES; do
+            image="$REGISTRY_USER/tarantino-${service%%:*}:$TAG"
+            docker build --platform linux/amd64 --build-arg "JAR=${service#*:}" --tag "$image" .
+            docker push "$image"
+          done
+
+      - name: Push tarantino-gateway
+        env:
+          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-gateway:${{ github.sha }}
+        run: |
+          docker build --platform linux/amd64 --file cluster/gateway/Dockerfile --tag "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Log out of Docker Hub

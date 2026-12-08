@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.crawler.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;

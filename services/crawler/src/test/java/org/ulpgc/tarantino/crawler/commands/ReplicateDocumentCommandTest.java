@@ -1,10 +1,10 @@
 package org.ulpgc.tarantino.crawler.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.ReplicaLog;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.PeerDocuments;
 

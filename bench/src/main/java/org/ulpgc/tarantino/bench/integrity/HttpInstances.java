@@ -15,6 +15,8 @@ final class HttpInstances {
 
     private static final String INDEX_VERSION = "index_version";
     private static final String DESIGN = "design";
+    private static final String GRID = "grid";
+    private static final String CLUSTER_SAFE = "cluster_safe";
 
     private final WorkerRequests requests;
 
@@ -36,12 +38,28 @@ final class HttpInstances {
 
     InstanceIndex instance(WorkerAddress worker, IndexDesign design) {
         boolean ready = requests.get(worker, "/ready/query").map(answer -> answer.status() == Answer.OK).orElse(false);
-        Optional<JsonNode> placement = requests.get(worker, "/internal/placement")
+        Optional<JsonNode> placement = placement(worker);
+        return new InstanceIndex(worker.workerId(), ready, placement.flatMap(HttpInstances::indexVersion),
+                placement.flatMap(body -> totals(body, design)));
+    }
+
+    /** Whether a member of design {@code grid} reports {@code cluster_safe} and {@code indexVersion} (SPEC §8.5). */
+    boolean settled(WorkerAddress member, String indexVersion) {
+        return placement(member)
+                .filter(body -> body.path(GRID).path(CLUSTER_SAFE).asBoolean(false))
+                .flatMap(HttpInstances::indexVersion)
+                .filter(indexVersion::equals)
+                .isPresent();
+    }
+
+    private Optional<JsonNode> placement(WorkerAddress worker) {
+        return requests.get(worker, "/internal/placement")
                 .filter(answer -> answer.status() == Answer.OK)
                 .map(Answer::json);
-        return new InstanceIndex(worker.workerId(), ready,
-                placement.map(body -> body.path(INDEX_VERSION)).filter(JsonNode::isTextual).map(JsonNode::asText),
-                placement.flatMap(body -> totals(body, design)));
+    }
+
+    private static Optional<String> indexVersion(JsonNode placement) {
+        return Optional.of(placement.path(INDEX_VERSION)).filter(JsonNode::isTextual).map(JsonNode::asText);
     }
 
     List<BookNotServed> booksNotServed(WorkerAddress worker, List<Integer> bookIds) {
@@ -54,7 +72,7 @@ final class HttpInstances {
     private static Optional<PublishedTotals> totals(JsonNode placement, IndexDesign design) {
         return design == IndexDesign.LOCAL
                 ? counts(placement.path("local"), "entries", "postings", "books")
-                : counts(placement.path("grid"), "published_entries_owned", "published_postings_owned", "published_metadata_owned");
+                : counts(placement.path(GRID), "published_entries_owned", "published_postings_owned", "published_metadata_owned");
     }
 
     private static Optional<PublishedTotals> counts(JsonNode part, String entries, String postings, String books) {
