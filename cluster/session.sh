@@ -15,9 +15,22 @@ readonly SSH_KEYS=("$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_ecdsa" "$HOME/.ssh/id_
 readonly SSH_TIMEOUT_SECONDS=10
 readonly OPERATOR_COMMANDS=(curl ssh ssh-copy-id ssh-keygen docker gzip tar sha256sum getent ip awk)
 readonly MINIMUM_NODES=3
+readonly KIB_PER_MIB=1024
+readonly KIB_PER_GIB=1048576
+readonly MINIMUM_FREE_GIB=20
+readonly HEAPS_PER_NODE=4
+readonly MINIMUM_HEAP_GIB=2
+readonly PUBLIC_PORT=80
+readonly FALLBACK_PUBLIC_PORT=8080
+readonly COMPOSE_VERSION=v2.33.0
+readonly COMPOSE_SHA256=6395dbb256db6ea28d5c6695bc9bc33866c07ad1c93792f8d85857f1c21c34ee
+readonly COMPOSE_URL=https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64
+readonly COMPOSE_PLUGIN=.docker/cli-plugins/docker-compose
+readonly NODE_FACTS=cluster/node-facts.sh
 
 NODES=()
 ADDRESSES=()
+PROBLEMS=()
 
 fail_usage() {
     echo "Usage: $0 start <full commit SHA> <host of n1> <host of n2> <host of n3> [<host of n4> ...]" >&2
@@ -98,6 +111,122 @@ grant_access() {
     reaches "$address" || fail "Cannot reach $host ($address) over SSH with a key"
 }
 
+fact() {
+    sed -n "s/^$2=//p" "$FACTS/$1" | head -n 1
+}
+
+gather_facts() {
+    local operator=$1 marker=$2 index
+    touch "$SESSION_DIRECTORY/.home-$marker-operator"
+    for index in "${!NODES[@]}"; do
+        ssh -o BatchMode=yes "$(ssh_destination "${ADDRESSES[index]}")" sh -s -- "$operator" "$marker-${NODES[index]}" \
+            < "$NODE_FACTS" > "$FACTS/${NODES[index]}" &
+    done
+    wait
+}
+
+own_home_markers() {
+    local marker=$1 index count
+    for index in "${!NODES[@]}"; do
+        count=$(ssh -o BatchMode=yes "$(ssh_destination "${ADDRESSES[index]}")" \
+            "ls -a tarantino | grep -c '^\.home-$marker-'; rm -f tarantino/.home-$marker-${NODES[index]}")
+        ((count == 1)) || PROBLEMS+=("${NODES[index]} shares its home with another computer of the session (NFS?): each node needs its own ~/tarantino")
+    done
+    rm -f "$SESSION_DIRECTORY/.home-$marker-operator"
+}
+
+to_gib() {
+    echo $(( (${1:-0} + KIB_PER_GIB / 2) / KIB_PER_GIB ))
+}
+
+heap_kib() {
+    local heap=$1 number=${1%[gGmM]}
+    case ${heap: -1} in
+        g | G) echo $((number * KIB_PER_GIB)) ;;
+        m | M) echo $((number * KIB_PER_MIB)) ;;
+        *) fail "$RESOURCES has TARANTINO_WORKER_HEAP=$heap, which is not <n>g or <n>m" ;;
+    esac
+}
+
+write_resources() {
+    local node smallest=0 ram heap port=$PUBLIC_PORT
+    for node in "${NODES[@]}"; do
+        ram=$(to_gib "$(fact "$node" ram_kib)")
+        if ((smallest == 0 || ram < smallest)); then
+            smallest=$ram
+        fi
+        if [[ $(fact "$node" rootless) == yes ]] && (($(fact "$node" unprivileged_port_start) > PUBLIC_PORT)); then
+            port=$FALLBACK_PUBLIC_PORT
+        fi
+    done
+    heap=$((smallest / HEAPS_PER_NODE))
+    ((heap >= MINIMUM_HEAP_GIB)) || heap=$MINIMUM_HEAP_GIB
+    printf 'TARANTINO_WORKER_HEAP=%sg\nTARANTINO_PUBLIC_PORT=%s\n' "$heap" "$port" > "$RESOURCES"
+    echo "F0: wrote $RESOURCES with TARANTINO_WORKER_HEAP=${heap}g and TARANTINO_PUBLIC_PORT=$port; commit it to dev"
+}
+
+check_node() {
+    local node=$1 first=${NODES[0]} heap=$2 missing free ram
+    missing=$(sed -n 's/^missing=//p' "$FACTS/$node" | paste -s -d ' ' -)
+    [[ -z $missing ]] || PROBLEMS+=("$node lacks $missing")
+    if [[ $(fact "$node" docker) != yes ]]; then
+        PROBLEMS+=("Docker does not answer your user on $node: it needs the docker group or rootless Docker")
+        return
+    fi
+    [[ $(fact "$node" rootless) == $(fact "$first" rootless) ]] || PROBLEMS+=("$node and $first do not both run rootless Docker")
+    [[ $(fact "$node" cpu) == $(fact "$first" cpu) ]] || PROBLEMS+=("$node has another CPU than $first: $(fact "$node" cpu)")
+    [[ $(fact "$node" cores) == $(fact "$first" cores) ]] || PROBLEMS+=("$node has $(fact "$node" cores) cores and $first $(fact "$first" cores)")
+    ram=$(fact "$node" ram_kib)
+    [[ $(to_gib "$ram") == $(to_gib "$(fact "$first" ram_kib)") ]] || PROBLEMS+=("$node has $(to_gib "$ram") GiB of RAM and $first $(to_gib "$(fact "$first" ram_kib)")")
+    (($(to_gib "$ram") * KIB_PER_GIB >= HEAPS_PER_NODE * heap)) || PROBLEMS+=("$node has $(to_gib "$ram") GiB of RAM, below $HEAPS_PER_NODE times TARANTINO_WORKER_HEAP")
+    free=$(fact "$node" free_kib)
+    ((free >= MINIMUM_FREE_GIB * KIB_PER_GIB)) || PROBLEMS+=("$node has $(to_gib "$free") GiB free for Docker, below $MINIMUM_FREE_GIB")
+    if [[ $(fact "$node" rootless) == yes ]] && (($(fact "$node" unprivileged_port_start) > $(file_value "$RESOURCES" TARANTINO_PUBLIC_PORT))); then
+        PROBLEMS+=("rootless Docker on $node cannot publish port $(file_value "$RESOURCES" TARANTINO_PUBLIC_PORT)")
+    fi
+    [[ -n $(fact "$node" interface) ]] || PROBLEMS+=("$node has no route to this operator machine")
+}
+
+install_compose() {
+    local node index binary=
+    for index in "${!NODES[@]}"; do
+        node=${NODES[index]}
+        if [[ -n $(fact "$node" compose) ]]; then
+            continue
+        fi
+        if [[ -z $binary ]]; then
+            binary=$FACTS/docker-compose
+            curl -fsSL -o "$binary" "$COMPOSE_URL" || fail "Cannot download Docker Compose $COMPOSE_VERSION"
+            echo "$COMPOSE_SHA256  $binary" | sha256sum -c --status || fail "Docker Compose $COMPOSE_VERSION does not match its SHA-256"
+        fi
+        echo "Installing Docker Compose $COMPOSE_VERSION on $node in ~/$COMPOSE_PLUGIN"
+        ssh -o BatchMode=yes "$(ssh_destination "${ADDRESSES[index]}")" \
+            "mkdir -p $(dirname "$COMPOSE_PLUGIN") && cat > $COMPOSE_PLUGIN && chmod +x $COMPOSE_PLUGIN" < "$binary"
+    done
+}
+
+check_nodes() {
+    local operator marker node heap
+    operator=$(ip -4 route get "${ADDRESSES[0]}" | sed -n 's/.* src \([^ ]*\).*/\1/p')
+    marker=$(date +%s)-$$
+    gather_facts "$operator" "$marker"
+    own_home_markers "$marker"
+    if [[ ! -f $RESOURCES ]]; then
+        write_resources
+    fi
+    heap=$(heap_kib "$(file_value "$RESOURCES" TARANTINO_WORKER_HEAP)")
+    for node in "${NODES[@]}"; do
+        check_node "$node" "$heap"
+        echo "$node: $(fact "$node" os), $(fact "$node" cpu), $(fact "$node" cores) cores, $(to_gib "$(fact "$node" ram_kib)") GiB," \
+            "$(to_gib "$(fact "$node" free_kib)") GiB free, rootless Docker: $(fact "$node" rootless), interface $(fact "$node" interface)"
+    done
+    if ((${#PROBLEMS[@]} > 0)); then
+        printf '%s\n' "${PROBLEMS[@]}" >&2
+        fail "The session cannot use these computers: replace the ones above with free ones and run session.sh start again"
+    fi
+    install_compose
+}
+
 start() {
     local commit=$1 index
     shift
@@ -115,7 +244,10 @@ start() {
         ADDRESSES+=("$(address_of "${!index}")")
         grant_access "${!index}" "${ADDRESSES[index - 1]}"
     done
-    echo "Reached every computer of a session at $commit over SSH: ${NODES[*]}"
+    FACTS=$(mktemp -d)
+    trap 'rm -rf "$FACTS"' EXIT
+    check_nodes
+    echo "Every computer can be a node of a session at $commit: ${NODES[*]}"
 }
 
 main() {
