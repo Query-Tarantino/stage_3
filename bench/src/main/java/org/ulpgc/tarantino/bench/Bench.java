@@ -11,6 +11,7 @@ import org.ulpgc.tarantino.bench.availability.FaultSummaryTool;
 import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
 import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.fault.PlacementTool;
+import org.ulpgc.tarantino.bench.freshness.FreshnessTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
 import org.ulpgc.tarantino.bench.index.IndexingTool;
@@ -68,6 +69,7 @@ public final class Bench {
             Map.entry("index-throughput", IndexTool::run),
             Map.entry("indexing", IndexingTool::run),
             Map.entry("charts", ChartsTool::run),
+            Map.entry("freshness", FreshnessTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),
             Map.entry("recovery", RecoveryTool::recovery),
