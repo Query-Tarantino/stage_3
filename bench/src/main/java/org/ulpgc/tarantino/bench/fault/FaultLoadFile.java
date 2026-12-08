@@ -28,6 +28,7 @@ public final class FaultLoadFile {
     public static final Path FILE = Path.of("load", "fault-load.csv.gz");
     static final Path LIVE_FILE = Path.of("load", "fault-load.csv");
 
+    private static final String SEQUENCE_COLUMN = "sequence";
     private static final String SCHEDULED_AT_COLUMN = "scheduled_at";
     private static final String STARTED_AT_COLUMN = "started_at";
     private static final String STATUS_COLUMN = "status";
@@ -83,13 +84,14 @@ public final class FaultLoadFile {
                 .skip(1)
                 .filter(line -> !line.isBlank())
                 .map(line -> request(columns, line.split(SEPARATOR, KEEP_EMPTY_FIELDS)))
-                .sorted(Comparator.comparing(LoadRequest::scheduledAt))
+                .sorted(Comparator.comparingLong(LoadRequest::sequence))
                 .toList();
     }
 
     private static LoadRequest request(Map<String, Integer> columns, String[] fields) {
         Function<String, String> field = name -> fields[columns.get(name)];
         return new LoadRequest(
+                Long.parseLong(field.apply(SEQUENCE_COLUMN)),
                 Instant.parse(field.apply(SCHEDULED_AT_COLUMN)),
                 Optional.of(field.apply(STARTED_AT_COLUMN)).filter(text -> !text.isEmpty()).map(Instant::parse),
                 Optional.of(field.apply(STATUS_COLUMN)).filter(text -> !text.isEmpty())

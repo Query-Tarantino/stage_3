@@ -18,50 +18,62 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QuietLoadTest {
 
     private static final Instant LOAD_START = Instant.parse("2026-12-09T10:00:00Z");
-    private static final String HEADER = "scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
+    private static final Instant POLLED_AT = LOAD_START.plusSeconds(70);
+    private static final String HEADER =
+            "sequence,scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
 
     @TempDir
     Path run;
 
     @Test
-    void holdsWhenTheWindowEndingOneClientTimeoutAgoHadOnlyAnswers() throws IOException {
-        writeLive(answersEverySecond(60) + failure(59) + "2026-12-09T10:01:00.000Z,2026-12");
+    void holdsWhenEveryRequestOfTheWindowWasAnswered() throws IOException {
+        writeLive(answers(1, 60) + "61,2026-12-09T10:01:00.000Z,2026-12");
 
-        assertEquals(Optional.empty(), new QuietLoad(run).unmetAt(LOAD_START.plusSeconds(61)));
+        assertEquals(Optional.empty(), new QuietLoad(run).unmetAt(POLLED_AT));
     }
 
     @Test
     void failsWhileAFailureIsInsideTheWindow() throws IOException {
-        writeLive(answersEverySecond(60) + failure(45));
+        writeLive(answers(1, 45) + failure(46) + answers(47, 60));
 
-        Optional<String> unmet = new QuietLoad(run).unmetAt(LOAD_START.plusSeconds(61));
+        Optional<String> unmet = new QuietLoad(run).unmetAt(POLLED_AT);
 
         assertTrue(unmet.orElseThrow().startsWith("1 failed or timed-out requests"), unmet.toString());
     }
 
     @Test
-    void failsUntilTheLoadCoversTheWholeWindow() throws IOException {
-        writeLive(answersEverySecond(20));
+    void endsTheWindowBeforeARequestStillInFlight() throws IOException {
+        writeLive(answers(1, 40) + answers(42, 60));
 
-        assertTrue(new QuietLoad(run).unmetAt(LOAD_START.plusSeconds(21)).orElseThrow().contains("does not cover"));
+        assertEquals(Optional.empty(), new QuietLoad(run).unmetAt(POLLED_AT));
+        writeLive(answers(1, 40) + answers(42, 60) + failure(41));
+        assertTrue(new QuietLoad(run).unmetAt(POLLED_AT).orElseThrow().startsWith("1 failed or timed-out requests"));
+    }
+
+    @Test
+    void failsUntilTheLoadCoversTheWholeWindow() throws IOException {
+        writeLive(answers(1, 20));
+
+        assertTrue(new QuietLoad(run).unmetAt(POLLED_AT).orElseThrow().contains("does not cover"));
     }
 
     private void writeLive(String rows) throws IOException {
         Files.writeString(Files.createDirectories(run.resolve("load")).resolve("fault-load.csv"), HEADER + "\n" + rows);
     }
 
-    private static String answersEverySecond(int seconds) {
-        return IntStream.range(0, seconds)
-                .mapToObj(second -> row(LOAD_START.plusSeconds(second), "200", ""))
+    private static String answers(int firstSequence, int lastSequence) {
+        return IntStream.rangeClosed(firstSequence, lastSequence)
+                .mapToObj(sequence -> row(sequence, "200", ""))
                 .collect(Collectors.joining());
     }
 
-    private static String failure(int second) {
-        return row(LOAD_START.plusSeconds(second).plusMillis(500), "503", "http_error");
+    private static String failure(int sequence) {
+        return row(sequence, "503", "http_error");
     }
 
-    private static String row(Instant scheduledAt, String status, String errorKind) {
-        return String.join(",", List.of(scheduledAt.toString(), scheduledAt.toString(), scheduledAt.toString(), "/documents/love",
+    private static String row(int sequence, String status, String errorKind) {
+        String scheduledAt = LOAD_START.plusSeconds(sequence - 1).toString();
+        return String.join(",", List.of(String.valueOf(sequence), scheduledAt, scheduledAt, scheduledAt, "/documents/love",
                 "query", status, "1000", "request", "n1-w1", "n1", "g1-b28-3f2a9c1e", errorKind, "")) + "\n";
     }
 }

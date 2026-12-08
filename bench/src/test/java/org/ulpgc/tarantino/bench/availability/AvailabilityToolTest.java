@@ -10,7 +10,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.zip.GZIPOutputStream;
 
@@ -23,10 +25,13 @@ class AvailabilityToolTest {
     private static final Instant FAILED_AT = Instant.parse("2026-12-09T10:00:10Z");
     private static final Instant RESTORED_AT = Instant.parse("2026-12-09T10:00:20Z");
     private static final Instant RECOVERED_AT = Instant.parse("2026-12-09T10:00:25Z");
-    private static final String HEADER = "scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
+    private static final String HEADER = "sequence,scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
     private static final String BEFORE = "\"scenario=F1-one-node,design=local,period=before\"";
     private static final String DURING = "\"scenario=F1-one-node,design=local,period=during\"";
     private static final String AFTER = "\"scenario=F1-one-node,design=local,period=after\"";
+
+    private static final LocalTime LOAD_START = LocalTime.parse("10:00:00");
+    private static final Duration TICK = Duration.ofMillis(500);
 
     @TempDir
     Path run;
@@ -100,7 +105,8 @@ class AvailabilityToolTest {
     private static String row(String scheduled, String started, String kind, String status, String latencyMicros,
                               String errorKind, String probe) {
         String day = "2026-12-09T";
-        return String.join(",", day + scheduled + "Z", started.isEmpty() ? "" : day + started + "Z", day + scheduled + "Z",
+        long sequence = Duration.between(LOAD_START, LocalTime.parse(scheduled)).dividedBy(TICK);
+        return String.join(",", String.valueOf(sequence), day + scheduled + "Z", started.isEmpty() ? "" : day + started + "Z", day + scheduled + "Z",
                 "/documents/love", kind, status, latencyMicros, "request-" + scheduled, "n1-w1", "n1", "1-4", errorKind, probe);
     }
 }

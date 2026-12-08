@@ -7,11 +7,12 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 /**
- * One row of {@code load/fault-load.csv.gz} (SPEC §9): when the open loop planned the request and when it left, its
+ * One row of {@code load/fault-load.csv.gz} (SPEC §9): its place in the open loop's plan, when the loop planned it and
+ * when it left, its
  * answer, and the verdict on a probe. A {@code saturated} or {@code cancelled} request was never sent, or was cut by the
  * end of the load, so it is neither an answer nor a failure (§8.4).
  */
-public record LoadRequest(Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
+public record LoadRequest(long sequence, Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
                    String workerId, String node, String indexVersion, String errorKind, String probe) {
 
     static final String SATURATED = "saturated";
