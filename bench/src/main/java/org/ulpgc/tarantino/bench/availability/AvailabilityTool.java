@@ -19,13 +19,15 @@ import java.util.stream.Stream;
 
 /**
  * {@code bench availability <run dir>} (SPEC §8.4, step 8): the availability of a fault run from its {@code fault.json}
- * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}. It
+ * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}, with
+ * the recovery time and the first answer of a restored worker. It
  * refuses a run without the compressed load, which only a load that stopped cleanly writes.
  */
 public final class AvailabilityTool {
 
     static final String TIMELINE = "timeline.csv";
     static final String RECOVERY_SECONDS = "recovery_seconds";
+    static final String REJOIN_SEARCH_SECONDS = "rejoin_search_seconds";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AvailabilityTool.class);
     private static final int DONE = 0;
@@ -61,6 +63,8 @@ public final class AvailabilityTool {
                 .forEach((metric, figure) -> append(summary, metric, configuration + ",period=" + period.value(), figure)));
         recoverySeconds(fault).ifPresentOrElse(seconds -> append(summary, RECOVERY_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
                 () -> LOGGER.warn("{} never reached its recovery condition: no {}", runDirectory, RECOVERY_SECONDS));
+        rejoinSearchSeconds(requests, fault).ifPresentOrElse(seconds -> append(summary, REJOIN_SEARCH_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
+                () -> LOGGER.warn("No worker of {} answered the load after the restore: no {}", fault.stoppedNodes(), REJOIN_SEARCH_SECONDS));
         writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault);
         LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
         return DONE;
@@ -73,6 +77,15 @@ public final class AvailabilityTool {
     private static Optional<Double> recoverySeconds(FaultRun fault) {
         return Optional.ofNullable(fault.recoveredAt())
                 .map(recoveredAt -> Duration.between(fault.failedAt(), recoveredAt).toMillis() / MILLISECONDS_PER_SECOND);
+    }
+
+    private static Optional<Double> rejoinSearchSeconds(List<LoadRequest> requests, FaultRun fault) {
+        return requests.stream()
+                .filter(request -> request.answered() && fault.stoppedNodes().contains(request.node()))
+                .map(LoadRequest::scheduledAt)
+                .filter(scheduledAt -> !scheduledAt.isBefore(fault.restoredAt()))
+                .findFirst()
+                .map(firstAnswer -> Duration.between(fault.restoredAt(), firstAnswer).toMillis() / MILLISECONDS_PER_SECOND);
     }
 
     private static void append(Path summary, String metric, String configuration, Figure figure) {

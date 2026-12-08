@@ -12,7 +12,7 @@ import java.util.OptionalLong;
  * end of the load, so it is neither an answer nor a failure (§8.4).
  */
 record LoadRequest(Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
-                   String workerId, String indexVersion, String errorKind, String probe) {
+                   String workerId, String node, String indexVersion, String errorKind, String probe) {
 
     static final String SATURATED = "saturated";
     static final String CANCELLED = "cancelled";

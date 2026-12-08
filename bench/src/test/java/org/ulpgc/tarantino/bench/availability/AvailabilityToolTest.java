@@ -43,7 +43,8 @@ class AvailabilityToolTest {
                 row("10:00:11.500", "", "query", "", "", "saturated", ""),
                 row("10:00:12.000", "10:00:12.001", "probe", "", "", "connection_error", ""),
                 row("10:00:20.000", "10:00:20.001", "probe", "200", "12000", "", "incorrect_total"),
-                row("10:00:21.000", "", "query", "", "", "cancelled", "")));
+                row("10:00:21.000", "", "query", "", "", "cancelled", ""),
+                restoredWorkerAnswer("10:00:23.500")));
 
         assertEquals(0, AvailabilityTool.run(List.of(run.toString())));
 
@@ -53,11 +54,13 @@ class AvailabilityToolTest {
                 "requests_saturated," + DURING + ",1.00", "unavailable_seconds," + DURING + ",3.00",
                 "longest_outage_seconds," + DURING + ",3.00", "incorrect_responses," + AFTER + ",1.00",
                 "requests_saturated," + AFTER + ",1.00", "unavailable_seconds," + AFTER + ",0.00",
-                "recovery_seconds,\"scenario=F1-one-node,design=local\",15.00")
+                "recovery_seconds,\"scenario=F1-one-node,design=local\",15.00",
+                "rejoin_search_seconds,\"scenario=F1-one-node,design=local\",3.50")
                 .forEach(expected -> assertTrue(summary.contains(expected), expected + " in\n" + summary));
         List<String> timeline = Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE));
         assertTrue(timeline.contains("2026-12-09T10:00:11Z,during,0,1,0,1,0"), String.join("\n", timeline));
         assertTrue(timeline.contains("2026-12-09T10:00:20Z,after,1,0,0,0,1"), String.join("\n", timeline));
+        assertTrue(timeline.contains("2026-12-09T10:00:23Z,after,1,0,0,0,0"), String.join("\n", timeline));
     }
 
     @Test
@@ -88,6 +91,10 @@ class AvailabilityToolTest {
         try (OutputStream gzip = new GZIPOutputStream(Files.newOutputStream(file))) {
             gzip.write((HEADER + "\n" + String.join("\n", rows) + "\n").getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    private static String restoredWorkerAnswer(String scheduled) {
+        return row(scheduled, scheduled, "query", "200", "8000", "", "").replace(",n1-w1,n1,", ",n3-w1,n3,");
     }
 
     private static String row(String scheduled, String started, String kind, String status, String latencyMicros,
