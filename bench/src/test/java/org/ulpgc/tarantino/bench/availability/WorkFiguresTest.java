@@ -1,5 +1,9 @@
 package org.ulpgc.tarantino.bench.availability;
 
+
+import org.ulpgc.tarantino.bench.logs.RunNodes;
+import org.ulpgc.tarantino.bench.logs.NodeLogs;
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;

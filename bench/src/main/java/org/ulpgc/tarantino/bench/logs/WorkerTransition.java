@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.bench.availability;
+package org.ulpgc.tarantino.bench.logs;
 
 import org.ulpgc.tarantino.bench.coordination.TransitionLine;
 import org.ulpgc.tarantino.common.model.BatchStatus;
@@ -15,21 +15,21 @@ import java.util.regex.Pattern;
  * A transition line (SPEC §4.8) of {@code logs/<node>/<process>.log} with the worker and node that wrote it, and its
  * {@code at} moved from that node's clock onto the operator machine's.
  */
-record WorkerTransition(TransitionLine transition, String worker, String node, Instant at) {
+public record WorkerTransition(TransitionLine transition, String worker, String node, Instant at) {
 
     private static final String START = "transition entity=";
     private static final Pattern WORKER = Pattern.compile("\\sworker=(\\S+)");
     private static final Pattern NODE = Pattern.compile("\\snode=(\\S+)");
 
     /** The transition lines among {@code logLines}, by their instant on the operator machine. */
-    static List<WorkerTransition> of(List<String> logLines, RunNodes nodes) {
+    public static List<WorkerTransition> of(List<String> logLines, RunNodes nodes) {
         return logLines.stream()
                 .flatMap(line -> parse(line, nodes).stream())
                 .sorted(Comparator.comparing(WorkerTransition::at))
                 .toList();
     }
 
-    static Optional<WorkerTransition> parse(String logLine, RunNodes nodes) {
+    public static Optional<WorkerTransition> parse(String logLine, RunNodes nodes) {
         int start = logLine.indexOf(START);
         if (start < 0) {
             return Optional.empty();
@@ -45,20 +45,20 @@ record WorkerTransition(TransitionLine transition, String worker, String node, I
                         nodes.onOperator(node.group(1), transition.at())));
     }
 
-    boolean movesTo(String state) {
+    public boolean movesTo(String state) {
         return state.equals(transition.to()) && !state.equals(transition.from());
     }
 
-    boolean isBookLine() {
+    public boolean isBookLine() {
         return transition.isBook();
     }
 
-    boolean isBatchLine() {
+    public boolean isBatchLine() {
         return transition.isBatch();
     }
 
     /** A claim of work (SPEC §5.1): a book taken to download or to index, or a batch taken to write. */
-    boolean isClaim() {
+    public boolean isClaim() {
         return isBookLine() && (movesTo(BookStatus.DOWNLOADING.name()) || movesTo(BookStatus.INDEXING.name()))
                 || isBatchLine() && movesTo(BatchStatus.WRITING.name());
     }

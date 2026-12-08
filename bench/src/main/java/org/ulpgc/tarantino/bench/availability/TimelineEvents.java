@@ -1,5 +1,8 @@
 package org.ulpgc.tarantino.bench.availability;
 
+
+import org.ulpgc.tarantino.bench.logs.RunNodes;
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
 
 import java.time.Instant;

@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.bench.availability;
 
+
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;

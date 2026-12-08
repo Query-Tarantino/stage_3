@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.bench.availability;
+package org.ulpgc.tarantino.bench.logs;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** The lines of every {@code logs/<node>/<process>.log} of a run without trials (SPEC §9). */
-final class NodeLogs {
+public final class NodeLogs {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NodeLogs.class);
     private static final String LOG_SUFFIX = ".log";
@@ -21,7 +21,7 @@ final class NodeLogs {
     private NodeLogs() {
     }
 
-    static List<String> lines(Path runDirectory) {
+    public static List<String> lines(Path runDirectory) {
         Path logs = runDirectory.resolve(TransitionLogs.FOLDER);
         if (!Files.isDirectory(logs)) {
             LOGGER.warn("{} has no {}: no figure or event from the process logs", runDirectory, TransitionLogs.FOLDER);

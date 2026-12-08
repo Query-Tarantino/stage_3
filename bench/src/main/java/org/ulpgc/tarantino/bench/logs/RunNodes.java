@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.bench.availability;
+package org.ulpgc.tarantino.bench.logs;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * an instant of its clock onto the operator machine's. The offset is the one measured at the start of the run, the one
  * at the end only if the start one is missing, and none if both are; it is never interpolated.
  */
-final class RunNodes {
+public final class RunNodes {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RunNodes.class);
     private static final double NANOS_PER_MILLI = 1_000_000.0;
@@ -32,7 +32,7 @@ final class RunNodes {
         this.nodes = nodes;
     }
 
-    static RunNodes of(Path runDirectory) {
+    public static RunNodes of(Path runDirectory) {
         if (!Files.isRegularFile(runDirectory.resolve(Manifest.FILE_NAME))) {
             LOGGER.warn("{} has no {}: no node addresses and no clock offsets", runDirectory, Manifest.FILE_NAME);
             return new RunNodes(Map.of());
@@ -41,12 +41,12 @@ final class RunNodes {
         return new RunNodes(listed.stream().collect(Collectors.toMap(NodeManifest::name, Function.identity())));
     }
 
-    Optional<String> address(String node) {
+    public Optional<String> address(String node) {
         return Optional.ofNullable(nodes.get(node)).map(NodeManifest::address);
     }
 
     /** The value of {@code TARANTINO_*} variable {@code name} in the first process of a node that sets it. */
-    Optional<String> processVariable(String name) {
+    public Optional<String> processVariable(String name) {
         return nodes.values().stream()
                 .flatMap(node -> Optional.ofNullable(node.processes()).orElse(Map.of()).values().stream())
                 .flatMap(process -> Optional.ofNullable(process.tarantinoVariables()).map(variables -> variables.get(name)).stream())
@@ -54,7 +54,7 @@ final class RunNodes {
     }
 
     /** {@code at}, read on {@code node}'s clock, on the operator machine's clock. */
-    Instant onOperator(String node, Instant at) {
+    public Instant onOperator(String node, Instant at) {
         Optional<ClockOffset> offset = Optional.ofNullable(nodes.get(node))
                 .flatMap(manifest -> Optional.ofNullable(manifest.clockOffsetAtStart()).or(() -> Optional.ofNullable(manifest.clockOffsetAtEnd())));
         if (offset.isEmpty()) {
