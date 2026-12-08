@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;
 import org.ulpgc.tarantino.bench.fault.FaultLoadFile;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
 import org.ulpgc.tarantino.bench.fault.LoadRequest;
+import org.ulpgc.tarantino.bench.held.HeldWork;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.io.IOException;
@@ -26,7 +27,9 @@ import java.util.stream.Stream;
  * {@code bench availability <run dir>} (SPEC §8.4, step 8): the availability of a fault run from its {@code fault.json}
  * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}, with
  * the recovery time and the first answer of a restored worker, and from the log of the gateway of {@code n1}, which the
- * load goes through, its retries and the instant its routing left out every worker of the stopped nodes. It refuses a
+ * load goes through, its retries and the instant its routing left out every worker of the stopped nodes; and from the
+ * transition lines of {@code logs/} and {@code held.json}, the takeover of held work and the return of the restored
+ * workers to it. It refuses a
  * run without the compressed load, which only a load that stopped cleanly writes.
  */
 public final class AvailabilityTool {
@@ -74,8 +77,11 @@ public final class AvailabilityTool {
                 () -> LOGGER.warn("{} never reached its recovery condition: no {}", runDirectory, RECOVERY_SECONDS));
         rejoinSearchSeconds(requests, fault).ifPresentOrElse(seconds -> append(summary, REJOIN_SEARCH_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
                 () -> LOGGER.warn("No worker of {} answered the load after the restore: no {}", fault.stoppedNodes(), REJOIN_SEARCH_SECONDS));
+        RunNodes nodes = RunNodes.of(runDirectory);
+        new WorkFigures(WorkerTransition.of(runDirectory, nodes), fault).of(HeldWork.readFrom(runDirectory))
+                .forEach((metric, figure) -> append(summary, metric, configuration, figure));
         Optional<GatewayLog> gateway = GatewayLog.read(runDirectory, LOAD_GATEWAY);
-        gateway.ifPresentOrElse(log -> appendGatewayFigures(summary, configuration, requests, fault, log, RunNodes.of(runDirectory)),
+        gateway.ifPresentOrElse(log -> appendGatewayFigures(summary, configuration, requests, fault, log, nodes),
                 () -> LOGGER.warn("{} has no log of the gateway of {}: no {} and no {}", runDirectory, LOAD_GATEWAY, GATEWAY_RETRIES, DETECTION_SECONDS));
         Predicate<LoadRequest> retried = request -> gateway.map(log -> log.retried(request.requestId())).orElse(false);
         writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried);
