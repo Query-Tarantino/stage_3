@@ -36,6 +36,22 @@ public final class TransitionLogs {
         }
     }
 
+    /**
+     * The transition lines of every service log anywhere under {@code folder}, as {@code cluster/collect.sh} leaves them
+     * in {@code logs/<trial>/<node>/<process>.log} on the lab.
+     */
+    public static List<TransitionLine> under(Path folder) {
+        try (Stream<Path> files = Files.walk(folder)) {
+            return files.filter(file -> Files.isRegularFile(file) && file.getFileName().toString().endsWith(LOG_SUFFIX))
+                    .sorted()
+                    .flatMap(TransitionLogs::lines)
+                    .flatMap(line -> TransitionLine.parse(line).stream())
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** The transition lines of each trial by trial name, in {@link TrialName#ORDER}; empty in a run without trials. */
     public static Map<String, List<TransitionLine>> byTrial(Path logs) {
         try (Stream<Path> entries = Files.list(logs)) {

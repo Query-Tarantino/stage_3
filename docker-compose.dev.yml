@@ -1,0 +1,120 @@
+x-tarantino-environment: &tarantino-environment
+  TARANTINO_MONGO_URI: mongodb://mongo:27017/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary
+  TARANTINO_HAZELCAST: ${COMPOSE_PROJECT_NAME}-worker-1:5701,${COMPOSE_PROJECT_NAME}-worker-2:5701,${COMPOSE_PROJECT_NAME}-worker-3:5701
+  TARANTINO_CONSUL: http://consul:8500
+  TARANTINO_WORKLOAD: /app/workload
+  TARANTINO_MIRROR: /data/mirror
+  TARANTINO_INDEX_DESIGN:
+  TARANTINO_CANDIDATES:
+  TARANTINO_HTTP_THREADS:
+  TARANTINO_HAZELCAST_FAILURE_SECONDS:
+  TARANTINO_WORKER_HEARTBEAT_SECONDS:
+  TARANTINO_WORKER_TIMEOUT_SECONDS:
+  TARANTINO_CHECK_SECONDS:
+  TARANTINO_READY_MAX_LAG_SECONDS:
+  TARANTINO_DOCUMENT_REPLICAS:
+  TARANTINO_PEER_TIMEOUT_SECONDS:
+  TARANTINO_REPAIR_SECONDS:
+  TARANTINO_PARALLEL_DOWNLOADS:
+  TARANTINO_MAX_ATTEMPTS:
+  TARANTINO_INDEX_BATCH:
+  TARANTINO_QUEUE_TAKE:
+  TARANTINO_TAKE_TIMEOUT_SECONDS:
+  TARANTINO_BATCH_TIMEOUT_SECONDS:
+  TARANTINO_LEASE_SECONDS:
+  TARANTINO_HEARTBEAT_SECONDS:
+  TARANTINO_RECONCILE_SECONDS:
+  TARANTINO_REQUEUE_SECONDS:
+  TARANTINO_GC_SECONDS:
+  TARANTINO_TMP_MAX_AGE_SECONDS:
+  TARANTINO_CLEANUP_SECONDS:
+  TARANTINO_SNAPSHOT_SECONDS:
+  TARANTINO_LEADER_LEASE_SECONDS:
+  TARANTINO_LEADER_HEARTBEAT_SECONDS:
+  TARANTINO_GRID_BACKUPS:
+  TARANTINO_GRID_EXECUTOR_THREADS:
+  TARANTINO_CORS_ORIGIN:
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 5s
+  timeout: 5s
+  retries: 12
+  start_period: 10s
+
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["--replSet", "tarantino-rs", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() } catch (e) { rs.initiate({_id: 'tarantino-rs', members: [{_id: 0, host: 'mongo:27017'}]}) }
+          quit(db.hello().isWritablePrimary ? 0 : 1)
+      <<: *healthcheck-timing
+    restart: "no"
+
+  consul:
+    image: hashicorp/consul:1.22.5
+    command: ["agent", "-server", "-bootstrap-expect=1", "-ui", "-client=0.0.0.0", "-data-dir=/consul/data"]
+    ports:
+      - "127.0.0.1:8500:8500"
+    restart: "no"
+
+  control:
+    build:
+      context: .
+      args:
+        JAR: services/control/target/control-1.0-SNAPSHOT.jar
+    image: tarantino-control
+    environment:
+      <<: *tarantino-environment
+      JAVA_TOOL_OPTIONS: -Xmx256m -XX:+ExitOnOutOfMemoryError
+    volumes:
+      - ./workload:/app/workload:ro
+      - ./benchmarks/mirror:/data/mirror:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7004/health"]
+      <<: *healthcheck-timing
+    restart: "no"
+
+  worker:
+    build:
+      context: .
+      args:
+        JAR: worker/target/worker-1.0-SNAPSHOT.jar
+    image: tarantino-worker
+    environment:
+      <<: *tarantino-environment
+      TARANTINO_DATALAKE: /data/datalake
+      TARANTINO_ROLES:
+      TARANTINO_CRASH_AT:
+      JAVA_TOOL_OPTIONS: -Xmx2g -XX:+ExitOnOutOfMemoryError
+    volumes:
+      - /data/datalake
+      - ./workload:/app/workload:ro
+      - ./benchmarks/mirror:/data/mirror:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:7000/health"]
+      <<: *healthcheck-timing
+    restart: "no"
+
+  bench:
+    build:
+      context: .
+      dockerfile: bench/Dockerfile
+    image: tarantino-bench
+    profiles: ["tools"]
+    environment:
+      <<: *tarantino-environment
+    volumes:
+      - .:/repo
+    restart: "no"
+
+volumes:
+  mongo-data:

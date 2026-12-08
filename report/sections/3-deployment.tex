@@ -1,0 +1,267 @@
+\section{Deployment and Coordination}
+\label{sec:deployment}
+
+Both designs run the same processes on the same computers. One deployable, the \code{worker}, runs on every node that
+has a worker and can download, index and search; its roles are assigned at run time (\spec{13}). Around it, MongoDB,
+Consul, \code{control} and the gateways stay on the same nodes in every configuration, so a scaling result never mixes
+in a change of infrastructure. What the designs change is where the index lives and where a search computes
+(Section~\ref{sec:deployment-routing}).
+
+\subsection{Hosts, processes and threads}
+\label{sec:deployment-hosts}
+
+A session takes its computers from the lab in the order \code{n1}, \code{n2}, \ldots, plus an operator machine that is
+never a node under test (Table~\ref{tab:hosts}). \code{cluster/session.sh start} refuses a computer whose CPU model,
+cores or RAM differ from those of \code{n1}, loads the images built by CI on every node and fills and checks each node's
+corpus mirror. \code{cluster/deploy.sh <design> <configuration>} writes each node's environment and starts its
+processes over SSH from one Compose file, \code{cluster/compose.node.yml}, in which every process is a profile.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}Y@{}}
+\toprule
+Computer & Processes \\
+\midrule
+\code{n1} & \code{worker}, \code{control}, \code{mongod} (the primary), Consul server, gateway; a second
+  \code{worker} in \code{W2P4} \\
+\code{n2} & \code{worker}, \code{control}, \code{mongod}, Consul server, gateway; a second \code{worker} in
+  \code{W2P4} \\
+\code{n3} & \code{worker} from \code{W3} on, \code{control}, \code{mongod}, Consul server \\
+\code{n4} & \code{worker} from \code{W4} on, Consul client \\
+\code{n5}, \code{n6} & \code{worker} and Consul client, only in \code{W6}, for \code{F3-three-nodes} \\
+Operator machine & The \code{cluster/} scripts, and \code{bench} and \code{checks} from the \code{tarantino-bench}
+  image \\
+\bottomrule
+\end{tabularx}
+\caption{Computers and the processes each one runs (\spec{2.4}). Only the nodes that run a worker change with the
+configuration (Table~\ref{tab:configurations}).}
+\label{tab:hosts}
+\end{table}
+
+Nodes, worker processes, processes per node and threads are four different counts, and every run's
+\code{manifest.json} records them apart, with each worker's roles and thread counts. Every worker has the same heap,
+\code{TARANTINO_WORKER_HEAP}, a quarter of the RAM of the lab's computer model, and the same threads
+(Table~\ref{tab:threads}); a worker without a role keeps only what every worker runs.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.6cm}L{2.2cm}Y@{}}
+\toprule
+Threads & Count & Running \\
+\midrule
+HTTP requests & Javalin's pool & Always: the public, operational and internal routes \\
+Download workers & 8 & With the role \code{crawler} (\code{TARANTINO_PARALLEL_DOWNLOADS}) \\
+Batch loop & 1 & With the role \code{indexer} \\
+Index thread & 1 & With the role \code{query} \\
+\code{tarantino-query} executor & 8 & In design \code{grid}, on every member (\code{TARANTINO_GRID_EXECUTOR_THREADS}) \\
+Hazelcast member & Hazelcast's & Always: every worker is a data member, whatever its roles \\
+\bottomrule
+\end{tabularx}
+\caption{The threads of one worker process (\spec{4.7}, \spec{13.3}). Measured counts per worker:
+\pending{A, F5: from \code{manifest.json} of the official \code{W4} deployments}.}
+\label{tab:threads}
+\end{table}
+
+\code{deploy.sh} starts the processes in an order chosen so that every run knows where the leaders are: the three
+\code{mongod} and the replica set, which gives \code{n1} the highest priority so that it is the primary; Consul, until
+it has a leader; \code{control} on \code{n1}, then the workers, and \code{control} on \code{n2} and \code{n3} only once
+\code{control-n1} holds the leadership; the gateways last. It returns when every worker of the configuration is alive in
+\code{GET /control/workers}. So \code{control-n1} leads and the MongoDB primary is on \code{n1} in every run that does
+not stop \code{n1}, and every fault scenario knows which ones it stops. Processes never restart on their own: the fault
+scenarios decide when each one comes back. A deployment always starts from \code{cluster/teardown.sh}, which deletes the
+volumes of every node, so a design never starts over the data of the other.
+
+Figures~\ref{fig:deployment-local} and~\ref{fig:deployment-grid} show both designs in \code{W4}: what runs on each
+node, where the index and the documents live, and the path of a search.
+
+\tikzset{
+  deployhost/.style={draw=inkmuted, fill=hostfill, rounded corners=2pt, minimum width=3.8cm, minimum height=5.3cm,
+    anchor=north west},
+  deployproc/.style={draw=inkmuted, fill=white, rounded corners=1.5pt, text width=3.4cm, align=center,
+    font=\scriptsize, inner sep=2pt},
+  deploydata/.style={deployproc, fill=gridline},
+  deployedge/.style={-{Stealth[length=4pt]}, line width=0.9pt},
+  deploylabel/.style={font=\scriptsize, fill=white, inner sep=1pt},
+}
+
+\newcommand{\deploymentdiagram}[5]{%
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \foreach \host/\x in {n1/0, n2/4.1, n3/8.2, n4/12.3} {
+    \node[deployhost] (\host) at (\x, 0) {};
+    \node[font=\small\bfseries, anchor=north west] at (\x + 0.1, -0.05) {\code{\host}};
+  }
+  \foreach \host/\x in {n1/1.9, n2/6.0} {
+    \node[deployproc] (gateway-\host) at (\x, -0.75) {gateway :80, :8081};
+  }
+  \foreach \host/\x in {n1/1.9, n2/6.0, n3/10.1, n4/14.2} {
+    \node[deployproc, draw=#1, line width=0.9pt, minimum height=1.15cm] (worker-\host) at (\x, -1.75)
+      {\textbf{worker \code{\host-w1}} :7000\\ \code{crawler}, \code{indexer}, \code{query}\\ #2};
+    \node[deploydata] (datalake-\host) at (\x, -4.95) {datalake: its copies};
+  }
+  \foreach \host/\x/\role in {n1/1.9/leader, n2/6.0/follower, n3/10.1/follower} {
+    \node[deployproc] (control-\host) at (\x, -2.75) {\code{control} :7004, \role};
+  }
+  \foreach \host/\x/\role in {n1/1.9/primary, n2/6.0/secondary, n3/10.1/secondary} {
+    \node[deploydata] (mongo-\host) at (\x, -3.5) {\code{mongod} :27017, \role\\ #3};
+    \node[deployproc] (consul-\host) at (\x, -4.35) {Consul server :8500};
+  }
+  \node[deployproc] (consul-n4) at (14.2, -4.35) {Consul client :8500};
+  \node[draw=inkmuted, dashed, rounded corners=2pt, minimum width=16.1cm, align=center, font=\scriptsize,
+    anchor=north west] (hazelcast) at (0, -5.55) {Hazelcast cluster \code{tarantino}, one member in every worker: #4};
+  \node[deployproc, text width=2.6cm] (clients) at (1.9, 1.15) {Clients};
+  \node[deployproc, text width=2.6cm] (operator) at (14.2, 1.15) {Operator machine};
+  \draw[deployedge, draw=#1] (clients) -- node[deploylabel, right] {1} (gateway-n1);
+  \draw[deployedge, draw=#1] (gateway-n1.north east) ++(-0.3, 0) |- (8.2, 0.45)
+    -| node[deploylabel, pos=0.75, right] {2} (worker-n3.north);
+  \draw[deployedge, draw=inkmuted, dashed] (operator)
+    -| node[deploylabel, pos=0.25, above] {\code{/ingest}, \code{/control}} (gateway-n2.north);
+  #5
+\end{tikzpicture}%
+}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{\deploymentdiagram{designlocal}{a whole copy of the index}%
+  {\code{postings_g1}, \code{metadata_g1}}%
+  {the two queues and the topic}{}}
+\caption{Design \code{local} in \code{W4}: the processes of each node, where the index and the documents live, and
+the path of a search. 1: a client sends it to a gateway; 2: the gateway sends it to a worker whose \code{query} is
+ready, which answers from its own copy of the index, loaded from MongoDB. Drawn from \spec{2.4} and \spec{11.2};
+checked against \code{cluster/status.sh} of \pending{F5: the official \code{W4} deployment of \code{local}}.}
+\label{fig:deployment-local}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{\deploymentdiagram{designgrid}{its partitions and backups}{\code{batches_g1} only}%
+  {the two queues, the topic and the maps \code{postings-g1} and \code{metadata-g1}}%
+  {\draw[deployedge, draw=designgrid] (worker-n3.west) -- node[deploylabel, above] {3} (worker-n2.east);
+   \draw[deployedge, draw=designgrid] (worker-n3.east) -- node[deploylabel, above] {3} (worker-n4.west);}}
+\caption{Design \code{grid} in \code{W4}, as in Figure~\ref{fig:deployment-local}. 3: for each term of the search, the
+worker that received it runs a task on the member that owns the term, here on \code{n2} and \code{n4}, and ranks the
+results itself. Each partition has one synchronous backup on another node. Drawn from \spec{2.4} and \spec{11.3};
+checked against \code{cluster/status.sh} and \code{placement/} of \pending{F5: the official \code{W4} deployment of
+\code{grid}}.}
+\label{fig:deployment-grid}
+\end{figure}
+
+\subsection{The node-by-task matrix}
+\label{sec:deployment-matrix}
+
+Every worker has the code of the three roles, and \code{PUT /control/workers/{worker_id}/roles} changes what it runs
+without a restart, a new image or a file copied by hand (\spec{13.2}). \code{scripts/bench/role-rotation.sh} uses it to
+show that every node can perform every task: in four rounds on \code{W4}, the four workers hold \code{crawler},
+\code{indexer}, \code{query} and no role, one each, and the assignment shifts by one worker per round, so every worker
+does every task once and spends one round without a role. \code{bench matrix} records, for every worker, task and
+round, how many books, batches or answers it produced and the first one, with the log line where it is
+(\spec{13.4}): the three workers without a task count 0 for it.
+
+\pending{F5: the matrix of each design, from \code{matrix.csv} of its \code{role-rotation} run}
+
+\subsection{Where the data lives and how many copies it has}
+\label{sec:deployment-data}
+
+MongoDB is the source of truth for the state of every book and batch; everything else is either a copy on the nodes'
+disks or something the cluster can rebuild from MongoDB and the documents (Table~\ref{tab:data}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{2.7cm}L{4.4cm}Y@{}}
+\toprule
+Data & Where & Copies \\
+\midrule
+Documents & The \code{datalake} volume of the nodes & 2 (\code{TARANTINO_DOCUMENT_REPLICAS}) on different nodes; 1 in
+  \code{W1}, which has one node \\
+Book and batch states & MongoDB replica set \code{tarantino-rs}, on \code{n1} to \code{n3} & 3, written with
+  \code{w=majority} and read from the primary \\
+Index, \code{local} & MongoDB, and the heap of every worker with the role \code{query} & The replica set's 3, plus one
+  per search instance \\
+Index, \code{grid} & Hazelcast maps, partitioned by term across every worker & 1 + \code{TARANTINO_GRID_BACKUPS}, 1,
+  on another node \\
+Queues & Hazelcast, \code{books-to-download} and \code{books-to-index} & 1 + 1 synchronous backup; \code{control}
+  enqueues again what is missing \\
+Corpus mirror & The \code{mirror} volume of every node, read-only & One per node, checked against
+  \code{workload/corpus.sha256} before every run \\
+\bottomrule
+\end{tabularx}
+\caption{Where each kind of data lives in \code{W4} (\spec{4.6}, \spec{8.1}). Section~\ref{sec:deployment-routing}
+says how the index of each design is placed.}
+\label{tab:data}
+\end{table}
+
+\textbf{Placement of a document.} The worker that downloads a book stores it on its own node and, with two copies, on
+the first other alive node of \code{Placement.order}: the nodes in descending order of the SHA-256 of
+\code{<book_id>:<node>}. That order spreads the copies evenly over the nodes without a table, and gives every worker and
+\code{control} the same answer for the same book. The copy travels with \code{PUT /internal/documents/{book_id}} to a
+worker of that node, which checks the document's digest before its own atomic rename; a node that does not acknowledge
+it within \code{TARANTINO_PEER_TIMEOUT_SECONDS}, 5\,s, is replaced by the next one of the order. Only when the copies it
+needs are acknowledged does the book become \code{DOWNLOADED}, with the nodes that hold it in \code{locations} and its
+digest and size in MongoDB: that is the completion point of ingestion, so every ingestion figure of
+Section~\ref{sec:results-comparison} includes the second copy. \code{doc-replicas} measures what that copy costs,
+against one copy. Two workers of one node share its datalake.
+
+\textbf{Reading a document.} An indexer needs no book on its own node: it reads its node's copy when there is one, and
+otherwise asks the nodes of \code{locations} in turn with \code{GET /internal/documents/{book_id}}. Every copy it reads
+must have the digest MongoDB recorded. A node that does not answer is not asked again for
+\code{TARANTINO_WORKER_TIMEOUT_SECONDS}, 10\,s, so a frozen node costs one timeout and not one per book.
+
+\textbf{Unavailable is not lost.} A book with no readable copy is lost only if every node of its \code{locations} is
+alive, answered, and had no copy with the right digest. When a node that may hold it is stopped or does not answer, the
+book is only inaccessible: the indexer gives it back, and it is indexed once that node returns or the repair has made
+another copy. \code{bench integrity} (\spec{8.5}) keeps the same distinction, so a fault run reports inaccessible and
+lost books apart.
+
+\textbf{Repair.} A node counts as gone once none of its workers has sent a heartbeat for
+\code{TARANTINO_REPAIR_SECONDS}, 30\,s on the cluster. The \code{control} leader then asks a worker of a node that holds
+each book with too few copies on the nodes that are left to copy it to the first node without it in the order, at most
+200 books per pass, and records the new location once the target acknowledges it. The old location is kept, because
+the node may come back with its files. \code{GET /control/status} reports the books still short of copies as
+\code{under_replicated}, and a fault run only counts as recovered once it is 0 (\spec{8.4}).
+
+\subsection{Who owns a task and how it is taken over}
+\label{sec:deployment-ownership}
+
+No task belongs to a node. Every piece of work is owned through MongoDB or Hazelcast, with a deadline, so that another
+worker or another \code{control} takes it over when its owner stops (Table~\ref{tab:ownership}). Every takeover is a
+conditional write, so an owner that comes back late can only repeat what its successor did.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}L{3.9cm}Y@{}}
+\toprule
+Task & Owned through & Taken over \\
+\midrule
+Download of a book & A lease on the book in MongoDB, 15\,s, renewed every 5\,s & When it expires, the leader puts
+  the book back in \code{QUEUED} and enqueues it, for any \code{crawler} \\
+Indexing batch & A lease on the batch in MongoDB, 15\,s, renewed every 5\,s & When it expires, the leader abandons the
+  batch and puts its books back in \code{DOWNLOADED}, for any \code{indexer} \\
+Message taken from a queue & The worker's Hazelcast transaction, committed after the job & When the member is removed,
+  Hazelcast usually gives it back; if not, the leader enqueues the book again once it has gone
+  without its message for \code{TARANTINO_REQUEUE_SECONDS}, 20\,s \\
+Seeding, reconciliation and repair & The leader lease of \code{control} in MongoDB, 6\,s, renewed every 2\,s & Another
+  \code{control} of \code{n1} to \code{n3} takes the lease within 6\,s plus one heartbeat \\
+Roles of a worker & \code{roles_assigned} in MongoDB & Only by \code{PUT /control/workers/{worker_id}/roles}:
+  \code{control} never moves a role by itself \\
+\bottomrule
+\end{tabularx}
+\caption{Ownership and takeover of each task, with the timing of \code{cluster/timing.env} (\spec{5}, \spec{4.2}).
+Searches and grid partitions are in Section~\ref{sec:deployment-routing}.}
+\label{tab:ownership}
+\end{table}
+
+\reportpart{3-routing}{\subsection{Index placement, discovery and routing}\label{sec:deployment-routing}\pending{C: part
+3, the index placement of each design, discovery and routing}}
+
+\subsection{What the cluster still depends on}
+\label{sec:deployment-dependencies}
+
+With every application service replicated, the deployment declares one supported failure: any single node, in both
+designs. With it stopped, ingestion, indexing and search go on, and no acknowledged document and no published batch is
+lost. Three things remain single points: the gateway a client chose, for that client, because the two gateways share no
+address; the majority of \code{n1}, \code{n2} and \code{n3}, which both MongoDB and Consul need, so losing two of them
+stops every write to MongoDB; and the lab network itself. Every scenario beyond one node is a limit test, and
+Section~\ref{sec:results-faults} reports its outage or data loss as a result.
