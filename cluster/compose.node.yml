@@ -78,9 +78,11 @@ services:
     <<: *process
     image: mongo:7.0.48
     profiles: [mongo]
+    env_file: *node-environment
     command: ["--replSet", "tarantino-rs", "--bind_ip_all", "--port", "27017"]
     volumes:
       - mongo-data:/data/db
+      - ./mongo:/etc/tarantino/mongo:ro
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
