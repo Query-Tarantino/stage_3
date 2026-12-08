@@ -1,5 +1,8 @@
 package org.ulpgc.tarantino.bench.corpus;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
+import org.ulpgc.tarantino.common.datalake.GutenbergText;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -29,6 +32,16 @@ public record CorpusChecksums(Map<Integer, String> sha256ByBookId) {
     public static CorpusChecksums of(CorpusCache cache) {
         return new CorpusChecksums(cache.texts().entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, text -> Sha256.hex(bytes(text.getValue())))));
+    }
+
+    /**
+     * The digest of each book's document as the crawler stores it, header and body split by {@link GutenbergText}, for
+     * {@code workload/documents.sha256} (SPEC §4.6); a text without both markers has none, as the crawler fails it.
+     */
+    public static CorpusChecksums ofDocuments(CorpusCache cache) {
+        return new CorpusChecksums(cache.texts().entrySet().stream()
+                .flatMap(text -> GutenbergText.split(text.getKey(), new String(bytes(text.getValue()), StandardCharsets.UTF_8)).stream())
+                .collect(Collectors.toMap(BookText::bookId, BookText::sha256)));
     }
 
     public static CorpusChecksums parse(String content) {
