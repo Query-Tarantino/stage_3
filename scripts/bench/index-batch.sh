@@ -16,7 +16,7 @@ trial_names() {
     local repetition design
     for repetition in $(repetitions); do
         for design in "${KNOWN_DESIGNS[@]}"; do
-            echo "batch-100-$design-rep-$repetition"
+            echo "batch-100-design-$design-rep-$repetition"
         done
     done
 }
