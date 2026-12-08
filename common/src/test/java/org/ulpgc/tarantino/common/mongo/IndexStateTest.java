@@ -6,9 +6,11 @@ import com.mongodb.client.model.Updates;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 
 import java.util.Date;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,7 +26,7 @@ class IndexStateTest {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
 
         TwoAtOnce.call(() -> {
-            state.createPointer();
+            state.createPointer(IndexDesign.LOCAL);
             return null;
         });
 
@@ -35,13 +37,32 @@ class IndexStateTest {
     }
 
     @Test
+    void tellsTheSecondOfTwoProcessesOfDifferentDesignsWhichDesignTheDeploymentRuns() throws Exception {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+
+        List<String> deployed = TwoAtOnce.call(() -> state.createPointer(IndexDesign.LOCAL), () -> state.createPointer(IndexDesign.GRID));
+
+        assertEquals(1, pointers().countDocuments());
+        assertEquals(deployed.get(0), deployed.get(1));
+        assertEquals(pointers().find().first().getString(MongoFields.DESIGN), deployed.get(0));
+    }
+
+    @Test
+    void keepsTheDesignOfAnExistingPointer() {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+
+        assertEquals("grid", state.createPointer(IndexDesign.LOCAL));
+    }
+
+    @Test
     void keepsAnExistingPointer() {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
         Date switchedAt = new Date(0);
         pointers().insertOne(new Document(MongoFields.ID, MongoCollections.CURRENT)
                 .append(MongoFields.GENERATION, 3).append(MongoFields.SWITCHED_AT, switchedAt));
 
-        state.createPointer();
+        state.createPointer(IndexDesign.LOCAL);
 
         Document pointer = pointers().find(Filters.eq(MongoFields.ID, MongoCollections.CURRENT)).first();
         assertEquals(3, pointer.getInteger(MongoFields.GENERATION));
@@ -51,7 +72,7 @@ class IndexStateTest {
     @Test
     void readsTheCurrentGeneration() {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
-        state.createPointer();
+        state.createPointer(IndexDesign.LOCAL);
 
         assertEquals(1, state.currentGeneration());
     }
@@ -61,12 +82,24 @@ class IndexStateTest {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
 
         assertThrows(NoGenerationPointerException.class, state::currentGeneration);
+        assertThrows(NoGenerationPointerException.class, state::current);
+    }
+
+    @Test
+    void readsTheCurrentGenerationAndWhetherItIsDegradedAtOnce() {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+        assertEquals(new IndexState.CurrentPointer(1, false), state.current());
+
+        pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT), Updates.set(MongoFields.DEGRADED_AT, new Date()));
+
+        assertEquals(new IndexState.CurrentPointer(1, true), state.current());
     }
 
     @Test
     void writesIntoTheTargetOnlyWhileARebuildRuns() {
         IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
-        state.createPointer();
+        state.createPointer(IndexDesign.LOCAL);
         assertEquals(1, state.writeGeneration());
 
         pointers().insertOne(rebuild(RebuildStatus.RUNNING));

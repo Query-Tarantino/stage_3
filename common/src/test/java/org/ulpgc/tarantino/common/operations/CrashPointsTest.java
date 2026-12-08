@@ -14,12 +14,12 @@ class CrashPointsTest {
 
     @Test
     void haltsOnlyAtTheConfiguredPoint() {
-        CrashPoints crashPoints = new CrashPoints(Optional.of(CrashPoint.AFTER_CLAIM), halts::incrementAndGet);
+        CrashPoints crashPoints = new CrashPoints(Optional.of(CrashPoint.CRAWLER_AFTER_CLAIM), halts::incrementAndGet);
 
         crashPoints.hit(CrashPoint.CRAWLER_AFTER_DEQUEUE);
         assertEquals(0, halts.get());
 
-        crashPoints.hit(CrashPoint.AFTER_CLAIM);
+        crashPoints.hit(CrashPoint.CRAWLER_AFTER_CLAIM);
         assertEquals(1, halts.get());
     }
 

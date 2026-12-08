@@ -16,7 +16,7 @@ public class Main {
     public static void main(String[] args) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CRAWLER);
         Connections connections = Connections.open(config);
-        Startup.start(config, connections, List.of(), CrawlerFactory.routes(connections));
+        Startup.start(config, connections, List.of(), CrawlerFactory.routes(config, connections));
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         IntStream.range(0, config.parallelDownloads()).forEach(index -> WorkerThreads.start("download-" + index,
                 CrawlerFactory.downloadWorker(config, connections)));

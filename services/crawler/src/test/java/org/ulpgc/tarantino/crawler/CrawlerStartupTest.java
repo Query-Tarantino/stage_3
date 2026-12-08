@@ -66,7 +66,7 @@ class CrawlerStartupTest {
                 "TARANTINO_HAZELCAST_CLUSTER", cluster), TarantinoService.CRAWLER);
         connections = Connections.open(config);
 
-        app = TarantinoServer.start(config, connections.dependencies(), CrawlerFactory.routes(connections));
+        app = TarantinoServer.start(config, connections.dependencies(), CrawlerFactory.routes(config, connections));
 
         assertEquals(503, send("GET", "/health").statusCode());
         assertEquals(503, send("POST", "/ingest/1342").statusCode());

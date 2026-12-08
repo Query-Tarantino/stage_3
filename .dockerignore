@@ -1,9 +1,5 @@
 *
-!services
-services/*/*
-!services/*/target
-services/*/target/*
-!services/*/target/*-1.0-SNAPSHOT.jar
-services/*/target/original-*
+!worker/target/worker-1.0-SNAPSHOT.jar
+!services/control/target/control-1.0-SNAPSHOT.jar
 !bench/target/bench-1.0-SNAPSHOT.jar
 !checks/target/checks-1.0-SNAPSHOT.jar

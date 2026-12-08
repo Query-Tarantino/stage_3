@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.common.hazelcast.BookTaskQueue;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.mongo.BookStates;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
@@ -110,7 +111,7 @@ class DownloadReplicasTest {
     private Stream<Thread> startReplica() {
         MongoBookClaims claims = new MongoBookClaims(database(), LEASE, MAX_ATTEMPTS);
         IngestBookCommand ingest = new IngestBookCommand(DownloadReplicasTest::gutenbergText, new BatchBasedDatalakeAdapter(datalake));
-        DownloadBookCommand download = new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(),
+        DownloadBookCommand download = new DownloadBookCommand(claims, ingest, downloads::offer, indexing::offer, new TransitionLog(new WorkerIdentity("n1-w1", "n1")),
                 Clock.systemUTC(), point -> {
                 }, renewal -> LeaseHeartbeat.start(HEARTBEAT, renewal));
         DownloadWorker worker = new DownloadWorker(downloads::poll, download, point -> {

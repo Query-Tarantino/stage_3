@@ -12,6 +12,7 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
@@ -125,7 +126,7 @@ class ReconcileWholePassTest {
                 "TARANTINO_HAZELCAST", "127.0.0.1:" + port, "TARANTINO_HAZELCAST_CLUSTER", CLUSTER), TarantinoService.CONTROL);
         connections = Connections.open(config);
         awaitConnected();
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         MongoIndexes.ensureStateIndexes(database());
         return ControlFactory.reconcileCommand(config, connections);
     }
