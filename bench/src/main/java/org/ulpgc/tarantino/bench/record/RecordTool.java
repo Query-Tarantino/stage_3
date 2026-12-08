@@ -36,18 +36,18 @@ public final class RecordTool {
     public static int run(List<String> args) {
         ProcessLineStreams streams = new ProcessLineStreams();
         Runtime.getRuntime().addShutdownHook(new Thread(streams::stopAll));
-        return run(args, SessionInventory.FILE, streams, Clock.systemUTC());
+        return run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
     }
 
-    static int run(List<String> args, Path inventoryFile, LineStreams streams, Clock clock) {
+    static int run(List<String> args, Path inventoryFile, Map<String, String> environment, LineStreams streams, Clock clock) {
         if (args.size() != 1) {
             LOGGER.error("Usage: bench record <run dir>");
             return WRONG_USAGE;
         }
         Path runDirectory = Path.of(args.getFirst());
         Map<String, String> variables = EnvFile.read(inventoryFile);
-        List<NodeRecorder> recorders = SessionInventory.read(inventoryFile).nodes().stream()
-                .map(node -> new NodeRecorder(node.name(), node.address(), networkInterface(variables, node.name()), runDirectory, streams, clock))
+        List<NodeRecorder> recorders = SessionInventory.read(inventoryFile, environment).nodes().stream()
+                .map(node -> new NodeRecorder(node.name(), node.sshDestination(), networkInterface(variables, node.name()), runDirectory, streams, clock))
                 .toList();
         try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Long>> recordings = recorders.stream()

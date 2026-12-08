@@ -70,6 +70,20 @@ class TarantinoServerTest {
     }
 
     @Test
+    void acceptsABodyAsLargeAsTheLargestDocumentOfTheCorpus() throws IOException, InterruptedException {
+        app = TarantinoServer.start(config(Map.of()), List.of(), routes -> routes.put("/document",
+                context -> context.result(String.valueOf(context.bodyAsBytes().length))));
+        byte[] largerThanAnyBook = new byte[9 * 1024 * 1024];
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/document"))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(largerThanAnyBook)).build();
+
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertEquals(String.valueOf(largerThanAnyBook.length), response.body());
+    }
+
+    @Test
     void boundsTheRequestThreadsWithTarantinoHttpThreads() throws IOException {
         app = TarantinoServer.start(config(Map.of("TARANTINO_HTTP_THREADS", "16")), List.of(), NO_ROUTES);
 

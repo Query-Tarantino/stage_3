@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class IndexRoutesTest {
 
     private static final Rebuild REBUILD = new Rebuild(1, 2, RebuildStatus.RUNNING);
-    private static final IndexStatus STATUS = new IndexStatus(1, 2800, 28, Instant.parse("2026-10-21T10:06:00Z"), 512.4,
-            new RebuildProgress(2, RebuildStatus.RUNNING, 1200));
+    private static final IndexStatus STATUS = new IndexStatus("local", 1, "g1-b28-3f2a9c1e", 2800, 28,
+            Instant.parse("2026-10-21T10:06:00Z"), 512.4, false, new RebuildProgress(2, RebuildStatus.RUNNING, 1200));
 
     private final HttpClient client = HttpClient.newHttpClient();
     private Javalin app;
@@ -54,13 +54,26 @@ class IndexRoutesTest {
     void answersTheStatusOfTheCurrentGenerationInSnakeCase() throws IOException, InterruptedException {
         start(new IndexRoutes(() -> REBUILD, () -> STATUS));
 
-        HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port()
-                + "/index/status")).build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = get("/index/status");
 
         assertEquals(200, response.statusCode());
-        assertEquals("{\"generation\":1,\"books_indexed\":2800,\"batches_published\":28,"
-                + "\"last_update\":\"2026-10-21T10:06:00Z\",\"index_size_mb\":512.4,"
+        assertEquals("{\"design\":\"local\",\"generation\":1,\"index_version\":\"g1-b28-3f2a9c1e\",\"books_indexed\":2800,"
+                + "\"batches_published\":28,\"last_update\":\"2026-10-21T10:06:00Z\",\"index_size_mb\":512.4,\"degraded\":false,"
                 + "\"rebuild\":{\"target_generation\":2,\"status\":\"RUNNING\",\"books_pending\":1200}}", response.body());
+    }
+
+    @Test
+    void writesAnUnknownIndexSizeAsNull() throws IOException, InterruptedException {
+        IndexStatus unknownSize = new IndexStatus("grid", 1, "g1-b28-3f2a9c1e", 2800, 28, Instant.parse("2026-10-21T10:06:00Z"),
+                null, false, null);
+        start(new IndexRoutes(() -> REBUILD, () -> unknownSize));
+
+        HttpResponse<String> response = get("/index/status");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("{\"design\":\"grid\",\"generation\":1,\"index_version\":\"g1-b28-3f2a9c1e\",\"books_indexed\":2800,"
+                + "\"batches_published\":28,\"last_update\":\"2026-10-21T10:06:00Z\",\"index_size_mb\":null,\"degraded\":false,"
+                + "\"rebuild\":null}", response.body());
     }
 
     @Test
@@ -72,8 +85,7 @@ class IndexRoutesTest {
         }));
 
         HttpResponse<String> rebuild = post("/index/rebuild");
-        HttpResponse<String> status = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port()
-                + "/index/status")).build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> status = get("/index/status");
 
         assertEquals(503, rebuild.statusCode());
         assertEquals(503, status.statusCode());
@@ -83,6 +95,11 @@ class IndexRoutesTest {
     private void start(IndexRoutes routes) throws IOException {
         TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.INDEXER);
         app = TarantinoServer.start(config, List.of(), routes::register);
+    }
+
+    private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + path)).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> post(String path) throws IOException, InterruptedException {

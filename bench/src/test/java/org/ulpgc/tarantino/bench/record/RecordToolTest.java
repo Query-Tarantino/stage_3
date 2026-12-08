@@ -48,7 +48,7 @@ class RecordToolTest {
                 """);
         Map<String, List<String>> opened = new ConcurrentHashMap<>();
 
-        int exitCode = RecordTool.run(List.of(directory.resolve("run").toString()), inventory, command -> stream(command, opened), CLOCK);
+        int exitCode = RecordTool.run(List.of(directory.resolve("run").toString()), inventory, Map.of(), command -> stream(command, opened), CLOCK);
 
         assertEquals(0, exitCode);
         assertEquals(4, opened.size());
