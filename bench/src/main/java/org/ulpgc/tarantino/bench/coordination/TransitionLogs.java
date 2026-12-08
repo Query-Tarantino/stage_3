@@ -52,12 +52,15 @@ public final class TransitionLogs {
         }
     }
 
-    /** The transition lines of each trial by trial name, in {@link TrialName#ORDER}; empty in a run without trials. */
+    /**
+     * The transition lines of each trial by trial name, in {@link TrialName#ORDER}, from every log under
+     * {@code logs/<trial>/}, also the {@code <node>/<process>.log} of the lab; empty in a run without trials.
+     */
     public static Map<String, List<TransitionLine>> byTrial(Path logs) {
         try (Stream<Path> entries = Files.list(logs)) {
             return entries.filter(Files::isDirectory)
                     .sorted(Comparator.comparing(trial -> trial.getFileName().toString(), TrialName.ORDER))
-                    .collect(Collectors.toMap(trial -> trial.getFileName().toString(), TransitionLogs::of,
+                    .collect(Collectors.toMap(trial -> trial.getFileName().toString(), TransitionLogs::under,
                             (first, second) -> first, LinkedHashMap::new));
         } catch (IOException e) {
             throw new UncheckedIOException(e);

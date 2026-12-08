@@ -183,6 +183,9 @@ run_trials() {
     while read -r -a fields; do
         run_trial "$run_dir" "${fields[@]}" < /dev/null || failed=$((failed + 1))
     done < <(trials)
+    echo "Run summaries at $(instant): ingestion and coordination of every trial"
+    "$BENCH" ingest-throughput "$run_dir" < /dev/null || { echo "bench ingest-throughput has no measures"; failed=$((failed + 1)); }
+    "$BENCH" coordination "$run_dir" < /dev/null || { echo "bench coordination wrote nothing"; failed=$((failed + 1)); }
     "$BENCH" manifest finish "$run_dir" < /dev/null || echo "bench manifest finish failed" >&2
     echo "Done at $(instant): $failed trials failed"
     (( failed == 0 ))
@@ -202,11 +205,12 @@ run_trial() {
         "$BENCH" placement "$run_dir" empty "$trial" || echo "Trial $trial: not every worker gave its empty placement"
         measure_trial "$run_dir" "$trial" "$phases" || outcome=1
     fi
-    echo "Step 6 at $(instant): bench record stops, the logs are collected, the indexing measured and the trial recorded"
+    echo "Step 6 at $(instant): bench record stops, the logs are collected, the indexing and the copies measured and the trial recorded"
     stop_record
     cluster/collect.sh "$run_dir" "$trial" || { echo "Trial $trial: collect.sh did not copy every log"; outcome=1; }
     if $deployed; then
         "$BENCH" indexing "$run_dir" "$trial" || { echo "Trial $trial: bench indexing has no measures"; outcome=1; }
+        "$BENCH" copies "$run_dir" "$trial" || { echo "Trial $trial: bench copies has no measures"; outcome=1; }
     fi
     "$BENCH" manifest trial "$run_dir" "$trial" || echo "Trial $trial: bench manifest trial failed"
     return "$outcome"
@@ -237,6 +241,7 @@ search_phases() {
         "$BENCH" load "$gateways" "$run_dir" "$clients" "$trial-clients-$clients" \
             || { echo "Trial $trial: the phase of $clients clients failed"; return 1; }
     done
+    "$BENCH" search-latency "$run_dir" "$trial" || { echo "Trial $trial: bench search-latency has no measures"; return 1; }
 }
 
 start_record() {
