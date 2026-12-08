@@ -13,7 +13,8 @@ import java.util.stream.Stream;
 /**
  * The role {@code crawler} (SPEC §13.3): {@code start()} starts {@code TARANTINO_PARALLEL_DOWNLOADS} download workers,
  * each on its thread {@code download-<i>}, and {@code stop()} asks each to finish the book it holds; the last thread
- * that returns makes the role {@code STOPPED}, and only then can the role start again.
+ * that returns makes the role {@code STOPPED}, and only then can the role start again. If a thread cannot be started,
+ * the role asks the workers it did start to stop, as {@code stop()} does, so no thread outlives {@code STOPPED}.
  */
 public class CrawlerRole implements Role {
 
@@ -45,13 +46,17 @@ public class CrawlerRole implements Role {
         }
         state = RoleState.STARTING;
         try {
-            List<DownloadWorker> life = Stream.generate(workers).limit(parallel).toList();
-            running = life;
-            unfinished = life.size();
-            state = RoleState.ACTIVE;
-            IntStream.range(0, life.size()).forEach(index -> threads.apply(THREAD_PREFIX + index, () -> runUntilStopped(life.get(index))));
+            running = Stream.generate(workers).limit(parallel).toList();
         } catch (RuntimeException e) {
             state = RoleState.STOPPED;
+            throw e;
+        }
+        unfinished = 0;
+        state = RoleState.ACTIVE;
+        try {
+            IntStream.range(0, running.size()).forEach(this::startThread);
+        } catch (RuntimeException e) {
+            stopTheStarted();
             throw e;
         }
     }
@@ -61,13 +66,31 @@ public class CrawlerRole implements Role {
         if (state != RoleState.ACTIVE) {
             return;
         }
-        state = RoleState.STOPPING;
-        running.forEach(DownloadWorker::stop);
+        stopRunning();
     }
 
     @Override
     public RoleState state() {
         return state;
+    }
+
+    private void startThread(int index) {
+        DownloadWorker worker = running.get(index);
+        threads.apply(THREAD_PREFIX + index, () -> runUntilStopped(worker));
+        unfinished++;
+    }
+
+    private void stopTheStarted() {
+        if (unfinished == 0) {
+            state = RoleState.STOPPED;
+            return;
+        }
+        stopRunning();
+    }
+
+    private void stopRunning() {
+        state = RoleState.STOPPING;
+        running.forEach(DownloadWorker::stop);
     }
 
     private void runUntilStopped(DownloadWorker worker) {
