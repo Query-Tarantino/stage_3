@@ -48,8 +48,8 @@ print_steps() {
     echo "Step 4: the nodes stay stopped together for TARANTINO_FAULT_SECONDS"
     echo "Step 5: restored_at and ${restore%; }"
     echo "Step 6: wait for the declared recovery condition: both tranches PUBLISHED, every alive worker with the role query ready on the index version of GET /index/status, under_replicated 0, and 30 s of ended load without a failure or a timeout"
-    echo "Step 7: bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
-    echo "Step 8: the load stops, cluster/collect.sh <run dir>, bench integrity <run dir> work adds the work checks to integrity.json, and bench availability <run dir> into timeline.csv and summary.csv"
+    echo "Step 7: the load and bench health stop, then bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
+    echo "Step 8: cluster/collect.sh <run dir>, bench integrity <run dir> work adds the work checks to integrity.json, and bench availability <run dir> into timeline.csv and summary.csv"
 }
 
 print_expectations() {
@@ -157,7 +157,8 @@ wait_for_recovery() {
 
 final_checks() {
     local run_dir=$1
-    echo "Step 7 at $(instant): integrity, equivalence on every instance and the placement"
+    echo "Step 7 at $(instant): the load stops, then integrity, equivalence on every instance and the placement"
+    stop_background
     cluster/bench.sh integrity "$run_dir" || echo "Step 7: bench integrity found data loss, a result of this run"
     cluster/checks.sh equivalence workload/expected/corpus-queries.json --output "$run_dir/equivalence/recovered.json" \
         || echo "Step 7: checks equivalence failed, a result of this run"
@@ -166,8 +167,7 @@ final_checks() {
 
 collect() {
     local run_dir=$1
-    echo "Step 8 at $(instant): the load stops and the run is collected"
-    stop_background
+    echo "Step 8 at $(instant): the run is collected"
     cluster/collect.sh "$run_dir"
     cluster/bench.sh integrity "$run_dir" work || echo "Step 8: bench integrity work found data loss, a result of this run"
     cluster/bench.sh availability "$run_dir" || echo "Step 8: bench availability refused the run: the load did not stop cleanly"
