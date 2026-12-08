@@ -13,6 +13,7 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -92,6 +93,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
     private final AtomicBoolean stopping = new AtomicBoolean(false);
     private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final CountDownLatch shutdownComplete = new CountDownLatch(1);
     private volatile boolean sinkClosed = false;
 
     private int activeTaskCount = 0;
@@ -538,62 +540,75 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
 
     private RunSummary shutdown(boolean interruptImmediately) {
         if (!closed.compareAndSet(false, true)) {
+            awaitShutdownCompletion();
             return summary();
         }
-        synchronized (scheduleLock) {
-            stopSchedulingLocked();
-        }
-        if (ownsTickScheduler) {
-            tickScheduler.shutdownNow();
-        }
+        try {
+            synchronized (scheduleLock) {
+                stopSchedulingLocked();
+            }
+            if (ownsTickScheduler) {
+                tickScheduler.shutdownNow();
+            }
 
-        boolean allDrained;
-        if (interruptImmediately) {
-            cancelRequested.set(true);
-            cancelAllActiveFutures();
-            allDrained = awaitActiveTasks(config.shutdownTimeout());
-        } else {
-            boolean drained = awaitActiveTasks(config.shutdownTimeout());
-            if (!drained) {
+            boolean allDrained;
+            if (interruptImmediately) {
                 cancelRequested.set(true);
                 cancelAllActiveFutures();
                 allDrained = awaitActiveTasks(config.shutdownTimeout());
             } else {
-                allDrained = true;
-            }
-        }
-        if (ownsRequestExecutor) {
-            requestExecutor.shutdownNow();
-        }
-
-        RuntimeException closeFailure = null;
-        synchronized (sinkLock) {
-            if (!sinkClosed) {
-                sinkClosed = true;
-                try {
-                    if (allDrained) {
-                        sink.close();
-                    } else {
-                        sink.abort();
-                    }
-                } catch (RuntimeException failure) {
-                    closeFailure = failure;
+                boolean drained = awaitActiveTasks(config.shutdownTimeout());
+                if (!drained) {
+                    cancelRequested.set(true);
+                    cancelAllActiveFutures();
+                    allDrained = awaitActiveTasks(config.shutdownTimeout());
+                } else {
+                    allDrained = true;
                 }
             }
-        }
-        try {
-            client.close();
-        } catch (RuntimeException failure) {
-            if (closeFailure == null) {
-                closeFailure = failure;
-            } else {
-                closeFailure.addSuppressed(failure);
+            if (ownsRequestExecutor) {
+                requestExecutor.shutdownNow();
             }
+
+            RuntimeException closeFailure = null;
+            synchronized (sinkLock) {
+                if (!sinkClosed) {
+                    sinkClosed = true;
+                    try {
+                        if (allDrained) {
+                            sink.close();
+                        } else {
+                            sink.abort();
+                        }
+                    } catch (RuntimeException failure) {
+                        closeFailure = failure;
+                    }
+                }
+            }
+            try {
+                client.close();
+            } catch (RuntimeException failure) {
+                if (closeFailure == null) {
+                    closeFailure = failure;
+                } else {
+                    closeFailure.addSuppressed(failure);
+                }
+            }
+            if (closeFailure != null) {
+                throw closeFailure;
+            }
+            return summary();
+        } finally {
+            shutdownComplete.countDown();
         }
-        if (closeFailure != null) {
-            throw closeFailure;
+    }
+
+    private void awaitShutdownCompletion() {
+        try {
+            shutdownComplete.await(config.shutdownTimeout().toNanos(), TimeUnit.NANOSECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
-        return summary();
     }
 
     private void cancelAllActiveFutures() {
