@@ -1,7 +1,7 @@
 package org.ulpgc.tarantino.crawler.adapters.datalake.batch;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.datalake.DatalakePaths;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
@@ -33,8 +33,16 @@ public class BatchBasedDatalakeAdapter implements DatalakeStorage {
     }
 
     @Override
-    public Optional<StoredPaths> pathsOf(int bookId) {
-        return Optional.of(paths(bookId)).filter(stored -> Files.exists(stored.header()) && Files.exists(stored.body()));
+    public Optional<BookText> read(int bookId) {
+        StoredPaths stored = paths(bookId);
+        if (!Files.exists(stored.header()) || !Files.exists(stored.body())) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new BookText(bookId, Files.readString(stored.header()), Files.readString(stored.body())));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private StoredPaths paths(int bookId) {

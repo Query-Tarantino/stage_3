@@ -3,12 +3,16 @@ package org.ulpgc.tarantino.common.mongo;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
 import org.bson.Document;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 
 import java.util.Optional;
 
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DESIGN;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
@@ -30,18 +34,31 @@ public class IndexState {
         this.collection = database.getCollection(MongoCollections.INDEX_STATE);
     }
 
-    /** “Create the pointer” (SPEC §5.1): every service runs it at startup, and only the first one creates it. */
-    public void createPointer() {
-        collection.updateOne(Filters.eq(ID, MongoCollections.CURRENT),
-                set(new Document(GENERATION, ifNull(GENERATION, FIRST_GENERATION)).append(SWITCHED_AT, ifNull(SWITCHED_AT, NOW))),
-                new UpdateOptions().upsert(true));
+    /**
+     * “Create the pointer” (SPEC §5.1): every process runs it at startup, and only the first one creates it, with its
+     * design. Returns the design the pointer holds, which a process of another design must not run against (SPEC §11.1).
+     */
+    public String createPointer(IndexDesign design) {
+        Document change = new Document(GENERATION, ifNull(GENERATION, FIRST_GENERATION))
+                .append(SWITCHED_AT, ifNull(SWITCHED_AT, NOW))
+                .append(DESIGN, ifNull(DESIGN, design.variableValue()));
+        return collection.findOneAndUpdate(Filters.eq(ID, MongoCollections.CURRENT), set(change),
+                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER)).getString(DESIGN);
+    }
+
+    /**
+     * The {@code current} pointer, read once: the generation that {@code query} serves and whether its {@code degraded_at}
+     * is set (SPEC §4.3 and §11.3), so both come from the same write.
+     */
+    public CurrentPointer current() {
+        return document(MongoCollections.CURRENT)
+                .map(pointer -> new CurrentPointer(pointer.getInteger(GENERATION), pointer.get(DEGRADED_AT) != null))
+                .orElseThrow(NoGenerationPointerException::new);
     }
 
     /** {@code current.generation}: the generation that {@code query} serves (SPEC §4.3). */
     public int currentGeneration() {
-        return document(MongoCollections.CURRENT)
-                .map(pointer -> pointer.getInteger(GENERATION))
-                .orElseThrow(NoGenerationPointerException::new);
+        return current().generation();
     }
 
     /** The generation to write: the target of a {@code RUNNING} rebuild, and the current one otherwise (SPEC §5.4). */
@@ -50,6 +67,10 @@ public class IndexState {
                 .filter(rebuild -> RebuildStatus.RUNNING.name().equals(rebuild.getString(STATUS)))
                 .map(rebuild -> rebuild.getInteger(TARGET_GENERATION))
                 .orElseGet(this::currentGeneration);
+    }
+
+    /** The generation of {@code current} and whether a member found that generation's index incomplete. */
+    public record CurrentPointer(int generation, boolean degraded) {
     }
 
     private Optional<Document> document(String id) {

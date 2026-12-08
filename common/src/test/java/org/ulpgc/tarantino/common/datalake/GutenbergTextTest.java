@@ -1,11 +1,9 @@
-package org.ulpgc.tarantino.crawler.model.book;
+package org.ulpgc.tarantino.common.datalake;
 
 import org.junit.jupiter.api.Test;
-import org.ulpgc.tarantino.common.model.BookErrorCode;
-import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GutenbergTextTest {
 
@@ -23,7 +21,7 @@ class GutenbergTextTest {
 
     @Test
     void splitsHeaderAndBodyDiscardingMarkersAndFooter() {
-        BookText book = GutenbergText.bookText(1342, RAW);
+        BookText book = GutenbergText.split(1342, RAW).orElseThrow();
 
         assertEquals(1342, book.bookId());
         assertEquals("Title: Pride and Prejudice\nAuthor: Jane Austen", book.header());
@@ -34,13 +32,12 @@ class GutenbergTextTest {
     void acceptsLegacyThisMarkers() {
         String raw = "Header\n*** START OF THIS PROJECT GUTENBERG EBOOK X ***\nBody\n*** END OF THIS PROJECT GUTENBERG EBOOK X ***";
 
-        assertEquals("Body", GutenbergText.bookText(1, raw).body());
+        assertEquals("Body", GutenbergText.split(1, raw).orElseThrow().body());
     }
 
     @Test
-    void failsWhenMarkersAreMissing() {
-        DownloadException error = assertThrows(DownloadException.class, () -> GutenbergText.bookText(1, "no markers"));
-
-        assertEquals(BookErrorCode.MISSING_MARKERS, error.reason());
+    void givesNothingWithoutBothMarkers() {
+        assertTrue(GutenbergText.split(1, "no markers").isEmpty());
+        assertTrue(GutenbergText.split(1, "Header\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nBody without its end").isEmpty());
     }
 }

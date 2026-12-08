@@ -1,6 +1,6 @@
 package org.ulpgc.tarantino.crawler.ports;
 
-import org.ulpgc.tarantino.crawler.model.book.BookText;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
 
 import java.util.Optional;
@@ -10,5 +10,6 @@ public interface DatalakeStorage {
 
     StoredPaths save(BookText book);
 
-    Optional<StoredPaths> pathsOf(int bookId);
+    /** The book's header and body, if this node holds both (SPEC §4.6). */
+    Optional<BookText> read(int bookId);
 }
