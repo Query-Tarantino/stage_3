@@ -22,6 +22,7 @@ import org.ulpgc.tarantino.indexer.IndexerFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,8 +30,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * One {@code worker} process (SPEC §2.2 and §13): its embedded Hazelcast member, the HTTP routes of every role, its
- * registration in {@code workers}, and the roles its assignment names, which the thread {@code assignment} starts and
- * stops while the process runs.
+ * registration in {@code workers} and in Consul, and the roles its assignment names, which the thread {@code assignment}
+ * starts and stops while the process runs.
  */
 public final class Worker implements AutoCloseable {
 
@@ -42,15 +43,17 @@ public final class Worker implements AutoCloseable {
 
     private final EmbeddedMember member;
     private final Javalin app;
+    private final Optional<ConsulRegistration> consul;
     private final Map<String, Role> roles;
     private final AssignmentLoop assignment;
     private final ScheduledExecutorService assignmentThread;
     private final Duration stopWithin;
 
-    private Worker(EmbeddedMember member, Javalin app, Map<String, Role> roles, AssignmentLoop assignment,
-                   ScheduledExecutorService assignmentThread, Duration stopWithin) {
+    private Worker(EmbeddedMember member, Javalin app, Optional<ConsulRegistration> consul, Map<String, Role> roles,
+                   AssignmentLoop assignment, ScheduledExecutorService assignmentThread, Duration stopWithin) {
         this.member = member;
         this.app = app;
+        this.consul = consul;
         this.roles = roles;
         this.assignment = assignment;
         this.assignmentThread = assignmentThread;
@@ -58,9 +61,10 @@ public final class Worker implements AutoCloseable {
     }
 
     /**
-     * Starts the member in the background, opens the HTTP port, waits for MongoDB and Hazelcast, registers the worker and
-     * starts the thread {@code assignment}, whose first beat starts the roles it is assigned: those of an earlier
-     * assignment if it registered before, and otherwise those of {@code TARANTINO_ROLES} (SPEC §2.4 and §13.2).
+     * Starts the member in the background, opens the HTTP port, waits for MongoDB and Hazelcast, registers the worker,
+     * registers its two services in Consul when {@code TARANTINO_CONSUL} is set (SPEC §12.1) and starts the thread
+     * {@code assignment}, whose first beat starts the roles it is assigned: those of an earlier assignment if it
+     * registered before, and otherwise those of {@code TARANTINO_ROLES} (SPEC §2.4 and §13.2).
      */
     public static Worker start(TarantinoConfig config) {
         EmbeddedMember member = HazelcastMembers.start(config);
@@ -76,17 +80,21 @@ public final class Worker implements AutoCloseable {
         WorkerRegistry registry = new WorkerRegistry(connections.database());
         WorkerRegistration registration = registration(config);
         Startup.retry("register the worker", () -> registry.register(registration));
+        Optional<ConsulRegistration> consul = ConsulRegistration.of(config);
+        consul.ifPresent(ConsulRegistration::register);
         AssignmentLoop assignment = new AssignmentLoop(registry, registration, roles, new RoleLog(config.identity()));
-        return new Worker(member, app, roles, assignment, beating(config, assignment), config.lease());
+        return new Worker(member, app, consul, roles, assignment, beating(config, assignment), config.lease());
     }
 
     /**
-     * Stops assigning, so no beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS}
-     * for them. A last beat on the thread {@code assignment} reports them stopped and writes their lines, and that thread
-     * ends; then the port closes and the member leaves the cluster.
+     * Deregisters its services from Consul, so the gateways stop sending it requests (SPEC §12.1), stops assigning, so no
+     * beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS} for them. A last beat
+     * on the thread {@code assignment} reports them stopped and writes their lines, and that thread ends; then the port
+     * closes and the member leaves the cluster.
      */
     @Override
     public void close() {
+        consul.ifPresent(ConsulRegistration::deregister);
         assignment.stopAssigning();
         RoleStops.stopAll(roles.values(), stopWithin);
         lastBeat();

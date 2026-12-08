@@ -21,9 +21,9 @@ import java.util.Map;
 public class HttpStack implements Stack {
 
     static final String PUBLIC_URL = "TARANTINO_PUBLIC_URL";
-    static final String OPERATIONAL_URL = "TARANTINO_OPERATIONAL_URL";
+    public static final String OPERATIONAL_URL = "TARANTINO_OPERATIONAL_URL";
     static final String DEFAULT_PUBLIC_URL = "http://localhost:8080";
-    static final String DEFAULT_OPERATIONAL_URL = "http://localhost:8081";
+    public static final String DEFAULT_OPERATIONAL_URL = "http://localhost:8081";
 
     private static final Duration CLIENT_TIMEOUT = Duration.ofSeconds(5);
 
