@@ -18,6 +18,7 @@ import org.ulpgc.tarantino.bench.manifest.ManifestTool;
 import org.ulpgc.tarantino.bench.network.NetworkTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
+import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
@@ -57,6 +58,7 @@ public final class Bench {
             Map.entry("recovery-compare", RecoveryTool::compare),
             Map.entry("recovery-chart", ChartsTool::recovery),
             Map.entry("recovery-delay", RecoveryDelayTool::run),
+            Map.entry("record", RecordTool::run),
             Map.entry("held", HeldTool::run),
             Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
