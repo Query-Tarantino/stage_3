@@ -53,7 +53,7 @@ print_plan() {
 
 open_run() {
     local design=$1 run_id
-    run_id=$(cluster/bench.sh manifest start "$RUNS_DIR" "role-rotation-$design" 0 -- scripts/bench/role-rotation.sh "$design"         | tr -d '' | tail -n 1)
+    run_id=$(cluster/bench.sh manifest start "$RUNS_DIR" "role-rotation-$design" 0 -- scripts/bench/role-rotation.sh "$design"         | tr -d '\r' | tail -n 1)
     echo "$RUNS_DIR/$run_id"
 }
 
