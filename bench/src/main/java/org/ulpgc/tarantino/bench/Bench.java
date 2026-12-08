@@ -17,6 +17,7 @@ import org.ulpgc.tarantino.bench.load.SearchLatencyTool;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
 import org.ulpgc.tarantino.bench.network.NetworkTool;
+import org.ulpgc.tarantino.bench.oracle.OracleTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
 import org.ulpgc.tarantino.bench.record.RecordTool;
@@ -46,6 +47,7 @@ public final class Bench {
             Map.entry("explain", ofMain(ExplainPlanExporter::main)),
             Map.entry("fault", FaultTool::run),
             Map.entry("corpus", CorpusTool::run),
+            Map.entry("oracle", OracleTool::run),
             Map.entry("manifest", ManifestTool::run),
             Map.entry("stats", StatsTool::run),
             Map.entry("coordination", CoordinationTool::run),
