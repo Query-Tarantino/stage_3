@@ -192,5 +192,29 @@ class ManifestWorkerEndpointsTest {
         assertThrows(IllegalArgumentException.class, () -> ManifestWorkerEndpoints.parse("[]", mapper));
         assertThrows(IllegalArgumentException.class, () -> ManifestWorkerEndpoints.parse("{\"nodes\":{}}", mapper));
         assertThrows(IllegalArgumentException.class, () -> ManifestWorkerEndpoints.parse("{\"nodes\":[{}]}", mapper));
+        assertThrows(IllegalArgumentException.class, () -> ManifestWorkerEndpoints.parse("", mapper));
+
+        String whitespaceHost = """
+                {
+                  "nodes": [
+                    {
+                      "name": "n1",
+                      "address": "10.0.0.11 extra",
+                      "processes": {
+                        "worker": { "tarantino_variables": {} }
+                      }
+                    }
+                  ]
+                }
+                """;
+        IllegalArgumentException badHost = assertThrows(
+                IllegalArgumentException.class,
+                () -> ManifestWorkerEndpoints.parse(whitespaceHost, mapper));
+        assertTrue(badHost.getMessage().contains("Invalid host"));
+    }
+
+    @Test
+    void propagatesMissingFileErrorWhenManifestDoesNotExist(@TempDir Path tempDir) {
+        assertThrows(IOException.class, () -> ManifestWorkerEndpoints.read(tempDir.resolve("missing-manifest.json")));
     }
 }

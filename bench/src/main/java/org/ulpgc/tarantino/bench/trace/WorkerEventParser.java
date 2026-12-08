@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -269,11 +270,21 @@ public final class WorkerEventParser {
     }
 
     private static BufferedReader openReader(Path file) throws IOException {
-        InputStream stream = Files.newInputStream(file);
-        if (file.getFileName().toString().endsWith(GZIP_SUFFIX)) {
-            stream = new GZIPInputStream(stream);
+        InputStream raw = Files.newInputStream(file);
+        try {
+            Path fileName = file.getFileName();
+            boolean gzip = fileName != null
+                    && fileName.toString().toLowerCase(Locale.ROOT).endsWith(GZIP_SUFFIX);
+            InputStream decoded = gzip ? new GZIPInputStream(raw) : raw;
+            return new BufferedReader(new InputStreamReader(decoded, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            try {
+                raw.close();
+            } catch (IOException suppressed) {
+                e.addSuppressed(suppressed);
+            }
+            throw e;
         }
-        return new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
     }
 
     private static MalformedOutcome malformed(long lineNumber, String kind, String reason, String rawLine) {

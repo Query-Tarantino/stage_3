@@ -170,6 +170,27 @@ class TraceRunLayoutTest {
         assertThrows(IllegalArgumentException.class, () -> validTrial.trialLoadCsv(invalidSegment));
     }
 
+    @Test
+    void handlesRelativeRunPathsEmptyFilesAndCaseInsensitiveExtensions(@TempDir Path tempDir) throws IOException {
+        Path nested = tempDir.resolve("runs/run-1");
+        writeFile(nested.resolve("logs/n1/worker.LOG"), "");
+        writeGzip(nested.resolve("gateway/n1.LOG.GZ"), "");
+        writeFile(nested.resolve("load/fault-load.csv"), "");
+
+        Path relativeRunDir = tempDir.toAbsolutePath().relativize(nested.toAbsolutePath());
+        Path resolvedRelative = tempDir.resolve(relativeRunDir);
+        TraceRunLayout layout = TraceRunLayout.forRun(resolvedRelative);
+
+        assertEquals(1, layout.workerLogs().size());
+        assertEquals("worker", layout.workerLogs().getFirst().process());
+        assertEquals(1, layout.gatewayLogs().size());
+        assertEquals("n1", layout.gatewayLogs().getFirst().node());
+        assertTrue(layout.faultLoadCsv().isPresent());
+
+        writeGzip(nested.resolve("logs/n1/worker.log.gz"), "duplicate");
+        assertThrows(IllegalStateException.class, layout::workerLogs);
+    }
+
     private static void writeFile(Path path, String content) throws IOException {
         Files.createDirectories(path.getParent());
         Files.writeString(path, content, StandardCharsets.UTF_8);

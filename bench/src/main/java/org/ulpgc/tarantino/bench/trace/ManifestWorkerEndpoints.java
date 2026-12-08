@@ -120,6 +120,10 @@ public final class ManifestWorkerEndpoints {
                     "Cannot resolve host for worker '" + workerId + "' on node '" + nodeName
                             + "': neither " + ENV_ADVERTISE_HOST + " nor node address is present");
         }
+        if (host.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException(
+                    "Invalid host '" + host + "' for worker '" + workerId + "' on node '" + nodeName + "'");
+        }
 
         String rawPort = vars == null ? null : optionalText(vars, ENV_PORT);
         int port = rawPort != null
