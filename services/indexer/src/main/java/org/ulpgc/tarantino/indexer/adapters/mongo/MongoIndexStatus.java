@@ -12,6 +12,7 @@ import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.indexer.model.placement.Mebibytes;
 import org.ulpgc.tarantino.indexer.model.rebuild.IndexStatus;
 import org.ulpgc.tarantino.indexer.model.rebuild.RebuildProgress;
 import org.ulpgc.tarantino.indexer.ports.IndexFootprint;
@@ -39,8 +40,6 @@ public class MongoIndexStatus implements IndexStatusReader {
     private static final String BATCHES = "batches";
     private static final String BATCH_IDS = "batch_ids";
     private static final String LAST_UPDATE = "last_update";
-    private static final double BYTES_PER_MEBIBYTE = 1024 * 1024;
-    private static final double TENTHS = 10;
 
     private final MongoDatabase database;
     private final IndexState indexState;
@@ -72,7 +71,7 @@ public class MongoIndexStatus implements IndexStatusReader {
 
     /** {@code bytes} in MiB with one decimal, as {@code index_size_mb} goes, or null when the size is not known. */
     static Double mebibytes(OptionalLong bytes) {
-        return bytes.isPresent() ? Math.round(bytes.getAsLong() / BYTES_PER_MEBIBYTE * TENTHS) / TENTHS : null;
+        return bytes.isPresent() ? Mebibytes.of(bytes.getAsLong()) : null;
     }
 
     private Optional<Document> publishedBatches(int generation) {
