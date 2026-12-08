@@ -12,18 +12,22 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
 /**
  * Thread-safe {@link FaultLoadSampleSink} implementing the two-phase live-CSV and compressed-GZIP output contract for
- * {@code bench fault-load} (SPEC §8.4, §9 and fault-load CSV schema agreed in PR #46/#52/#53).
+ * {@code bench fault-load} (SPEC §8.4, §9 and PR #46 commit {@code 96a6d74} / PR #53).
  *
- * <p>While the generator is running, every completed {@link FaultLoadSample} is formatted as one RFC 4180 CSV row and
- * flushed immediately to {@code load/fault-load.csv} so live consumers such as {@code bench fault recovered} can tail
- * complete lines. On a clean {@link #close()}, the live CSV is compressed atomically into
- * {@code load/fault-load.csv.gz} and {@code load/fault-load.csv} is removed. On {@link #abort()} or after a write
- * failure, {@code load/fault-load.csv} is left intact and {@code load/fault-load.csv.gz} is not written.</p>
+ * <p>Writes {@code sequence} as the first column, preserving each sample's planned open-loop {@code sequenceNumber}
+ * while flushing rows in completion order to {@code load/fault-load.csv} so live consumers such as
+ * {@code bench fault recovered} ({@code QuietLoad}) can compute the longest gap-free prefix starting from 1. On clean
+ * {@link #close()}, verifies that the written sequence numbers form a gap-free range {@code 1..N}, compresses
+ * atomically into {@code load/fault-load.csv.gz}, and deletes {@code load/fault-load.csv}. On {@link #abort()}, write
+ * failure, or sequence gap, leaves {@code load/fault-load.csv} intact and does not write
+ * {@code load/fault-load.csv.gz}.</p>
  */
 public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
 
@@ -31,14 +35,16 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
     public static final String LIVE_FILE_NAME = "fault-load.csv";
     public static final String COMPRESSED_FILE_NAME = "fault-load.csv.gz";
     public static final String HEADER =
-            "scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
+            "sequence,scheduled_at,started_at,completed_at,path,kind,status,latency_us,request_id,worker,node,index_version,error_kind,probe";
 
     private static final int COPY_BUFFER_BYTES = 8192;
 
     private final Path liveCsvPath;
     private final Path compressedCsvGzPath;
     private final BufferedWriter writer;
+    private final Set<Long> outOfOrderSequences = new HashSet<>();
 
+    private long nextContiguousSequence = 1L;
     private long writtenSampleCount;
     private boolean aborted;
     private boolean writeFailed;
@@ -89,17 +95,23 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
         return new FaultLoadCsvWriter(liveCsvPath, compressedCsvGzPath, bufferedWriter);
     }
 
-    /** Writes one sample row in completion order and flushes immediately for live readers. */
+    /** Writes one sample row in completion order, tracks sequence continuity, and flushes immediately. */
     @Override
     public synchronized void onSample(FaultLoadSample sample) {
         Objects.requireNonNull(sample, "sample must not be null");
         if (closed) {
             throw new IllegalStateException("FaultLoadCsvWriter is already closed");
         }
+        long sequence = sample.sequenceNumber();
+        if (sequence < nextContiguousSequence || outOfOrderSequences.contains(sequence)) {
+            writeFailed = true;
+            throw new IllegalArgumentException("Duplicate sequence number: " + sequence);
+        }
         try {
             writer.write(formatRow(sample));
             writer.write('\n');
             writer.flush();
+            recordSequence(sequence);
             writtenSampleCount++;
         } catch (IOException failure) {
             writeFailed = true;
@@ -111,6 +123,7 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
      * Aborts clean finalization: closes the live CSV writer while preserving {@code fault-load.csv} on disk and
      * preventing {@code fault-load.csv.gz} from being written.
      */
+    @Override
     public synchronized void abort() {
         aborted = true;
         if (closed) {
@@ -121,8 +134,9 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
     }
 
     /**
-     * Closes the writer cleanly: compresses {@code fault-load.csv} atomically into {@code fault-load.csv.gz} and
-     * deletes {@code fault-load.csv}, unless {@link #abort()} was called or a prior write failed.
+     * Closes the writer cleanly: verifies gap-free {@code sequence} coverage from 1, compresses
+     * {@code fault-load.csv} atomically into {@code fault-load.csv.gz}, and deletes {@code fault-load.csv}, unless
+     * {@link #abort()} was called or a prior write failed.
      */
     @Override
     public synchronized void close() {
@@ -145,6 +159,12 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
         }
         if (aborted || writeFailed) {
             return;
+        }
+        if (!outOfOrderSequences.isEmpty()) {
+            writeFailed = true;
+            throw new IllegalStateException(
+                    "Cannot finalize " + compressedCsvGzPath + " with a sequence gap: contiguous prefix ends at "
+                            + (nextContiguousSequence - 1L) + ", written rows=" + writtenSampleCount);
         }
         try {
             compressAndReplaceAtomically();
@@ -170,6 +190,14 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
         return writtenSampleCount;
     }
 
+    /**
+     * Returns the highest sequence number such that every planned request {@code 1..contiguousSequenceEnd()} has been
+     * written without a gap, or {@code 0} when sequence 1 has not been written yet.
+     */
+    public synchronized long contiguousSequenceEnd() {
+        return nextContiguousSequence - 1L;
+    }
+
     /** {@code true} once {@link #close()} or {@link #abort()} has completed. */
     public synchronized boolean isClosed() {
         return closed;
@@ -181,8 +209,9 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
     }
 
     static String formatRow(FaultLoadSample sample) {
-        StringBuilder row = new StringBuilder(160);
-        appendField(row, sample.scheduledAt().toString(), false);
+        StringBuilder row = new StringBuilder(176);
+        appendField(row, Long.toString(sample.sequenceNumber()), false);
+        appendField(row, sample.scheduledAt().toString(), true);
         appendField(row, sample.startedAt().map(Instant::toString).orElse(""), true);
         appendField(row, sample.completedAt().toString(), true);
         appendField(row, sample.path(), true);
@@ -228,6 +257,17 @@ public final class FaultLoadCsvWriter implements FaultLoadSampleSink {
             case INCORRECT_TOTAL_AND_BOOK_IDS -> "incorrect_total_and_book_ids";
             case INVALID_BODY -> "invalid_body";
         };
+    }
+
+    private void recordSequence(long sequence) {
+        if (sequence == nextContiguousSequence) {
+            nextContiguousSequence++;
+            while (outOfOrderSequences.remove(nextContiguousSequence)) {
+                nextContiguousSequence++;
+            }
+        } else {
+            outOfOrderSequences.add(sequence);
+        }
     }
 
     private void compressAndReplaceAtomically() throws IOException {

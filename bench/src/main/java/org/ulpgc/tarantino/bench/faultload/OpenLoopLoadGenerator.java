@@ -547,16 +547,19 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             tickScheduler.shutdownNow();
         }
 
+        boolean allDrained;
         if (interruptImmediately) {
             cancelRequested.set(true);
             cancelAllActiveFutures();
-            awaitActiveTasks(config.shutdownTimeout());
+            allDrained = awaitActiveTasks(config.shutdownTimeout());
         } else {
             boolean drained = awaitActiveTasks(config.shutdownTimeout());
             if (!drained) {
                 cancelRequested.set(true);
                 cancelAllActiveFutures();
-                awaitActiveTasks(config.shutdownTimeout());
+                allDrained = awaitActiveTasks(config.shutdownTimeout());
+            } else {
+                allDrained = true;
             }
         }
         if (ownsRequestExecutor) {
@@ -568,7 +571,11 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             if (!sinkClosed) {
                 sinkClosed = true;
                 try {
-                    sink.close();
+                    if (allDrained) {
+                        sink.close();
+                    } else {
+                        sink.abort();
+                    }
                 } catch (RuntimeException failure) {
                     closeFailure = failure;
                 }
