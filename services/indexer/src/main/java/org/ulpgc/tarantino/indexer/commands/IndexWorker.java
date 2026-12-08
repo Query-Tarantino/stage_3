@@ -39,7 +39,10 @@ public class IndexWorker implements Runnable {
         }
     }
 
-    /** A handle that fails to close leaves its messages to Hazelcast, which gives them back by itself (SPEC §4.2). */
+    /**
+     * A handle that fails to close leaves its messages to Hazelcast, which usually gives them back when it rolls the take
+     * back (SPEC §4.2); step 4 of §5.3 enqueues again the books whose messages do not come back.
+     */
     private void closeQueueHandle() {
         try {
             collector.close();

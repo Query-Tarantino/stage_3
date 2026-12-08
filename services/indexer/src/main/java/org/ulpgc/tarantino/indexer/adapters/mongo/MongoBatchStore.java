@@ -19,6 +19,7 @@ import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoIndexes;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
 import org.ulpgc.tarantino.indexer.ports.BatchStore;
 
 import java.time.Duration;
@@ -41,8 +42,10 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.LAST_ERROR;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.OPENED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.OWNER;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.POSTING_COUNT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.PUBLISHED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM_COUNT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.UPDATED_AT;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.literal;
@@ -79,7 +82,6 @@ public class MongoBatchStore implements BatchStore {
     public Batch open(int generation) {
         if (!indexedGenerations.contains(generation)) {
             MongoIndexes.ensureBatchIndexes(database, generation);
-            MongoIndexes.ensurePostingsIndexes(database, generation);
             indexedGenerations.add(generation);
         }
         Batch batch = new Batch(new ObjectId().toHexString(), UUID.randomUUID().toString(), generation);
@@ -135,10 +137,12 @@ public class MongoBatchStore implements BatchStore {
     }
 
     @Override
-    public Optional<Instant> publish(Batch batch, List<Integer> bookIds) {
+    public Optional<Instant> publish(Batch batch, List<Integer> bookIds, BatchCounts counts) {
         Document change = new Document(STATUS, BatchStatus.PUBLISHED.name())
                 .append(PUBLISHED_AT, NOW)
-                .append(BOOK_IDS, literal(bookIds));
+                .append(BOOK_IDS, literal(bookIds))
+                .append(TERM_COUNT, counts.termCount())
+                .append(POSTING_COUNT, counts.postingCount());
         Bson writingWithLease = Filters.and(writing(batch), Filters.expr(new Document("$gt", List.of("$" + LEASE_UNTIL, NOW))));
         return Optional.ofNullable(batches(batch).findOneAndUpdate(writingWithLease, setThenUnset(change, LEASE_UNTIL),
                         new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)))

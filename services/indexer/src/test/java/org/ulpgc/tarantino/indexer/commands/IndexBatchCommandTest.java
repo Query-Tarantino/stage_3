@@ -11,6 +11,7 @@ import org.ulpgc.tarantino.common.operations.Transition;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
 import org.ulpgc.tarantino.indexer.model.book.BookLookup;
 import org.ulpgc.tarantino.indexer.model.book.BookMetadata;
 import org.ulpgc.tarantino.indexer.model.book.BookText;
@@ -86,6 +87,7 @@ class IndexBatchCommandTest {
         assertEquals(List.of(new TermPostings("prejudice", List.of(1342), List.of(1)),
                 new TermPostings("pride", List.of(84, 1342), List.of(1, 2))), writer.postings);
         assertEquals(Map.of(BATCH_ID, List.of(84, 1342)), batches.published);
+        assertEquals(Map.of(BATCH_ID, new BatchCounts(2, 3)), batches.counts);
         assertEquals(Set.of(84, 1342), batches.marked);
         assertEquals(List.of(new BatchPublished(BATCH_ID, 1, 2, PUBLISHED_AT)), announced);
     }
@@ -144,6 +146,17 @@ class IndexBatchCommandTest {
 
         assertEquals(List.of(1_000, 1_000, 500), writer.postingsChunkSizes);
         assertEquals(2_500, writer.postings.size());
+    }
+
+    @Test
+    void publishesTheTermsAndPostingsOfEveryChunkItWrote() {
+        store(1342, "Title: Pride and Prejudice", distinctWords(1_500));
+        store(84, "Title: Frankenstein", distinctWords(1_200));
+
+        command().execute(books(1342, 84));
+
+        assertEquals(List.of(1_000, 500), writer.postingsChunkSizes);
+        assertEquals(Map.of(BATCH_ID, new BatchCounts(1_500, 2_700)), batches.counts);
     }
 
     @Test
@@ -297,6 +310,7 @@ class IndexBatchCommandTest {
         private final List<Integer> failed = new ArrayList<>();
         private final List<Integer> released = new ArrayList<>();
         private final Map<String, List<Integer>> published = new HashMap<>();
+        private final Map<String, BatchCounts> counts = new HashMap<>();
         private final Set<Integer> marked = new HashSet<>();
         private final Set<Integer> completedByControl = new HashSet<>();
         private final List<String> renewed = new ArrayList<>();
@@ -340,12 +354,13 @@ class IndexBatchCommandTest {
         }
 
         @Override
-        public Optional<Instant> publish(Batch batch, List<Integer> bookIds) {
+        public Optional<Instant> publish(Batch batch, List<Integer> bookIds, BatchCounts batchCounts) {
             steps.add("publish");
             if (leaseLost) {
                 return Optional.empty();
             }
             published.put(batch.batchId(), bookIds);
+            counts.put(batch.batchId(), batchCounts);
             return Optional.of(PUBLISHED_AT);
         }
 

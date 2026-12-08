@@ -1,0 +1,123 @@
+{
+  "queries" : [ {
+    "query" : "love",
+    "total" : 17,
+    "book_ids" : [ 2600, 174, 1342, 345, 84, 98, 2701, 844, 417, 1661, 2542, 74, 76, 1232, 11, 43, 1080 ]
+  }, {
+    "query" : "night",
+    "total" : 17,
+    "book_ids" : [ 345, 2600, 98, 2701, 76, 1661, 174, 74, 84, 1342, 43, 1952, 417, 1232, 844, 2542, 11 ]
+  }, {
+    "query" : "old",
+    "total" : 18,
+    "book_ids" : [ 2600, 2701, 76, 345, 98, 74, 1661, 174, 84, 43, 1232, 11, 844, 1342, 417, 2542, 1080, 1952 ]
+  }, {
+    "query" : "time",
+    "total" : 18,
+    "book_ids" : [ 2600, 345, 2701, 76, 98, 1342, 74, 1661, 174, 84, 1232, 11, 2542, 844, 43, 417, 1952, 1080 ]
+  }, {
+    "query" : "man",
+    "total" : 19,
+    "book_ids" : [ 2600, 2701, 1661, 98, 345, 76, 174, 1342, 84, 2229, 43, 1232, 74, 417, 2542, 844, 11, 1080, 1952 ]
+  }, {
+    "query" : "pyromaniac",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "liliput",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "boardinghouses",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "phytography",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "bepowdered",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "love pyromaniac",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "old liliput",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "night boardinghouses",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "time phytography",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "man bepowdered",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "ship captain sea voyage",
+    "total" : 6,
+    "book_ids" : [ 2701, 345, 84, 98, 76, 74 ]
+  }, {
+    "query" : "king queen ancient castle",
+    "total" : 5,
+    "book_ids" : [ 2600, 2701, 1232, 84, 1661 ]
+  }, {
+    "query" : "dark night murder mystery",
+    "total" : 12,
+    "book_ids" : [ 2600, 345, 1661, 2701, 98, 84, 74, 174, 76, 43, 417, 11 ]
+  }, {
+    "query" : "young woman love letter",
+    "total" : 14,
+    "book_ids" : [ 2600, 1342, 345, 98, 1661, 174, 84, 76, 2542, 2701, 43, 1232, 74, 11 ]
+  }, {
+    "query" : "old man sea fish",
+    "total" : 10,
+    "book_ids" : [ 2701, 76, 2600, 98, 345, 84, 11, 74, 1661, 1342 ]
+  }, {
+    "query" : "pyromaniac liliput",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "phytography boardinghouses",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "bepowdered pyromaniac",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "liliput phytography",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "boardinghouses bepowdered",
+    "total" : 0,
+    "book_ids" : [ ]
+  }, {
+    "query" : "cæsar",
+    "total" : 2,
+    "book_ids" : [ 2701, 84 ]
+  }, {
+    "query" : "tête",
+    "total" : 4,
+    "book_ids" : [ 800, 2600, 1342, 74 ]
+  }, {
+    "query" : "père",
+    "total" : 2,
+    "book_ids" : [ 2600, 800 ]
+  }, {
+    "query" : "façade",
+    "total" : 2,
+    "book_ids" : [ 174, 2600 ]
+  }, {
+    "query" : "manœuvre",
+    "total" : 2,
+    "book_ids" : [ 1342, 2701 ]
+  } ]
+}
