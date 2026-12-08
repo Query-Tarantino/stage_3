@@ -75,7 +75,7 @@ Physical computers and worker processes are reported apart (Table~\ref{tab:confi
 \small
 \begin{tabularx}{\textwidth}{@{}L{1.4cm}L{2.4cm}L{1.6cm}Y@{}}
 \toprule
-Configuration & Nodes with a worker & Workers & Used for \\
+Conf. & Nodes with a worker & Workers & Used for \\
 \midrule
 \code{W1} & 1: \code{n1} & 1 & The matched baseline of the scaling; one copy and no backup, so it is never shown as a
   deployed design \\
@@ -125,9 +125,9 @@ pull request. Table~\ref{tab:sessions} lists the sessions.
 \small
 \begin{tabularx}{\textwidth}{@{}L{3.2cm}L{3.6cm}YL{2.4cm}@{}}
 \toprule
-Session & Computers & Blocks run & \code{lab-network} run \
+Session & Computers & Blocks run & \code{lab-network} run \\
 \midrule
-\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \
+\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \\
 \bottomrule
 \end{tabularx}
 \caption{The lab sessions of the official runs, from each run's \code{manifest.json}.}
@@ -148,16 +148,16 @@ test, and its outage or data loss is a result to explain, not a failure of the m
 \small
 \begin{tabularx}{\textwidth}{@{}L{3.1cm}L{0.9cm}L{1.9cm}YL{1.5cm}L{0.8cm}@{}}
 \toprule
-Scenario & Conf. & Stopped & What they host & Tolerance & Runs \
+Scenario & Conf. & Stopped & What they host & Tolerance & Runs \\
 \midrule
 \code{F1-one-node} & \code{W4} & \code{n3}, killed & A worker, a MongoDB secondary, a Consul server, a \code{control}
-  follower & Within & 3 \
-\code{F1p-one-node-paused} & \code{W4} & \code{n3}, paused & The same & Within & 1 \
+  follower & Within & 3 \\
+\code{F1p-one-node-paused} & \code{W4} & \code{n3}, paused & The same & Within & 1 \\
 \code{F2-two-nodes} & \code{W4} & \code{n3}, \code{n4} & Two workers, a MongoDB secondary, a Consul server, a
-  \code{control} follower & Limit test & 3 \
-\code{F3-three-nodes} & \code{W6} & \code{n4} to \code{n6} & Three workers and nothing else & Limit test & 2 \
+  \code{control} follower & Limit test & 3 \\
+\code{F3-three-nodes} & \code{W6} & \code{n4} to \code{n6} & Three workers and nothing else & Limit test & 2 \\
 \code{L1-majority-loss} & \code{W4} & \code{n2}, \code{n3} & Two workers, two of the three MongoDB members and Consul
-  servers, a gateway, two \code{control} followers & Limit test & 1 \
+  servers, a gateway, two \code{control} followers & Limit test & 1 \\
 \bottomrule
 \end{tabularx}
 \caption{Node-loss scenarios, each run in both designs, with the nodes fixed so two runs stop the same processes
