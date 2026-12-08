@@ -1,10 +1,9 @@
 package org.ulpgc.tarantino.bench.availability;
 
-
-import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.bench.coordination.TransitionLine;
 import org.ulpgc.tarantino.bench.fault.LoadRequest;
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 
 import java.time.Duration;
 import java.time.Instant;

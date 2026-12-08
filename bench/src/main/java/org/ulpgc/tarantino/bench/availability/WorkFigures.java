@@ -1,7 +1,5 @@
 package org.ulpgc.tarantino.bench.availability;
 
-
-import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;
@@ -9,6 +7,7 @@ import org.ulpgc.tarantino.bench.fault.FaultRun;
 import org.ulpgc.tarantino.bench.held.HeldWork;
 import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 
 import java.time.Duration;
 import java.time.Instant;

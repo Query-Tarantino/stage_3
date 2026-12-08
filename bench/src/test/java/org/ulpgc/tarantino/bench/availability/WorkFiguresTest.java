@@ -1,14 +1,13 @@
 package org.ulpgc.tarantino.bench.availability;
 
-
-import org.ulpgc.tarantino.bench.logs.RunNodes;
-import org.ulpgc.tarantino.bench.logs.NodeLogs;
-import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
 import org.ulpgc.tarantino.bench.held.HeldWork;
+import org.ulpgc.tarantino.bench.logs.RunNodes;
+import org.ulpgc.tarantino.bench.logs.NodeLogs;
+import org.ulpgc.tarantino.bench.logs.WorkerTransition;
 
 import java.io.IOException;
 import java.nio.file.Files;
