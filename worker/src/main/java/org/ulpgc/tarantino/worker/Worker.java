@@ -18,6 +18,8 @@ import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
 import org.ulpgc.tarantino.crawler.CrawlerFactory;
 import org.ulpgc.tarantino.indexer.IndexerFactory;
+import org.ulpgc.tarantino.query.QueryFactory;
+import org.ulpgc.tarantino.query.commands.QueryRole;
 
 import java.time.Duration;
 import java.util.List;
@@ -66,11 +68,15 @@ public final class Worker implements AutoCloseable {
         EmbeddedMember member = HazelcastMembers.start(config);
         Connections connections = new Connections(config.mongoUri(), MongoDatabases.database(config.mongoUri()), member.broker(),
                 member::instance);
+        QueryRole query = QueryFactory.role(config, connections);
         Javalin app = Startup.start(config, connections, List.of(),
-                CrawlerFactory.routes(config, connections).andThen(IndexerFactory.routes(config, connections)));
+                CrawlerFactory.routes(config, connections)
+                        .andThen(IndexerFactory.routes(config, connections))
+                        .andThen(QueryFactory.routes(config, query)));
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Map<String, Role> roles = Map.of(RoleNames.CRAWLER, CrawlerFactory.role(config, connections),
-                RoleNames.INDEXER, IndexerFactory.role(config, connections));
+                RoleNames.INDEXER, IndexerFactory.role(config, connections),
+                RoleNames.QUERY, query);
         WorkerRegistry registry = new WorkerRegistry(connections.database());
         WorkerRegistration registration = registration(config);
         Startup.retry("register the worker", () -> registry.register(registration));

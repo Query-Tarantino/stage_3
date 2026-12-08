@@ -48,7 +48,8 @@ public final class QueryFactory {
             GridHealth health = new HazelcastGridHealth(connections.hazelcast());
             SnapshotRefresher snapshots = new SnapshotRefresher(
                     published, metadata, null, health, snapshotLog, Clock.systemUTC());
-            PostingsReader postings = new GridPostingsReader(connections.hazelcast(), config.peerTimeout());
+            PostingsReader postings = new GridPostingsReader(
+                    connections.hazelcast(), config.peerTimeout(), new TaskLog(config.identity()));
             SearchCommand search = new SearchCommand(postings, metadata, tokenizer);
             return new QueryRole(config.identity(), IndexDesign.GRID, config.snapshot(), config.readyMaxLag(),
                     snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener),

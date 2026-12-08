@@ -116,6 +116,28 @@ class WorkerTest {
         assertTrue(within(() -> List.of("crawler", "indexer").equals(activeRoles())));
     }
 
+    @Test
+    void startsTheRoleQueryWhenItIsAssignedAndUpdatesReadyQuery() throws Exception {
+        int port = freePort();
+        worker = Worker.start(config(port));
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        assertEquals(503, readyQuery(port));
+
+        assign(List.of("crawler", "indexer", "query"), 2);
+        assertTrue(within(() -> List.of("crawler", "indexer", "query").equals(activeRoles())));
+        assertTrue(within(() -> {
+            try {
+                return readyQuery(port) == 200;
+            } catch (IOException | InterruptedException ignored) {
+                return false;
+            }
+        }));
+
+        assign(List.of("indexer"), 3);
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        assertEquals(503, readyQuery(port));
+    }
+
     private void assign(List<String> roles, int number) {
         workers().updateOne(new Document(MongoFields.ID, "n1-w1"), new Document("$set",
                 new Document(MongoFields.ROLES_ASSIGNED, roles).append(MongoFields.ASSIGNMENT, number)));
@@ -160,6 +182,13 @@ class WorkerTest {
     private static int health(int port) throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(HttpRequest.newBuilder(URI.create("http://" + LOOPBACK + ":" + port + "/health")).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode();
+        }
+    }
+
+    private static int readyQuery(int port) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(HttpRequest.newBuilder(URI.create("http://" + LOOPBACK + ":" + port + "/ready/query")).build(),
                     HttpResponse.BodyHandlers.discarding()).statusCode();
         }
     }
