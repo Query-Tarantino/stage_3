@@ -21,6 +21,12 @@ on_node() {
     ssh -o BatchMode=yes "$(node_address "$node")" "$@"
 }
 
+node_compose() {
+    local node=$1
+    shift
+    on_node "$node" "cd $NODE_DIRECTORY && docker compose --env-file $NODE_ENV $*"
+}
+
 on_each_node() {
     local command=$1 node failed=0 runs=()
     shift

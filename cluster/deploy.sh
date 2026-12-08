@@ -16,6 +16,9 @@ readonly SECOND_WORKER_NODES=2
 readonly MONGO_PORT=27017
 readonly HAZELCAST_PORT=5701
 readonly SECOND_HAZELCAST_PORT=5702
+readonly CONTROL_URL=http://localhost:7004/control
+readonly WAIT_SECONDS=300
+readonly POLL_SECONDS=2
 
 declare -A SHARED PROFILES
 
@@ -138,6 +141,70 @@ write_deployment() {
     } > "$DEPLOYMENT"
 }
 
+wait_until() {
+    local step=$1 deadline=$((SECONDS + WAIT_SECONDS))
+    shift
+    until "$@"; do
+        if ((SECONDS >= deadline)); then
+            fail "$step did not happen within $WAIT_SECONDS s"
+        fi
+        sleep "$POLL_SECONDS"
+    done
+}
+
+start_mongo() {
+    node_compose "$1" up --detach --wait --wait-timeout "$WAIT_SECONDS" mongo
+}
+
+start_consul() {
+    node_compose "$1" up --detach consul
+}
+
+start_workers() {
+    node_compose "$1" up --detach --wait --wait-timeout "$WAIT_SECONDS" "$(worker_services | paste -s -d ' ' -)"
+}
+
+start_control() {
+    node_compose "$1" up --detach control
+}
+
+start_gateway() {
+    node_compose "$1" up --detach gateway
+}
+
+consul_has_leader() {
+    node_compose "${NODES[0]}" exec -T consul consul operator raft list-peers > /dev/null 2>&1
+}
+
+control_answer() {
+    node_compose "${NODES[0]}" exec -T control curl -fsS "$CONTROL_URL/$1" 2> /dev/null
+}
+
+first_control_leads() {
+    local status
+    status=$(control_answer status) && [[ $status == *"\"leader\":\"control-${NODES[0]}\""* ]]
+}
+
+alive_workers() {
+    local listing
+    listing=$(control_answer workers) || return 1
+    awk -v RS='"worker_id":' 'NR > 1 && /"alive":true/ { split($0, field, "\""); print field[2] }' <<< "$listing" | sort
+}
+
+expected_workers() {
+    local node number
+    for node in "${NODES[@]:0:WORKER_NODES}"; do
+        for ((number = 1; number <= WORKERS_PER_NODE; number++)); do
+            echo "$node-w$number"
+        done
+    done | sort
+}
+
+every_worker_alive() {
+    local alive
+    alive=$(alive_workers) && [[ $alive == "$(expected_workers)" ]]
+}
+
 main() {
     if [[ $# -ne 2 || ! -f cluster/designs/$1.env || ! -f cluster/configurations/$2.env ]]; then
         fail_usage
@@ -158,9 +225,21 @@ main() {
     read_variants
     plan_profiles
     plan_shared
+    local servers=("${NODES[@]:0:SERVER_COUNT}") workers=("${NODES[@]:0:WORKER_NODES}")
 
     on_each_node write_node_environment "${NODES[@]}"
     write_deployment
+    on_each_node start_mongo "${servers[@]}"
+    node_compose "${NODES[0]}" exec -T mongo mongosh --quiet --file /etc/tarantino/mongo/init-replica-set.js
+    on_each_node start_consul "${NODES[@]}"
+    wait_until "A Consul leader" consul_has_leader
+    start_control "${NODES[0]}"
+    on_each_node start_workers "${workers[@]}"
+    wait_until "control-${NODES[0]} taking the leadership" first_control_leads
+    on_each_node start_control "${servers[@]:1}"
+    on_each_node start_gateway "${NODES[@]:0:GATEWAY_COUNT}"
+    wait_until "Every worker of $CONFIGURATION alive in GET /control/workers" every_worker_alive
+    echo "$DESIGN $CONFIGURATION is deployed: $(alive_workers | tr '\n' ' ')"
 }
 
 main "$@"
