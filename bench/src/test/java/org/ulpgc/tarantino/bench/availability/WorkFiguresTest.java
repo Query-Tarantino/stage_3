@@ -55,7 +55,7 @@ class WorkFiguresTest {
     }
 
     private Map<String, Figure> figures(Optional<HeldWork> held) {
-        return new WorkFigures(WorkerTransition.of(run, RunNodes.of(run)), FAULT).of(held);
+        return new WorkFigures(WorkerTransition.of(NodeLogs.lines(run), RunNodes.of(run)), FAULT).of(held);
     }
 
     private static Map<String, Double> values(Map<String, Figure> figures) {
