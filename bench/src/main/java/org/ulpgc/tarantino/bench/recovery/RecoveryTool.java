@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * The recovery commands of {@code bench} (SPEC §8), run against the gateway of {@code TARANTINO_PUBLIC_URL} and
- * {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7) and MongoDB, with the timing of {@code control}: {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
+ * {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7) and MongoDB, with the timing of {@code control}:
+ * {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
  * {@code recovery <nn> <run_id> <failed_at>} and {@code recovery-compare <nn>}; and
  * {@code instant [<seconds from now>]}, which gives the scripts their {@code failed_at}.
  */
