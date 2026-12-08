@@ -165,8 +165,8 @@ control_answer() {
 }
 
 first_control_leads() {
-    local status
-    status=$(control_answer status) && [[ $status == *"\"leader\":\"control-${NODES[0]}\""* ]]
+    local control_status
+    control_status=$(control_answer status) && [[ $control_status == *"\"leader\":\"control-${NODES[0]}\""* ]]
 }
 
 alive_workers() {
