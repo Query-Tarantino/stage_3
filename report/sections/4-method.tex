@@ -20,7 +20,7 @@ in what happens when nodes are lost, as the worker nodes go from one to four?
   freshness experiment split it in two tranches: \code{workload/tranche1_ids.txt}, its first 2,000 books, deployed
   before the fault, and \code{workload/tranche2_ids.txt}, the other 800, ingested while it happens.
 \item \textbf{Queries.} \code{workload/queries.txt}, sent in the same circular order by every client as
-  \code{GET /documents/\{words\}} with the words joined by \code{+}, the route of the course load client.
+  \code{GET /documents/{words}} with the words joined by \code{+}, the route of the course load client.
 \item \textbf{Expected results.} \code{bench oracle} computed them once from the corpus, with the crawler's split, the
   \code{common} tokenizer and the ranking of \spec{7}, and with neither design: every answer is a \code{total} and the
   complete ordered list of \code{book_id}s, in \code{workload/expected/}. \code{checks equivalence} compares every page
