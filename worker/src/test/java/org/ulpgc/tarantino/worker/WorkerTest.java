@@ -24,9 +24,11 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,6 +39,10 @@ class WorkerTest {
     private static final String LOOPBACK = "127.0.0.1";
     private static final Duration DEADLINE = Duration.ofSeconds(20);
     private static final Duration BEAT = Duration.ofSeconds(1);
+    private static final int FIRST_TEST_PORT = 20_000;
+    private static final int TEST_PORTS = 10_000;
+    private static final int PORT_ATTEMPTS = 100;
+    private static final int NO_PORT = -1;
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -86,8 +92,41 @@ class WorkerTest {
         assertEquals(2, registered().getInteger(MongoFields.ASSIGNMENT));
     }
 
+    @Test
+    void anAssignmentThatChangesWhileItRunsMovesItsRolesWithoutARestart() throws Exception {
+        worker = Worker.start(config(freePort()));
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        Date startedAt = registered().getDate(MongoFields.STARTED_AT);
+
+        assign(List.of(), 2);
+        assertTrue(within(() -> List.of().equals(activeRoles())));
+
+        assign(List.of("indexer"), 3);
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+        assertEquals(startedAt, registered().getDate(MongoFields.STARTED_AT));
+    }
+
+    @Test
+    void startsTheRoleCrawlerWhenItIsAssigned() throws Exception {
+        worker = Worker.start(config(freePort()));
+        assertTrue(within(() -> List.of("indexer").equals(activeRoles())));
+
+        assign(List.of("crawler", "indexer"), 2);
+
+        assertTrue(within(() -> List.of("crawler", "indexer").equals(activeRoles())));
+    }
+
+    private void assign(List<String> roles, int number) {
+        workers().updateOne(new Document(MongoFields.ID, "n1-w1"), new Document("$set",
+                new Document(MongoFields.ROLES_ASSIGNED, roles).append(MongoFields.ASSIGNMENT, number)));
+    }
+
+    private List<String> activeRoles() {
+        return registered().getList(MongoFields.ROLES_ACTIVE, String.class);
+    }
+
     private TarantinoConfig config(int port) throws IOException {
-        int hazelcastPort = freePort();
+        int hazelcastPort = freePortOtherThan(port);
         return TarantinoConfig.from(Map.ofEntries(
                 Map.entry("TARANTINO_PORT", String.valueOf(port)),
                 Map.entry("TARANTINO_MONGO_URI", mongo.uri()),
@@ -126,8 +165,28 @@ class WorkerTest {
     }
 
     private static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
+        return freePortOtherThan(NO_PORT);
+    }
+
+    /**
+     * A free port below the ephemeral range of Linux, macOS and Windows, so no outgoing connection of this test, such as
+     * one of its Hazelcast member or its MongoDB client, can take it between this check and the worker binding it.
+     */
+    private static int freePortOtherThan(int takenPort) throws IOException {
+        for (int attempt = 0; attempt < PORT_ATTEMPTS; attempt++) {
+            int candidate = FIRST_TEST_PORT + ThreadLocalRandom.current().nextInt(TEST_PORTS);
+            if (candidate != takenPort && isFree(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IOException("No free port from " + FIRST_TEST_PORT + " in " + PORT_ATTEMPTS + " attempts");
+    }
+
+    private static boolean isFree(int port) {
+        try (ServerSocket socket = new ServerSocket(port)) {
+            return socket.isBound();
+        } catch (IOException taken) {
+            return false;
         }
     }
 }

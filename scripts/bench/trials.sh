@@ -14,6 +14,7 @@ readonly REPETITIONS="${TARANTINO_REPETITIONS:-5}"
 readonly PHASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}"
 readonly EVERY_PROFILE="*"
 readonly COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.mirror.yml)
+readonly STACK_GATEWAY=(-e TARANTINO_PUBLIC_URL=http://nginx:8080 -e TARANTINO_OPERATIONAL_URL=http://nginx:8081)
 
 mapfile -t SERVICES < <("${COMPOSE[@]}" config --services)
 LOGGED_SERVICES=("${SERVICES[@]}")
@@ -77,7 +78,7 @@ record_trial() {
 
 wait_for() {
     local state=$1 books=$2
-    "${COMPOSE[@]}" run --rm -T bench wait "$state" "$books" "$PHASE_TIMEOUT_SECONDS"
+    "${COMPOSE[@]}" run --rm -T "${STACK_GATEWAY[@]}" bench wait "$state" "$books" "$PHASE_TIMEOUT_SECONDS"
 }
 
 save_trial_logs() {

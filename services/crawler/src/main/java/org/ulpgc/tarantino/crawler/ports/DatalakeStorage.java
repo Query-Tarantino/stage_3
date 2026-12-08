@@ -10,5 +10,6 @@ public interface DatalakeStorage {
 
     StoredPaths save(BookText book);
 
-    Optional<StoredPaths> pathsOf(int bookId);
+    /** The book's header and body, if this node holds both (SPEC §4.6). */
+    Optional<BookText> read(int bookId);
 }
