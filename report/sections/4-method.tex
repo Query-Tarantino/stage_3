@@ -1,0 +1,205 @@
+\section{Experimental Method}
+\label{sec:method}
+
+Every experiment, its hypotheses, its configurations and the decision rule were written in \spec{8} and \spec{9}
+before the first official run, and every script prints its hypotheses, or the expected behaviour of its fault scenario,
+into the run's \code{log.txt} before it measures anything. A result is compared with what was printed before it.
+
+\subsection{The question}
+
+For the 2,800 books of the corpus and keyword queries, what does a complete index copy on every search instance
+(\code{local}) cost and buy against one index partitioned in the memory of the workers (\code{grid}): in query
+throughput and latency, in memory and network per node, in the time from a published update to correct answers, and
+in what happens when nodes are lost, as the worker nodes go from one to four?
+
+\subsection{Workload}
+
+\begin{itemize}
+\item \textbf{Corpus.} The 2,800 Project Gutenberg books listed, in order, in \code{workload/corpus.sha256}, served on
+  each node by a local mirror that every run checks against that file before it measures. The fault scenarios and the
+  freshness experiment split it in two tranches: \code{workload/tranche1_ids.txt}, its first 2,000 books, deployed
+  before the fault, and \code{workload/tranche2_ids.txt}, the other 800, ingested while it happens.
+\item \textbf{Queries.} \code{workload/queries.txt}, sent in the same circular order by every client as
+  \code{GET /documents/{words}} with the words joined by \code{+}, the route of the course load client.
+\item \textbf{Expected results.} \code{bench oracle} computed them once from the corpus, with the crawler's split, the
+  \code{common} tokenizer and the ranking of \spec{7}, and with neither design: every answer is a \code{total} and the
+  complete ordered list of \code{book_id}s, in \code{workload/expected/}. \code{checks equivalence} compares every page
+  of every query with them, on every search instance.
+\item \textbf{Probes.} Twenty single terms found in 3 to 50 books of tranche~1 and in none of tranche~2. With one term,
+  every score is the same factor $\ln(N/\mathit{df})$ times $1 + \ln \mathit{tf}$, so a probe's books, their order and its
+  \code{total} do not depend on $N$: its answer is checked exactly before, during and after a fault, while the rest of
+  the index grows (\spec{8.4}).
+\end{itemize}
+
+\subsection{Controls}
+
+A pair of runs differs in the design and in nothing else. Table~\ref{tab:controls} lists what is held equal.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.3cm}Y@{}}
+\toprule
+Held equal & How \\
+\midrule
+Corpus, tokenizer, stopwords & The same 2,800 books, checked on every node before every run; the \code{common} tokenizer and
+  \code{workload/stopwords.txt}, in the same jar everywhere \\
+Logical index state & \code{checks equivalence} passes on every instance, all on the same index version, before any
+  search is timed \\
+Resources & The same \code{TARANTINO_WORKER_HEAP}, thread counts and \code{cluster/timing.env} on every node \\
+Load & The same clients, split evenly between the gateways of \code{n1} and \code{n2}, with the same warm-up, window,
+  timeout and repetitions, from the same operator machine \\
+Routing and caches & The same gateway configuration and round-robin policy; no result cache and no nginx cache \\
+Supporting processes & MongoDB, Consul, \code{control} and the gateways on the same nodes in every configuration, so a
+  scaling result never mixes in a change of infrastructure \\
+Documents & The same \code{TARANTINO_DOCUMENT_REPLICAS}, 2, on the same nodes in the same order \\
+\bottomrule
+\end{tabularx}
+\caption{What a pair of compared runs holds equal (\spec{9}).}
+\label{tab:controls}
+\end{table}
+
+What cannot be equal is the design itself, and these differences stand next to the results they affect: where the
+postings live (MongoDB and the heap of every search instance in \code{local}; the heap of the members, plus their
+backups, in \code{grid}); how an update reaches the searches (each instance loads each batch in \code{local}; the batch is
+already in the maps in \code{grid}); where a query computes (on the worker that received it in \code{local}; partly on
+the members that own its terms, one network round trip per term, in \code{grid}); and what a lost node costs (a copy of
+the index in \code{local}; partitions to promote or rebuild in \code{grid}).
+
+\subsection{Configurations}
+
+Physical computers and worker processes are reported apart (Table~\ref{tab:configurations}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{1.4cm}L{2.4cm}L{1.6cm}Y@{}}
+\toprule
+Configuration & Nodes with a worker & Workers & Used for \\
+\midrule
+\code{W1} & 1: \code{n1} & 1 & The matched baseline of the scaling; one copy and no backup, so it is never shown as a
+  deployed design \\
+\code{W2} & 2: \code{n1}, \code{n2} & 2 & Scaling by machines \\
+\code{W3} & 3: \code{n1} to \code{n3} & 3 & Scaling by machines; the start of \code{routing-trace} \\
+\code{W4} & 4: \code{n1} to \code{n4} & 4 & Scaling by machines; every other experiment and the fault scenarios \\
+\code{W2P4} & 2: \code{n1}, \code{n2} & 4, two per node & Process scaling, labelled as such: the instances of \code{W4} on
+  half the computers, which separates what more processes give from what the network costs \\
+\code{W6} & 6: \code{n1} to \code{n6} & 6 & \code{F3-three-nodes} only \\
+\bottomrule
+\end{tabularx}
+\caption{Configurations (\spec{9}). MongoDB, Consul and \code{control} run on \code{n1} to \code{n3} and the gateways on
+\code{n1} and \code{n2} in all of them.}
+\label{tab:configurations}
+\end{table}
+
+\subsection{Measurement}
+
+A \code{design-comparison} trial deploys from nothing, seeds the corpus, measures ingestion and indexing from the
+transition lines until every book is \code{PUBLISHED}, waits until every search instance is ready on the same index
+version (and, in \code{grid}, until no migration runs and every backup is in place), runs \code{checks equivalence} on
+every instance, and only then times the searches: one phase per value of \code{TARANTINO_CLIENTS_LIST}, 8, 32 and 64
+closed-loop clients, each with 30\,s of warm-up that are discarded and 120\,s that are stored. The load generator never
+retries, and one request in 100 is traced. \code{bench record} samples every container and every node once a second
+over SSH. Each configuration runs three times, interleaved: repetition~1 of every design and configuration, then
+repetition~2, so drift over a session spreads across all of them.
+
+The mean, the sample standard deviation and the half-width of the 95\,\% confidence interval of the mean are over the
+repetitions, one value per repetition, with Student's $t$ for $n-1$ degrees of freedom; percentiles are nearest-rank
+over the pooled values. \code{pairs.csv} gives, for every configuration and metric, both means, their difference and the
+half-width of its interval, and a difference smaller than that half-width is inconclusive.
+
+\subsection{The lab sessions}
+
+Every official run comes from a clean commit of \code{dev}, launched from an operator machine, a lab computer that is
+not a node, in a session started with \code{cluster/session.sh start <commit> <hosts>} at that commit. The lab keeps
+nothing between sessions, so each session starts from nothing: it clones the repository, checks that every computer has
+the CPU model, cores and RAM of \code{n1}, loads the images on every node, fills and checks the corpus mirror and, as its
+first run, measures the network with \code{bench network}: 1,000 round trips of 64 bytes and 10\,s of bulk transfer for
+every ordered pair of its computers. Every manifest of the session names that \code{lab-network} run, and the report
+puts the network each design used next to what its links reached, so a result limited by the network is called so.
+\code{session.sh end} pushes the session's runs on \code{runs/<session_id>}, and they reach \code{dev} through a
+pull request. Table~\ref{tab:sessions} lists the sessions.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.2cm}L{3.6cm}YL{2.4cm}@{}}
+\toprule
+Session & Computers & Blocks run & \code{lab-network} run \
+\midrule
+\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \
+\bottomrule
+\end{tabularx}
+\caption{The lab sessions of the official runs, from each run's \code{manifest.json}.}
+\label{tab:sessions}
+\end{table}
+
+\subsection{Failure scenarios}
+
+Two kinds of failure are tested with different tools. A process that stops at a chosen transition is tested on one
+machine in continuous integration: the thirteen rows of \spec{8.2}, in both designs, guard the conditional writes as in
+Stage~2. A node that stops is tested on the lab cluster, under load, in both designs, and is the subject of this part.
+The \emph{supported failure limit} is one node in both designs: with any single node stopped, ingestion, indexing and
+search go on and no acknowledged document or published batch is lost (\spec{8.1}). Every scenario beyond it is a limit
+test, and its outage or data loss is a result to explain, not a failure of the method.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}L{0.9cm}L{1.9cm}YL{1.5cm}L{0.8cm}@{}}
+\toprule
+Scenario & Conf. & Stopped & What they host & Tolerance & Runs \
+\midrule
+\code{F1-one-node} & \code{W4} & \code{n3}, killed & A worker, a MongoDB secondary, a Consul server, a \code{control}
+  follower & Within & 3 \
+\code{F1p-one-node-paused} & \code{W4} & \code{n3}, paused & The same & Within & 1 \
+\code{F2-two-nodes} & \code{W4} & \code{n3}, \code{n4} & Two workers, a MongoDB secondary, a Consul server, a
+  \code{control} follower & Limit test & 3 \
+\code{F3-three-nodes} & \code{W6} & \code{n4} to \code{n6} & Three workers and nothing else & Limit test & 2 \
+\code{L1-majority-loss} & \code{W4} & \code{n2}, \code{n3} & Two workers, two of the three MongoDB members and Consul
+  servers, a gateway, two \code{control} followers & Limit test & 1 \
+\bottomrule
+\end{tabularx}
+\caption{Node-loss scenarios, each run in both designs, with the nodes fixed so two runs stop the same processes
+(\spec{8.3}).}
+\label{tab:scenarios}
+\end{table}
+
+A node is killed by sending \code{SIGKILL} to every container of the node at once over SSH, which the professors accept
+as a node failure, or paused with \code{docker pause} on all of them at once. The two are detected differently: a killed
+process refuses connections at once, while a paused one keeps them open and never answers, so it is found only by
+timeouts. They are never mixed in one figure. Before the fault, each script prints its row of
+Table~\ref{tab:scenarios} and the behaviour \spec{8.3} expects of its design, so every result is read against a
+prediction made before it.
+
+Each fault run follows the eight steps of \spec{8.4}, on the timing of \code{cluster/timing.env}: leases of 15\,s,
+reconciliation every 5\,s, a document repaired after 30\,s, and an index state at most 10\,s behind to count as ready.
+
+\begin{enumerate}
+\item \textbf{Healthy baseline.} A fresh deployment of the scenario's configuration with tranche~1. Once it is
+  published and every worker is ready on the same index version, \code{checks equivalence} and \code{bench integrity}
+  must pass, or the run stops and does not count.
+\item \textbf{Load.} \code{bench fault-load} sends 50 requests per second in an open loop, so an outage shows as
+  failed requests and not as fewer requests, to the gateway of \code{n1}, which no scenario stops, with a 2\,s timeout
+  and no retry of its own. One request in five is a probe.
+\item \textbf{Work in flight.} Tranche~2 is ingested one book after another. When 200 of its books are
+  \code{PUBLISHED}, \code{bench held} saves what the workers of the nodes about to stop hold, and the fault is injected.
+\item \textbf{Window.} The nodes stay stopped together for 120\,s.
+\item \textbf{Restore.} The nodes are started, or resumed, again.
+\item \textbf{Recovery condition.} Every book of both tranches \code{PUBLISHED}, every alive worker ready on the same
+  index version, no under-replicated book, and 30\,s of load without a failed or timed-out request. The first instant
+  all four hold is \code{recovered_at}.
+\item \textbf{Final checks.} \code{bench integrity} and \code{checks equivalence} over the whole corpus on every
+  instance.
+\item \textbf{Collect.} The load stops, the logs of every process are collected, the work part of \code{bench
+  integrity} reads them, and \code{bench availability} writes the run's timeline and figures.
+\end{enumerate}
+
+\subsection{How to reproduce}
+
+From an operator machine in a session started at the commit of the runs, \code{scripts/bench/all.sh --dry-run} prints
+every step without running it, and \code{scripts/bench/all.sh --only <block>} runs one of its four blocks:
+\code{comparison}, \code{behaviour}, \code{faults} and \code{six}. Each experiment also runs on its own as
+\code{scripts/bench/<experiment>.sh}, and each fault scenario as \code{scripts/chaos/<scenario>.sh <design>}; all of them
+take \code{--dry-run}. The one official run off the lab, \code{queue-take}, runs on one computer with Docker as
+\code{scripts/bench/queue-take.sh <take>}. Appendix~\ref{app:runs} gives the command of every run the report cites.
