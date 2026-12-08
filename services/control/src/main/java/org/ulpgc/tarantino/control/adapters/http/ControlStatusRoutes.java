@@ -28,13 +28,15 @@ public class ControlStatusRoutes {
         context.json(StatusBody.of(status.execute()));
     }
 
-    record StatusBody(int generation, Map<BookStatus, Long> books, Map<String, Integer> queues, Instant lastReconciliation) {
+    record StatusBody(int generation, Map<BookStatus, Long> books, Map<String, Integer> queues, long underReplicated,
+                      Instant lastReconciliation) {
 
         static StatusBody of(ControlStatus status) {
             Map<String, Integer> queues = new LinkedHashMap<>();
             queues.put(MessagingContracts.BOOKS_TO_DOWNLOAD, status.downloadQueue());
             queues.put(MessagingContracts.BOOKS_TO_INDEX, status.indexQueue());
-            return new StatusBody(status.generation(), status.books(), queues, status.lastReconciliation().orElse(null));
+            return new StatusBody(status.generation(), status.books(), queues, status.underReplicated(),
+                    status.lastReconciliation().orElse(null));
         }
     }
 }
