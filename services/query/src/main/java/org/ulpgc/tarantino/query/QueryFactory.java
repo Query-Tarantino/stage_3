@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.query;
 
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
@@ -18,9 +19,9 @@ public final class QueryFactory {
     private QueryFactory() {
     }
 
-    public static SnapshotRefresher snapshotRefresher(Connections connections) {
+    public static SnapshotRefresher snapshotRefresher(TarantinoConfig config, Connections connections) {
         return new SnapshotRefresher(new MongoPublishedBatches(connections.database()),
-                new MongoMetadataReader(connections.database()));
+                new MongoMetadataReader(connections.database()), new SnapshotLog(config.identity()));
     }
 
     public static SearchRoutes searchRoutes(TarantinoConfig config, Connections connections, SnapshotRefresher snapshots) {

@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.ports.Rebuilds;
 
 import java.util.OptionalInt;
 
+import static org.ulpgc.tarantino.common.mongo.MongoFields.DEGRADED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
@@ -22,7 +23,10 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.TARGET_GENERATION;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
 
-/** “Switch generation” and “Finish the rebuild” (SPEC §5.1) with the condition of SPEC §5.4, step 6.2 of SPEC §5.3. */
+/**
+ * “Open a rebuild”, “Switch generation” and “Finish the rebuild” (SPEC §5.1) with the condition of SPEC §5.4, for steps
+ * 6.2 and 7 of SPEC §5.3.
+ */
 public class MongoRebuilds implements Rebuilds {
 
     private final IndexState indexState;
@@ -47,6 +51,16 @@ public class MongoRebuilds implements Rebuilds {
     }
 
     @Override
+    public boolean currentDegraded() {
+        return indexState.current().degraded();
+    }
+
+    @Override
+    public int open() {
+        return indexState.openRebuild();
+    }
+
+    @Override
     public boolean readyToSwitch(int target) {
         return states.find(BookStates.blockingSwitchTo(target))
                 .projection(Projections.include(ID))
@@ -56,7 +70,7 @@ public class MongoRebuilds implements Rebuilds {
     @Override
     public boolean switchTo(int target) {
         Bson previousGeneration = Filters.and(Filters.eq(ID, MongoCollections.CURRENT), Filters.eq(GENERATION, target - 1));
-        Document switched = new Document(GENERATION, target).append(SWITCHED_AT, NOW);
+        Document switched = new Document(GENERATION, target).append(SWITCHED_AT, NOW).append(DEGRADED_AT, null);
         return pointers.updateOne(previousGeneration, set(switched)).getModifiedCount() == 1;
     }
 
