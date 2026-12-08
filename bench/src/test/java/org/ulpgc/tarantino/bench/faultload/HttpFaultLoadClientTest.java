@@ -57,13 +57,21 @@ class HttpFaultLoadClientTest {
             assertEquals(Optional.of("n1-w1"), ok.worker());
             assertEquals(Optional.of("n1"), ok.node());
             assertEquals(Optional.of("g1-b5-abcdef01"), ok.indexVersion());
+            assertEquals(Optional.empty(), ok.body());
             assertEquals(1, okCalls.get());
 
-            FaultLoadClient.Response errResponse = client.execute("/documents/unavailable", Duration.ofSeconds(2));
+            FaultLoadClient.Response probeResponse = client.execute("/documents/pride+prejudice", Duration.ofSeconds(2), true);
+            FaultLoadClient.HttpReply probeOk = assertInstanceOf(FaultLoadClient.HttpReply.class, probeResponse);
+            assertEquals(200, probeOk.status());
+            assertEquals(Optional.of("{\"total\":1}"), probeOk.body());
+            assertEquals(2, okCalls.get());
+
+            FaultLoadClient.Response errResponse = client.execute("/documents/unavailable", Duration.ofSeconds(2), true);
             FaultLoadClient.HttpReply err = assertInstanceOf(FaultLoadClient.HttpReply.class, errResponse);
             assertEquals(503, err.status());
             assertEquals(Optional.of("req-503-1"), err.requestId());
             assertEquals(Optional.empty(), err.worker());
+            assertEquals(Optional.empty(), err.body());
             assertEquals(1, errorCalls.get());
         } finally {
             server.stop(0);

@@ -391,6 +391,185 @@ class OpenLoopLoadGeneratorTest {
                 FaultLoadConfig.defaults(), List.of("relative/path"), noopClient, sample -> { }, Clock.systemUTC()));
     }
 
+    @Test
+    void interleavesFourToOneProbesIndependentlyOfLatencyAndSeparatesFailuresFromIncorrectAnswers() throws Exception {
+        ProbeCatalog catalog = ProbeCatalog.of(List.of(
+                new ExpectedProbe("whale", 2, List.of(1, 2)),
+                new ExpectedProbe("zephyr", 1, List.of(9))));
+        WorkloadSelector selector = WorkloadSelector.queriesAndProbes(
+                List.of("/documents/love", "/documents/time"), catalog);
+        FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
+                50.0, Optional.empty(), Duration.ofSeconds(2), 16);
+        MutableClock clock = new MutableClock(T0);
+        ManualTickScheduler scheduler = new ManualTickScheduler();
+        RecordingSink sink = new RecordingSink();
+
+        CountDownLatch slowFirstStarted = new CountDownLatch(1);
+        CountDownLatch releaseSlowFirst = new CountDownLatch(1);
+        AtomicInteger probeCalls = new AtomicInteger();
+
+        FaultLoadClient client = new FaultLoadClient() {
+            @Override
+            public Response execute(String path, Duration timeout) throws InterruptedException {
+                return execute(path, timeout, false);
+            }
+
+            @Override
+            public Response execute(String path, Duration timeout, boolean captureBody) throws InterruptedException {
+                if (!captureBody) {
+                    if ("/documents/love".equals(path) && slowFirstStarted.getCount() > 0) {
+                        slowFirstStarted.countDown();
+                        releaseSlowFirst.await(5, TimeUnit.SECONDS);
+                    }
+                    return new HttpReply(200, Optional.of("ok"), Optional.of("n1-w1"), Optional.of("n1"), Optional.empty());
+                }
+                int probeCall = probeCalls.incrementAndGet();
+                return switch (probeCall) {
+                    case 1 -> new HttpReply(200, Optional.of("p1"), Optional.of("n1-w1"), Optional.of("n1"),
+                            Optional.empty(), Optional.of("{\"total\":2,\"results\":[{\"book_id\":1},{\"book_id\":2}]}"));
+                    case 2 -> new HttpReply(200, Optional.of("p2"), Optional.of("n1-w1"), Optional.of("n1"),
+                            Optional.empty(), Optional.of("{\"total\":1,\"results\":[{\"book_id\":99}]}"));
+                    case 3 -> new HttpReply(503, Optional.of("p3"), Optional.empty(), Optional.empty(), Optional.empty());
+                    case 4 -> new TimedOut("timeout");
+                    default -> new ConnectionFailed("refused");
+                };
+            }
+        };
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+             OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                     config, selector, new ProbeResponseValidator(), client, sink, clock, scheduler, executor)) {
+            generator.start();
+
+            scheduler.fireTick();
+            assertTrue(slowFirstStarted.await(2, TimeUnit.SECONDS));
+
+            for (int tick = 2; tick <= 25; tick++) {
+                scheduler.fireTick();
+            }
+            assertTrue(sink.awaitCount(24, Duration.ofSeconds(2)));
+            releaseSlowFirst.countDown();
+
+            OpenLoopLoadGenerator.RunSummary summary = generator.stop();
+            assertEquals(25L, summary.scheduledCount());
+            assertEquals(25L, summary.accountedCount());
+            assertEquals(22L, summary.completedCount());
+            assertEquals(1L, summary.httpErrorCount());
+            assertEquals(1L, summary.timeoutCount());
+            assertEquals(1L, summary.connectionErrorCount());
+            assertEquals(1L, summary.incorrectProbeCount());
+        }
+
+        List<FaultLoadSample> samples = sink.sortedSamples();
+        assertEquals(25, samples.size());
+        long probeSamples = samples.stream().filter(FaultLoadSample::isProbe).count();
+        long normalSamples = samples.stream().filter(s -> !s.isProbe()).count();
+        assertEquals(5L, probeSamples);
+        assertEquals(20L, normalSamples);
+
+        FaultLoadSample validProbe = samples.get(4);
+        assertEquals(FaultLoadSample.Outcome.COMPLETED, validProbe.outcome());
+        assertTrue(validProbe.probeValidation().isValid());
+
+        FaultLoadSample wrongProbe = samples.get(9);
+        assertEquals(FaultLoadSample.Outcome.COMPLETED, wrongProbe.outcome());
+        assertTrue(wrongProbe.isIncorrectProbe());
+        assertEquals(ProbeValidationResult.Status.INCORRECT_BOOK_IDS, wrongProbe.probeValidation().status());
+
+        FaultLoadSample http503Probe = samples.get(14);
+        assertEquals(FaultLoadSample.Outcome.HTTP_ERROR, http503Probe.outcome());
+        assertEquals(ProbeValidationResult.Status.NOT_APPLICABLE, http503Probe.probeValidation().status());
+
+        FaultLoadSample timeoutProbe = samples.get(19);
+        assertEquals(FaultLoadSample.Outcome.TIMEOUT, timeoutProbe.outcome());
+        assertEquals(ProbeValidationResult.Status.NOT_APPLICABLE, timeoutProbe.probeValidation().status());
+
+        FaultLoadSample connErrProbe = samples.get(24);
+        assertEquals(FaultLoadSample.Outcome.CONNECTION_ERROR, connErrProbe.outcome());
+        assertEquals(ProbeValidationResult.Status.NOT_APPLICABLE, connErrProbe.probeValidation().status());
+    }
+
+    @Test
+    void recoversAfterSaturationBurstAndAccountsEveryTickDuringConcurrentStop() throws Exception {
+        FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
+                50.0, Optional.empty(), Duration.ofSeconds(2), 1);
+        MutableClock clock = new MutableClock(T0);
+        ManualTickScheduler scheduler = new ManualTickScheduler();
+        RecordingSink sink = new RecordingSink();
+        CountDownLatch firstInFlight = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+
+        FaultLoadClient client = (path, timeout) -> {
+            if (firstInFlight.getCount() > 0) {
+                firstInFlight.countDown();
+                releaseFirst.await(5, TimeUnit.SECONDS);
+            }
+            return new FaultLoadClient.HttpReply(200, Optional.of("ok"), Optional.empty(), Optional.empty(), Optional.empty());
+        };
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+             OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                     config, List.of("/documents/burst"), client, sink, clock, scheduler, executor)) {
+            generator.start();
+            scheduler.fireTick();
+            assertTrue(firstInFlight.await(2, TimeUnit.SECONDS));
+
+            clock.set(T0.plusMillis(100));
+            scheduler.fireTick();
+            scheduler.fireTick();
+            assertTrue(sink.awaitCount(2, Duration.ofSeconds(2)));
+
+            releaseFirst.countDown();
+            assertTrue(sink.awaitCount(3, Duration.ofSeconds(2)));
+
+            clock.set(T0.plusMillis(120));
+            scheduler.fireTick();
+            assertTrue(sink.awaitCount(4, Duration.ofSeconds(2)));
+
+            OpenLoopLoadGenerator.RunSummary summary = generator.stop();
+            assertEquals(4L, summary.scheduledCount());
+            assertEquals(2L, summary.completedCount());
+            assertEquals(2L, summary.saturatedCount());
+            assertEquals(4L, summary.accountedCount());
+            assertEquals(4, sink.sortedSamples().size());
+            assertEquals(0, sink.writesAfterClose());
+            assertEquals(Optional.of(Duration.ofMillis(60)), sink.sortedSamples().get(3).schedulingLag());
+        }
+
+        MutableClock raceClock = new MutableClock(T0);
+        ManualTickScheduler raceScheduler = new ManualTickScheduler();
+        RecordingSink raceSink = new RecordingSink();
+        FaultLoadClient fastClient = (path, timeout) -> new FaultLoadClient.HttpReply(
+                200, Optional.of("r"), Optional.empty(), Optional.empty(), Optional.empty());
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                    FaultLoadConfig.dropOnSaturation(100.0, Optional.empty(), Duration.ofSeconds(1), 8),
+                    List.of("/documents/race"),
+                    fastClient,
+                    raceSink,
+                    raceClock,
+                    raceScheduler,
+                    executor);
+            generator.start();
+            CountDownLatch firingStarted = new CountDownLatch(1);
+            var ticker = executor.submit(() -> {
+                firingStarted.countDown();
+                for (int i = 0; i < 100 && !generator.isStopping(); i++) {
+                    raceScheduler.fireTick();
+                }
+            });
+            assertTrue(firingStarted.await(2, TimeUnit.SECONDS));
+            OpenLoopLoadGenerator.RunSummary summary = generator.stop();
+            ticker.get(5, TimeUnit.SECONDS);
+
+            assertEquals(summary.scheduledCount(), summary.accountedCount());
+            assertEquals(summary.scheduledCount(), raceSink.sortedSamples().size());
+            assertEquals(0, raceSink.writesAfterClose());
+            assertEquals(1, raceSink.closeCount());
+        }
+    }
+
     private static final class ManualTickScheduler implements OpenLoopLoadGenerator.TickScheduler {
 
         private volatile Runnable tickAction;
