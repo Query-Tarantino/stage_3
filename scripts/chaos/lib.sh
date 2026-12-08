@@ -5,21 +5,13 @@ source scripts/chaos/node.sh
 readonly WRONG_USAGE=2
 readonly NOT_COUNTED=1
 readonly RUNS_DIR=benchmarks/runs
-readonly RESOURCES=cluster/resources.env
 readonly TRANCHE1_CANDIDATES=tranche1_ids.txt
 readonly TRANCHE2=workload/tranche2_ids.txt
 readonly TRANCHE1_BOOKS=2000
 readonly BOOKS_BEFORE_FAULT=200
-readonly LOAD_NODE=n1
-readonly OPERATIONS_PORT=8081
-readonly DEFAULT_PUBLIC_PORT=80
-readonly MONGO_NODES=(n1 n2 n3)
-readonly MONGO_PORT=27017
-readonly REPLICA_SET=tarantino-rs
 readonly INGEST_RETRY_SECONDS=1
 readonly INGEST_TIMEOUT_SECONDS=10
 readonly FAULT_SECONDS=${TARANTINO_FAULT_SECONDS:-120}
-readonly PHASE_TIMEOUT_SECONDS=${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}
 
 load_pid=""
 health_pid=""
@@ -64,31 +56,6 @@ print_expectations() {
     print_scenario_row
     echo "Expected behaviour in design $1 (SPEC 8.3): $(expected_behaviour "$1")"
     echo "Bounds with cluster/timing.env: $(expected_bounds "$1")"
-}
-
-resource_value() {
-    [[ -f $RESOURCES ]] || return 0
-    sed -n "s/^${1}=//p" "$RESOURCES" | tail -n 1 | tr -d '"'"'\r"
-}
-
-mongo_members() {
-    local node members=()
-    for node in "${MONGO_NODES[@]}"; do
-        members+=("$(inventory_value "TARANTINO_ADDRESS_${node}"):$MONGO_PORT")
-    done
-    local IFS=,
-    echo "${members[*]}"
-}
-
-export_cluster_environment() {
-    local load_address public_port
-    load_address=$(inventory_value "TARANTINO_ADDRESS_${LOAD_NODE}")
-    public_port=$(resource_value TARANTINO_PUBLIC_PORT)
-    export TARANTINO_PUBLIC_URL="http://$load_address:${public_port:-$DEFAULT_PUBLIC_PORT}"
-    export TARANTINO_OPERATIONAL_URL="http://$load_address:$OPERATIONS_PORT"
-    export TARANTINO_MONGO_URI="mongodb://$(mongo_members)/?replicaSet=$REPLICA_SET&w=majority"
-    export TARANTINO_WORKLOAD=workload
-    export TARANTINO_PHASE_TIMEOUT_SECONDS=$PHASE_TIMEOUT_SECONDS
 }
 
 open_run() {
