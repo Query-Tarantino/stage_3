@@ -116,6 +116,23 @@ class AvailabilityToolTest {
     }
 
     @Test
+    void takesARenderOfQueryReadyWithoutMembersAsAnEmptyGroup() throws IOException {
+        writeFault(RECOVERED_AT);
+        writeLoad(List.of(row("10:00:01.000", "10:00:01.001", "query", "503", "1000", "", ""),
+                row("10:00:03.000", "10:00:03.001", "query", "200", "1000", "", "")));
+        writeManifest(500);
+        writeGatewayLog(List.of(
+                "routing upstream=query_ready members=- at=2026-12-09T10:00:00.500Z gateway=n1",
+                "routing upstream=query_ready members=10.0.0.11:7000 at=2026-12-09T10:00:02.500Z gateway=n1"));
+
+        assertEquals(0, AvailabilityTool.run(List.of(run.toString())));
+
+        List<String> timeline = Files.readAllLines(run.resolve(AvailabilityTool.TIMELINE));
+        List.of("2026-12-09T10:00:01Z,before,0,1,0,0,0,0,0,,", "2026-12-09T10:00:03Z,before,1,0,0,0,0,0,0,n1-w1,")
+                .forEach(expected -> assertTrue(timeline.contains(expected), () -> expected + " in\n" + String.join("\n", timeline)));
+    }
+
+    @Test
     void leavesOutTheRecoveryTimeOfARunThatNeverRecovered() throws IOException {
         writeFault(null);
         writeLoad(List.of(row("10:00:08.000", "10:00:08.001", "query", "200", "1000", "", "")));
