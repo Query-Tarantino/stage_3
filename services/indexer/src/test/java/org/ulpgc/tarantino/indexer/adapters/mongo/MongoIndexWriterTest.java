@@ -1,8 +1,10 @@
 package org.ulpgc.tarantino.indexer.adapters.mongo;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Indexes;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -15,15 +17,18 @@ import org.ulpgc.tarantino.indexer.model.batch.Batch;
 import org.ulpgc.tarantino.indexer.model.book.BookMetadata;
 import org.ulpgc.tarantino.indexer.model.terms.TermPostings;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoIndexWriterTest {
 
     private static final Batch FIRST = new Batch(new ObjectId().toHexString(), "claim", 1);
+    private static final String UNIQUE = "unique";
     private static final Batch SECOND = new Batch(new ObjectId().toHexString(), "claim", 1);
 
     @RegisterExtension
@@ -58,6 +63,35 @@ class MongoIndexWriterTest {
         Document first = postings.find(Filters.eq(MongoFields.BATCH_ID, new ObjectId(FIRST.batchId()))).first();
         assertEquals(List.of(1342), first.getList(MongoFields.BOOK_IDS, Integer.class));
         assertEquals(List.of(55), first.getList(MongoFields.TFS, Integer.class));
+    }
+
+    @Test
+    void ensuresThePostingsIndexesBeforeTheFirstPostingsOfAGenerationAndNoneOnItsMetadata() {
+        MongoIndexWriter writer = new MongoIndexWriter(database());
+        writer.writeMetadata(1, List.of(metadata("Pride and Prejudice")));
+        writer.writePostings(FIRST, List.of(new TermPostings("pride", List.of(1342), List.of(55))));
+
+        assertEquals(3, indexes(MongoCollections.postings(1)).size());
+        assertTrue(indexes(MongoCollections.postings(1)).stream().anyMatch(index -> index.getBoolean(UNIQUE, false)));
+        assertEquals(1, indexes(MongoCollections.metadata(1)).size());
+    }
+
+    @Test
+    void ensuresThePostingsIndexesAgainWhenTheFirstAttemptFailed() {
+        MongoCollection<Document> postings = database().getCollection(MongoCollections.postings(1));
+        postings.createIndex(Indexes.ascending(MongoFields.TERM, MongoFields.BATCH_ID));
+        MongoIndexWriter writer = new MongoIndexWriter(database());
+        List<TermPostings> pride = List.of(new TermPostings("pride", List.of(1342), List.of(55)));
+        assertThrows(MongoException.class, () -> writer.writePostings(FIRST, pride));
+        postings.dropIndexes();
+
+        writer.writePostings(FIRST, pride);
+
+        assertTrue(indexes(MongoCollections.postings(1)).stream().anyMatch(index -> index.getBoolean(UNIQUE, false)));
+    }
+
+    private List<Document> indexes(String collection) {
+        return database().getCollection(collection).listIndexes().into(new ArrayList<>());
     }
 
     private static BookMetadata metadata(String title) {

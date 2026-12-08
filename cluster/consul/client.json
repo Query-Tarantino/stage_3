@@ -1,0 +1,18 @@
+{
+  "datacenter": "tarantino",
+  "server": false,
+  "data_dir": "/consul/data",
+  "client_addr": "127.0.0.1",
+  "ports": {
+    "http": 8500,
+    "dns": -1,
+    "grpc": -1,
+    "grpc_tls": -1,
+    "serf_lan": 8301,
+    "serf_wan": -1
+  },
+  "disable_update_check": true,
+  "disable_remote_exec": true,
+  "enable_local_script_checks": false,
+  "log_level": "INFO"
+}

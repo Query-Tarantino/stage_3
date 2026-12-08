@@ -13,16 +13,16 @@ state_hypotheses() {
     echo "H4: search_latency_p95 and search_throughput stay within their 95 % intervals, because a search reads only the owners of its terms"
 }
 
-trial_names() {
+trials() {
     local repetition
     for repetition in $(repetitions); do
-        echo "backups-0-rep-$repetition"
+        echo "backups-0-rep-$repetition grid W4 $WITH_SEARCH TARANTINO_GRID_BACKUPS=0"
     done
 }
 
 main() {
     read_block_flags "$@"
-    print_plan
+    run_block grid-backups "$@"
 }
 
 main "$@"
