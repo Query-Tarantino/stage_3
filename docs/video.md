@@ -95,7 +95,7 @@ done
 - Pane A: `Step 5 … restored_at`.
 - Pane B: `n3` passes again, first in `tarantino-worker` and then in `tarantino-query`, once it is ready.
 - Pane C: a `routing` line with `n3` back in it.
-- Pane A: `Step 7` with `bench integrity` and `checks equivalence` passing.
+- Pane A: `Step 7`, where the fault load stops first, then `bench integrity` and `checks equivalence` pass.
 
 **Narration:** "After the restore, n3 joins again, loads the index, and only then does Consul route searches to it. The integrity check finds every document and every published batch, and every instance gives the expected answers."
 **Caption:** the `run_id`, and `recovered_at`.
