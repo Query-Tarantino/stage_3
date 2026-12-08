@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.crawler.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
@@ -32,7 +32,7 @@ class IngestBookCommandTest {
     void downloadsSplitsAndStoresNewBooks() {
         IngestResult result = new IngestBookCommand(bookId -> RAW, datalake).execute(5, lease).orElseThrow();
 
-        assertEquals(IngestResult.success(5, InMemoryDatalake.paths(5)), result);
+        assertEquals(IngestResult.success(new BookText(5, "Title: T", "body")), result);
         assertEquals(new BookText(5, "Title: T", "body"), datalake.books.get(5));
     }
 
@@ -48,7 +48,19 @@ class IngestBookCommandTest {
     void reusesBooksAlreadyInTheDatalakeWithoutDownloading() {
         datalake.save(new BookText(5, "header", "body"));
 
-        assertEquals(IngestResult.success(5, InMemoryDatalake.paths(5)), new IngestBookCommand(UNREACHABLE, datalake).execute(5, lease).orElseThrow());
+        assertEquals(IngestResult.success(new BookText(5, "header", "body")), new IngestBookCommand(UNREACHABLE, datalake).execute(5, lease).orElseThrow());
+    }
+
+    @Test
+    void reportsAStoredBookThatCannotBeReadAsAStorageError() {
+        DatalakeStorage unreadable = new InMemoryDatalake() {
+            @Override
+            public Optional<BookText> read(int bookId) {
+                throw new UncheckedIOException(new IOException("unreadable"));
+            }
+        };
+
+        assertEquals(IngestResult.failure(5, BookErrorCode.STORAGE_ERROR), new IngestBookCommand(UNREACHABLE, unreadable).execute(5, lease).orElseThrow());
     }
 
     @Test
@@ -74,7 +86,7 @@ class IngestBookCommandTest {
         assertEquals(DownloadResult.success(new BookText(5, "Title: T", "body")), download);
         assertFalse(datalake.books.containsKey(5));
 
-        assertEquals(IngestResult.success(5, InMemoryDatalake.paths(5)), ingest.store(download));
+        assertEquals(IngestResult.success(new BookText(5, "Title: T", "body")), ingest.store(download));
         assertEquals(new BookText(5, "Title: T", "body"), datalake.books.get(5));
     }
 
@@ -113,8 +125,8 @@ class IngestBookCommandTest {
         }
 
         @Override
-        public Optional<StoredPaths> pathsOf(int bookId) {
-            return Optional.of(bookId).filter(books::containsKey).map(InMemoryDatalake::paths);
+        public Optional<BookText> read(int bookId) {
+            return Optional.ofNullable(books.get(bookId));
         }
     }
 }

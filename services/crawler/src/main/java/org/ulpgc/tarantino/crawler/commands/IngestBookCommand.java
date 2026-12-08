@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.crawler.commands;
 
+import org.ulpgc.tarantino.common.datalake.GutenbergText;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.operations.Lease;
-import org.ulpgc.tarantino.crawler.model.book.GutenbergText;
 import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
@@ -34,14 +34,19 @@ public class IngestBookCommand {
         return lease.lost() ? Optional.empty() : Optional.of(store(downloaded));
     }
 
-    /** The book, if the datalake already holds it: it is not downloaded again. */
+    /** The book, if the datalake already holds it: it is not downloaded again. A stored book that cannot be read is a {@code STORAGE_ERROR}. */
     public Optional<IngestResult> stored(int bookId) {
-        return datalake.pathsOf(bookId).map(paths -> IngestResult.success(bookId, paths));
+        try {
+            return datalake.read(bookId).map(IngestResult::success);
+        } catch (UncheckedIOException e) {
+            return Optional.of(IngestResult.failure(bookId, BookErrorCode.STORAGE_ERROR));
+        }
     }
 
     public DownloadResult download(int bookId) {
         try {
-            return DownloadResult.success(GutenbergText.bookText(bookId, downloader.rawText(bookId)));
+            return DownloadResult.success(GutenbergText.split(bookId, downloader.rawText(bookId))
+                    .orElseThrow(() -> new DownloadException(BookErrorCode.MISSING_MARKERS, "Missing Gutenberg markers in book " + bookId)));
         } catch (DownloadException e) {
             return DownloadResult.failure(bookId, e.reason());
         }
@@ -53,7 +58,8 @@ public class IngestBookCommand {
             return IngestResult.failure(download.bookId(), download.failure());
         }
         try {
-            return IngestResult.success(download.bookId(), datalake.save(download.text()));
+            datalake.save(download.text());
+            return IngestResult.success(download.text());
         } catch (UncheckedIOException e) {
             return IngestResult.failure(download.bookId(), BookErrorCode.STORAGE_ERROR);
         }

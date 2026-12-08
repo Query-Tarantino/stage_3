@@ -72,9 +72,12 @@ public class MongoMetadataReader implements MetadataReader {
         Map<Integer, BookFilter> filters = new HashMap<>();
         database.getCollection(MongoCollections.metadata(generation))
                 .find(Filters.in(ID, bookIds))
-                .projection(Projections.include(ID, LANGUAGES, YEAR))
+                .projection(Projections.include(ID, AUTHOR_TERMS, LANGUAGES, YEAR))
                 .forEach(doc -> filters.put(doc.getInteger(ID),
-                        new BookFilter(doc.getList(LANGUAGES, String.class, List.of()), doc.getInteger(YEAR))));
+                        new BookFilter(
+                                doc.getList(AUTHOR_TERMS, String.class, List.of()),
+                                doc.getList(LANGUAGES, String.class, List.of()),
+                                doc.getInteger(YEAR))));
         return filters;
     }
 
