@@ -22,6 +22,7 @@ import java.util.stream.Stream;
  *   <li>Gateway logs: {@code gateway/<node>.log(.gz)} or {@code gateway/<trial>/<node>.log(.gz)}</li>
  *   <li>Load CSVs: {@code load/fault-load.csv(.gz)} or {@code load/<trial>-<phase>.csv(.gz)}</li>
  *   <li>Manifest: {@code manifest.json}</li>
+ *   <li>Routing-trace cases: {@code trace-cases.json}</li>
  * </ul>
  *
  * <p>Never performs recursive directory walks and rejects ambiguous duplicates when both plain and {@code .gz} variants
@@ -33,6 +34,7 @@ public final class TraceRunLayout {
     public static final String GATEWAY_DIR = "gateway";
     public static final String LOAD_DIR = "load";
     public static final String MANIFEST_FILE = "manifest.json";
+    public static final String TRACE_CASES_FILE = TraceCasesReader.FILE_NAME;
     public static final String FAULT_LOAD_STEM = "fault-load";
 
     private static final String LOG_SUFFIX = ".log";
@@ -105,6 +107,11 @@ public final class TraceRunLayout {
     /** Path to {@code manifest.json} at the root of the run directory. */
     public Path manifestFile() {
         return runDirectory.resolve(MANIFEST_FILE);
+    }
+
+    /** Path to {@code trace-cases.json} at the root of the run directory. */
+    public Path traceCasesFile() {
+        return runDirectory.resolve(TRACE_CASES_FILE);
     }
 
     /** Directory holding {@code <node>/<process>.log} entries for this layout. */

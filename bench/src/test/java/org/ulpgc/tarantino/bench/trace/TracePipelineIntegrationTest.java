@@ -78,9 +78,58 @@ class TracePipelineIntegrationTest {
                 "2026-12-08T10:00:39.000Z,/documents/star,200,10000,req-role-back,n2-w1,n2,1,grid,none") + "\n";
         writeGzip(runDir.resolve("load/fault-load.csv.gz"), loadCsv);
 
+        writeFile(runDir.resolve("trace-cases.json"), """
+                {
+                  "cases": [
+                    {
+                      "kind": "join",
+                      "repetition": 1,
+                      "counted": true,
+                      "instance": "n4-w1",
+                      "command_at": "2026-12-08T10:00:00.000Z",
+                      "health_ok_at": "2026-12-08T10:00:01.000Z",
+                      "ready_ok_at": "2026-12-08T10:00:02.500Z"
+                    },
+                    {
+                      "kind": "leave",
+                      "repetition": 1,
+                      "counted": true,
+                      "instance": "n3-w1",
+                      "command_at": "2026-12-08T10:00:10.000Z"
+                    },
+                    {
+                      "kind": "recover",
+                      "repetition": 1,
+                      "counted": true,
+                      "instance": "n3-w1",
+                      "command_at": "2026-12-08T10:00:20.000Z",
+                      "health_ok_at": "2026-12-08T10:00:21.000Z",
+                      "ready_ok_at": "2026-12-08T10:00:22.500Z"
+                    },
+                    {
+                      "kind": "role_move",
+                      "repetition": 1,
+                      "counted": true,
+                      "instance": "n2-w1",
+                      "command_at": "2026-12-08T10:00:30.000Z",
+                      "rejoin_command_at": "2026-12-08T10:00:35.000Z",
+                      "ready_ok_at": "2026-12-08T10:00:36.500Z"
+                    },
+                    {
+                      "kind": "leave",
+                      "repetition": 1,
+                      "counted": false,
+                      "instance": "n4-w1",
+                      "command_at": "2026-12-08T10:00:50.000Z"
+                    }
+                  ]
+                }
+                """);
+
         TraceRunLayout layout = TraceRunLayout.forRun(runDir);
         Map<String, String> workerEndpoints = ManifestWorkerEndpoints.read(layout.manifestFile());
         ClockAdjustment clockAdjustment = buildStartClockAdjustment(layout.manifestFile());
+        List<TraceCaseInput> cases = TraceCasesReader.read(layout.traceCasesFile());
         List<LoadObservation> loadObservations = loadReader.readFile(layout.faultLoadCsv().orElseThrow());
 
         List<GatewayAccessEntry> accessEntries = new ArrayList<>();
@@ -107,23 +156,6 @@ class TracePipelineIntegrationTest {
                 HealthObservation.of(t0.plusSeconds(23), "n3-w1", "10.0.0.13", 7000, HealthObservation.State.PASSING),
                 HealthObservation.of(t0.plusSeconds(32), "n2-w1", "10.0.0.12", 7000, HealthObservation.State.CRITICAL),
                 HealthObservation.of(t0.plusSeconds(37), "n2-w1", "10.0.0.12", 7000, HealthObservation.State.PASSING));
-
-        List<TraceCaseInput> cases = List.of(
-                TraceCaseInput.singleCommand(
-                        TraceCaseInput.CaseKind.JOIN, 1, true, "n4-w1", Optional.empty(),
-                        t0, Optional.of(t0.plusSeconds(1)), Optional.of(t0.plusMillis(2_500L)), Optional.empty()),
-                TraceCaseInput.singleCommand(
-                        TraceCaseInput.CaseKind.LEAVE, 1, true, "n3-w1", Optional.empty(),
-                        t0.plusSeconds(10), Optional.empty(), Optional.empty(), Optional.empty()),
-                TraceCaseInput.singleCommand(
-                        TraceCaseInput.CaseKind.RECOVER, 1, true, "n3-w1", Optional.empty(),
-                        t0.plusSeconds(20), Optional.of(t0.plusSeconds(21)), Optional.of(t0.plusMillis(22_500L)), Optional.empty()),
-                TraceCaseInput.roleMove(
-                        1, true, "n2-w1", Optional.empty(),
-                        t0.plusSeconds(30), Optional.of(t0.plusSeconds(35)), Optional.of(t0.plusMillis(36_500L)), Optional.empty()),
-                TraceCaseInput.singleCommand(
-                        TraceCaseInput.CaseKind.LEAVE, 1, false, "n4-w1", Optional.empty(),
-                        t0.plusSeconds(50), Optional.empty(), Optional.empty(), Optional.empty()));
 
         RoutingTimeline timeline = RoutingTimeline.of(routingEntries, clockAdjustment);
         RequestCorrelator.CorrelationResult correlation = correlator.correlate(loadObservations, accessEntries);

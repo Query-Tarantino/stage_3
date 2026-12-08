@@ -31,11 +31,15 @@ class TraceRunLayoutTest {
         writeGzip(runDir.resolve("load/fault-load.csv.gz"),
                 "instant,path,status,latency_us,request_id,worker,node,index_version,computed_by,error_kind\n"
                         + "2026-12-08T10:00:02Z,/documents/love,200,4500,req-1,n1-w1,n1,1,local,none\n");
+        writeFile(runDir.resolve("trace-cases.json"),
+                "{ \"cases\": [{ \"kind\": \"join\", \"repetition\": 1, \"counted\": true, \"instance\": \"n4-w1\", \"command_at\": \"2026-12-08T10:00:00Z\" }] }\n");
 
         TraceRunLayout layout = TraceRunLayout.forRun(runDir);
 
         assertEquals(Optional.empty(), layout.trial());
         assertEquals(runDir.resolve("manifest.json"), layout.manifestFile());
+        assertEquals(runDir.resolve("trace-cases.json"), layout.traceCasesFile());
+        assertEquals(1, TraceCasesReader.read(layout.traceCasesFile()).size());
 
         List<TraceRunLayout.WorkerLogFile> workerLogs = layout.workerLogs();
         assertEquals(3, workerLogs.size());
