@@ -10,12 +10,12 @@ import java.util.List;
 
 /**
  * The wait before the index check in design {@code grid} (SPEC §8.5): every member must report {@code cluster_safe}
- * and the {@code index_version} of {@code GET /index/status}, asked every second, before the published counts are
+ * and the {@code index_version} of {@code GET /index/status}, asked every 5 s, before the published counts are
  * summed, or the check fails after {@code TARANTINO_PHASE_TIMEOUT_SECONDS}.
  */
 final class GridSettlement {
 
-    private static final Duration POLL = Duration.ofSeconds(1);
+    static final Duration POLL = Duration.ofSeconds(5);
 
     private final HttpInstances instances;
     private final Clock clock;

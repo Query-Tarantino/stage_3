@@ -27,7 +27,7 @@ class GridSettlementTest {
     private static final String LOOPBACK = "127.0.0.1";
     private static final String VERSION = "g1-b28-3f2a9c1e";
     private static final Instant START = Instant.parse("2026-12-09T10:00:00Z");
-    private static final Duration PHASE_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration PHASE_TIMEOUT = Duration.ofMinutes(1);
     private static final int MIGRATING_ANSWERS = 3;
 
     private final MovingClock clock = new MovingClock(START);
@@ -52,10 +52,10 @@ class GridSettlementTest {
     }
 
     @Test
-    void asksEverySecondUntilEveryMemberIsClusterSafeOnThePublishedVersion() {
+    void asksEveryFiveSecondsUntilEveryMemberIsClusterSafeOnThePublishedVersion() {
         settlement.await(List.of(address("n1-w1", settledMember), address("n2-w1", migratingMember)), VERSION);
 
-        assertEquals(START.plusSeconds(MIGRATING_ANSWERS), clock.instant());
+        assertEquals(START.plus(GridSettlement.POLL.multipliedBy(MIGRATING_ANSWERS)), clock.instant());
     }
 
     @Test
