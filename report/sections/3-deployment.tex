@@ -152,9 +152,11 @@ checked against \code{cluster/status.sh} and \code{placement/} of \pending{F5: t
 
 Every worker has the code of the three roles, and \code{PUT /control/workers/{worker_id}/roles} changes what it runs
 without a restart, a new image or a file copied by hand (\spec{13.2}). \code{scripts/bench/role-rotation.sh} uses it to
-show that every node can perform every task: in four rounds on \code{W4}, each worker is the only one with
-\code{crawler}, then the only one with \code{indexer}, then the only one with \code{query}, and \code{bench matrix}
-records the first book, batch or answer it produced, with the log line where it is.
+show that every node can perform every task: in four rounds on \code{W4}, the four workers hold \code{crawler},
+\code{indexer}, \code{query} and no role, one each, and the assignment shifts by one worker per round, so every worker
+does every task once and spends one round without a role. \code{bench matrix} records, for every worker, task and
+round, how many books, batches or answers it produced and the first one, with the log line where it is
+(\spec{13.4}): the three workers without a task count 0 for it.
 
 \pending{F5: the matrix of each design, from \code{matrix.csv} of its \code{role-rotation} run}
 
@@ -214,9 +216,9 @@ lost books apart.
 
 \textbf{Repair.} A node counts as gone once none of its workers has sent a heartbeat for
 \code{TARANTINO_REPAIR_SECONDS}, 30\,s on the cluster. The \code{control} leader then asks a worker of a node that holds
-each book with too few copies on the nodes that are left to copy it to the next node of the order, at most 200 books
-per pass, and records the new location once the target acknowledges it. The old location is kept, because the node may
-come back with its files. \code{GET /control/status} reports the books still short of copies as
+each book with too few copies on the nodes that are left to copy it to the first node without it in the order, at most
+200 books per pass, and records the new location once the target acknowledges it. The old location is kept, because
+the node may come back with its files. \code{GET /control/status} reports the books still short of copies as
 \code{under_replicated}, and a fault run only counts as recovered once it is 0 (\spec{8.4}).
 
 \subsection{Who owns a task and how it is taken over}
