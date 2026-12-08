@@ -23,8 +23,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The recovery commands of {@code bench} (SPEC §8), run in the Compose {@code bench} service against nginx and MongoDB
- * with the timing of {@code control}: {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
+ * The recovery commands of {@code bench} (SPEC §8), run against the gateway of {@code TARANTINO_PUBLIC_URL} and
+ * {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7) and MongoDB, with the timing of {@code control}:
+ * {@code wait <state|queue> [<minimum>]}, {@code wait generation <n>},
  * {@code recovery <nn> <run_id> <failed_at>} and {@code recovery-compare <nn>}; and
  * {@code instant [<seconds from now>]}, which gives the scripts their {@code failed_at}.
  */
@@ -41,8 +42,8 @@ public final class RecoveryTool {
     private static final Pattern POSITIVE = Pattern.compile("[1-9]\\d{0,8}");
     private static final int WAIT_ARGUMENTS = 3;
     private static final Pattern RECOVERY_EXPERIMENT = Pattern.compile("recovery-\\d{2}-(?:[a-z][a-z-]*-)?r\\d+");
-    private static final String ZOMBIE_INDEXER_SCRIPT = "10";
-    private static final String QUERY_REPLICA_SCRIPT = "14";
+    private static final String ZOMBIE_WORKER_SCRIPT = "10";
+    private static final String QUERY_WORKER_SCRIPT = "13";
     private static final String RECOVERY_SECONDS = "recovery_seconds";
     private static final String SECONDS = "s";
 
@@ -72,7 +73,7 @@ public final class RecoveryTool {
     }
 
     private static boolean awaitAtLeast(String target, int minimum, Duration timeout) {
-        return new WaitCommand(nginx(), Clock.systemUTC(), Pause.ofThread()).awaitAtLeast(target, minimum, timeout);
+        return new WaitCommand(gateway(), Clock.systemUTC(), Pause.ofThread()).awaitAtLeast(target, minimum, timeout);
     }
 
     private static boolean knownWaitTarget(List<String> args) {
@@ -111,9 +112,9 @@ public final class RecoveryTool {
 
     private static int recover(String script, Path runDirectory, Instant failedAt) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
-        Stack stack = nginx();
+        Stack stack = gateway();
         List<String> queries = queries(config.workload().resolve("queries.txt"));
-        Optional<Instant> abandonedPostingsGoneBy = script.equals(ZOMBIE_INDEXER_SCRIPT) ? Optional.of(failedAt.plus(config.gc())) : Optional.empty();
+        Optional<Instant> abandonedPostingsGoneBy = script.equals(ZOMBIE_WORKER_SCRIPT) ? Optional.of(failedAt.plus(config.gc())) : Optional.empty();
         RecoveryPass pass = new RecoveryPass(stack, new MongoRecoveryReads(MongoDatabases.database(config.mongoUri())),
                 new Tokenizer(new FileStopwordsLoader(config.workload().resolve("stopwords.txt")).stopwords()),
                 Clock.systemUTC(), abandonedPostingsGoneBy);
@@ -128,7 +129,7 @@ public final class RecoveryTool {
     }
 
     private static boolean searchesKeptAnswering(String script, Stack stack, List<String> queries) {
-        if (!script.equals(QUERY_REPLICA_SCRIPT)) {
+        if (!script.equals(QUERY_WORKER_SCRIPT)) {
             return true;
         }
         Optional<String> failure = new ContinuousSearch(stack, queries, Clock.systemUTC(), Pause.ofThread()).failure();
@@ -170,7 +171,7 @@ public final class RecoveryTool {
         }
     }
 
-    private static Stack nginx() {
-        return new HttpStack(HttpStack.FRONT_END, HttpStack.OPERATIONS);
+    private static Stack gateway() {
+        return HttpStack.of(System.getenv());
     }
 }

@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.bench.network;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.manifest.CommandRunner;
+import org.ulpgc.tarantino.bench.manifest.SshCommandRunner;
 
 import java.io.IOException;
 import java.util.List;
@@ -74,7 +75,7 @@ record SshComputer(String name, String address, String benchImage, CommandRunner
     }
 
     private List<String> ssh(String remote) {
-        return List.of("ssh", "-n", "-o", "BatchMode=yes", address, remote);
+        return SshCommandRunner.command(address, remote);
     }
 
     private void end(Process server) {
