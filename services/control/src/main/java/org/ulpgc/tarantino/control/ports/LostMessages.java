@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.control.ports;
 
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.control.model.LostBook;
 
 import java.util.List;
 
@@ -12,9 +13,9 @@ public interface LostMessages {
 
     /**
      * Up to {@code limit} books in {@code status} whose {@code enqueued_at} is older than
-     * {@code $$NOW − TARANTINO_REQUEUE_SECONDS}, the oldest first (SPEC §5.3, step 4).
+     * {@code $$NOW − TARANTINO_REQUEUE_SECONDS}, the oldest first, each with its {@code enqueued_at} (SPEC §5.3, step 4).
      */
-    List<Integer> lost(BookStatus status, int limit);
+    List<LostBook> lost(BookStatus status, int limit);
 
     /** “Requeue a lost message” (SPEC §5.1): whether it matched, false if someone moved or enqueued the book first. */
     boolean requeue(int bookId, BookStatus status);

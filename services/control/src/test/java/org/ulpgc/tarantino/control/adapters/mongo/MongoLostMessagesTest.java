@@ -13,6 +13,7 @@ import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoFields;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
+import org.ulpgc.tarantino.control.model.LostBook;
 
 import java.time.Duration;
 import java.util.List;
@@ -67,8 +68,8 @@ class MongoLostMessagesTest {
         waiting(84, BookStatus.QUEUED, RECENTLY);
         waiting(11, BookStatus.DOWNLOADED, LONG_AGO);
 
-        assertEquals(List.of(1342), messages().lost(BookStatus.QUEUED, ANY_NUMBER));
-        assertEquals(List.of(11), messages().lost(BookStatus.DOWNLOADED, ANY_NUMBER));
+        assertEquals(List.of(1342), lostIds(BookStatus.QUEUED, ANY_NUMBER));
+        assertEquals(List.of(11), lostIds(BookStatus.DOWNLOADED, ANY_NUMBER));
     }
 
     @Test
@@ -77,7 +78,7 @@ class MongoLostMessagesTest {
         waiting(84, BookStatus.QUEUED, LONG_AGO.multipliedBy(2));
         waiting(11, BookStatus.QUEUED, LONG_AGO.multipliedBy(3));
 
-        assertEquals(List.of(11, 84), messages().lost(BookStatus.QUEUED, 2));
+        assertEquals(List.of(11, 84), lostIds(BookStatus.QUEUED, 2));
     }
 
     @Test
@@ -94,6 +95,18 @@ class MongoLostMessagesTest {
         new BookStates(database()).create(bookId);
         states().updateOne(Filters.eq(MongoFields.ID, bookId), set(new Document(MongoFields.STATUS, status.name())
                 .append(MongoFields.ENQUEUED_AT, nowPlus(enqueuedAgo))));
+    }
+
+    @Test
+    void givesEachLostBookTheEnqueuedAtItWaitsWith() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+
+        assertEquals(state(1342).getDate(MongoFields.ENQUEUED_AT).toInstant(),
+                messages().lost(BookStatus.QUEUED, ANY_NUMBER).getFirst().enqueuedAt());
+    }
+
+    private List<Integer> lostIds(BookStatus status, int limit) {
+        return messages().lost(status, limit).stream().map(LostBook::bookId).toList();
     }
 
     private MongoLostMessages messages() {
