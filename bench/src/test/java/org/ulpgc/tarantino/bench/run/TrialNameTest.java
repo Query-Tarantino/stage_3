@@ -30,6 +30,15 @@ class TrialNameTest {
     }
 
     @Test
+    void acceptsAConfigurationValueWithCapitalLettersAsTheDesignComparisonNamesIt() {
+        String trial = "design-local-config-W4-rep-1";
+
+        assertTrue(TrialName.isValid(trial));
+        assertEquals("design=local,config=W4", TrialName.configuration(trial));
+        assertFalse(TrialName.isValid("Design-local-config-W4-rep-1"));
+    }
+
+    @Test
     void readsEachFactorInNameOrderAndTheRepetitionOfATrial() {
         Map<String, String> factors = TrialName.factors("replicas-2-workers-8-rep-3");
 

@@ -1,0 +1,154 @@
+\section{Reproducibility}
+\label{app:runs}
+
+Every run lives in \code{benchmarks/runs/<run_id>/}, and its \code{run_id} ends with the commit it ran from. Each run
+keeps its \code{manifest.json}: commit and clean tree, exact command, the session and its \code{lab-network} run, every
+computer with its hardware, operating system, Docker version, processes and clock offsets, every worker with its roles
+and threads, the data placement and backups, the JVM flags and every \code{TARANTINO_*} variable. It also keeps its
+\code{log.txt}, with the hypotheses or expected behaviour printed before measuring, the logs of every process of every
+node, the raw data and \code{summary.csv}. A run is official only when it comes from a clean commit of \code{dev}, on
+the lab cluster, in a session started at that commit, and reached \code{dev} through its session's pull request; the
+two exceptions are \code{bench comparison}, which only reads official runs, and \code{queue-take} (\spec{9}).
+
+Table~\ref{tab:figures} is \code{benchmarks/figures.csv}: every table and figure of this report, the runs it comes from,
+the file it reads and the command that produced it. \code{bench figures} fails if a run or a file it names is not in
+\code{benchmarks/runs/}, and continuous integration runs it on every pull request.
+
+\begin{longtable}{@{}L{3.0cm}L{5.2cm}L{2.6cm}L{4.4cm}@{}}
+\caption{Source of every table and figure, from \code{benchmarks/figures.csv}.}\label{tab:figures}\\
+\toprule
+Item & Run & File & Command \\
+\midrule
+\endfirsthead
+\toprule
+Item & Run & File & Command \\
+\midrule
+\endhead
+\pending{F6: one row per line of \code{benchmarks/figures.csv}} & & & \\
+\bottomrule
+\end{longtable}
+
+To summarize a run again, delete its \code{summary.csv} and run its \code{bench} command on the run folder, for example
+\begin{lstlisting}
+cluster/bench.sh availability benchmarks/runs/<run_id>
+\end{lstlisting}
+and the report builds from the \code{report/} folder with
+\begin{lstlisting}
+tectonic -X compile QueryTarantino_Stage3_Report.tex
+\end{lstlisting}
+
+\clearpage
+\section{Endpoint Inventory}
+\label{app:endpoints}
+
+Table~\ref{tab:endpoints} lists every HTTP operation of \code{api/openapi.yaml} (\spec{6.1}). Besides the responses
+listed, every endpoint answers \code{500} with Problem Details to an unexpected exception. Port 80 rewrites
+\code{GET /documents/{words}} to \code{GET /search?q={words}}; \code{/health}, \code{/ready/query} and \code{/internal/}
+exist only on the ports of the workers and of \code{control}, which no gateway proxies.
+
+{\footnotesize
+\begin{longtable}{@{}L{1.5cm}L{2.4cm}L{0.9cm}L{4.1cm}L{3.1cm}L{2.2cm}@{}}
+\caption{HTTP operations by inventory (\spec{6.1}).}\label{tab:endpoints}\\
+\toprule
+Inventory & Process (port) & Gateway & Method and path & Consumer & Responses \\
+\midrule
+\endfirsthead
+\toprule
+Inventory & Process (port) & Gateway & Method and path & Consumer & Responses \\
+\midrule
+\endhead
+Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /documents/{words}}, sent as \code{GET /search?q={words}} & Course load client, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /search} & Front-end, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /books/{book_id}} & Front-end, checks & \code{200}, \code{400}, \code{404}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /search/filters} & Front-end, checks & \code{200}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{POST /ingest/{book_id}} & Load and admin scripts & \code{202}, \code{200}, \code{400}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{GET /ingest/status/{book_id}} & Whoever got a \code{202}; checks & \code{200}, \code{400}, \code{404}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{GET /ingest/list} & Checks & \code{200}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{POST /index/update/{book_id}} & Admin & \code{202}, \code{200}, \code{400}, \code{404}, \code{409}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{GET /index/status/{book_id}} & Whoever got a \code{202} & \code{200}, \code{400}, \code{404}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{POST /index/rebuild} & Admin & \code{202}, \code{503} \\
+Operational & \code{worker}, any (7000) & 8081 & \code{GET /index/status} & Admin and benchmarks & \code{200}, \code{503} \\
+Operational & \code{control} (7004) & 8081 & \code{GET /control/status} & Admin and benchmarks & \code{200}, \code{503} \\
+Operational & \code{control} (7004) & 8081 & \code{GET /control/workers} & Admin, \code{cluster/status.sh}, benchmarks & \code{200}, \code{503} \\
+Operational & \code{control} (7004) & 8081 & \code{PUT /control/workers/{worker_id}/roles} & Admin and \code{role-rotation} & \code{200}, \code{400}, \code{404}, \code{503} \\
+Health & \code{worker} and \code{control}, on their own port & None & \code{GET /health} & Compose healthchecks and the Consul checks of \code{tarantino-worker} and \code{tarantino-control} & \code{200}, \code{503} \\
+Readiness & \code{worker} (7000) & None & \code{GET /ready/query} & The Consul check of \code{tarantino-query}; \code{bench} & \code{200}, \code{503} \\
+Internal & \code{worker} (7000) & None & \code{PUT /internal/documents/{book_id}} & Other workers, at download and at repair & \code{201}, \code{400}, \code{503} \\
+Internal & \code{worker} (7000) & None & \code{GET /internal/documents/{book_id}} & Workers with the role \code{indexer} & \code{200}, \code{400}, \code{404} \\
+Internal & \code{worker} (7000) & None & \code{GET /internal/documents/{book_id}/digest} & \code{bench integrity} & \code{200}, \code{400}, \code{404} \\
+Internal & \code{worker} (7000) & None & \code{POST /internal/documents/{book_id}/replicate} & \code{control}, in the repair & \code{200}, \code{400}, \code{404}, \code{503} \\
+Internal & \code{worker} (7000) & None & \code{GET /internal/placement} & \code{bench}, \code{cluster/status.sh} & \code{200} \\
+Internal & \code{worker} and \code{control} & None & \code{GET /internal/time} & \code{bench}, for the clock offsets & \code{200} \\
+\bottomrule
+\end{longtable}
+}
+
+\clearpage
+\section{Configuration}
+\label{app:configuration}
+
+Every process reads its configuration from \code{TARANTINO_*} variables (\spec{4.7}). On the lab they come from the
+files of \code{cluster/}: \code{cluster/designs/local.env} and \code{cluster/designs/grid.env}, the separate deployment
+configurations of the two designs; \code{cluster/configurations/<configuration>.env}; \code{cluster/resources.env}; and
+\code{cluster/timing.env}, the same for every process of every official run. Table~\ref{tab:configuration} gives the
+values the official runs used, and each run's \code{manifest.json} records every variable it actually had.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{5.4cm}L{2.2cm}Y@{}}
+\toprule
+Variable & Value & Meaning \\
+\midrule
+\code{TARANTINO_WORKER_HEAP} & \pending{F0} & Heap of every worker: a quarter of the RAM of the smallest node \\
+\code{TARANTINO_PUBLIC_PORT} & 80 & Public port of both gateways \\
+\code{TARANTINO_DOCUMENT_REPLICAS} & 2 & Nodes that hold each book \\
+\code{TARANTINO_GRID_BACKUPS} & 1 & Synchronous backups of each index partition, design \code{grid} \\
+\code{TARANTINO_INDEX_BATCH} & 250 & Books per batch, as the Stage~2 report chose \\
+\code{TARANTINO_QUEUE_TAKE} & \code{transactional} & Messages taken inside a Hazelcast transaction \\
+\code{TARANTINO_LEASE_SECONDS} & 15 & Lease of a book or batch \\
+\code{TARANTINO_HEARTBEAT_SECONDS} & 5 & Renewal of a lease \\
+\code{TARANTINO_RECONCILE_SECONDS} & 5 & Period of the leader's reconciliation \\
+\code{TARANTINO_BATCH_TIMEOUT_SECONDS} & 5 & Longest wait, from its first book, to close a batch \\
+\code{TARANTINO_REQUEUE_SECONDS} & 20 & Age before a waiting book without a message is enqueued again \\
+\code{TARANTINO_GC_SECONDS} & 150 & Wait before deleting what an abandoned batch wrote, or an old generation \\
+\code{TARANTINO_SNAPSHOT_SECONDS} & 2 & Period of a search instance's index state refresh \\
+\code{TARANTINO_READY_MAX_LAG_SECONDS} & 10 & Lag of the index state an instance may have and still be ready \\
+\code{TARANTINO_REPAIR_SECONDS} & 30 & Time without heartbeats before a node is gone and its books are copied \\
+\code{TARANTINO_WORKER_TIMEOUT_SECONDS} & 10 & Age of a heartbeat after which a worker is not alive \\
+\code{TARANTINO_LEADER_LEASE_SECONDS} & 6 & Lease of the \code{control} leader \\
+\code{TARANTINO_HAZELCAST_FAILURE_SECONDS} & 10 & Silence after which Hazelcast removes a member \\
+\code{TARANTINO_CHECK_SECONDS} & 2 & Interval of the Consul checks \\
+\code{TARANTINO_PEER_TIMEOUT_SECONDS} & 5 & Timeout of a request to another worker \\
+\code{TARANTINO_CLIENTS_LIST} & 8 32 64 & Clients of each search phase \\
+\code{TARANTINO_WARMUP_SECONDS}, \code{TARANTINO_MEASUREMENT_SECONDS} & 30, 120 & Warm-up and window of each phase \\
+\code{TARANTINO_REPETITIONS} & 3 & Repetitions of each configuration \\
+\code{TARANTINO_FAULT_RATE}, \code{TARANTINO_FAULT_SECONDS} & 50, 120 & Requests per second of the fault load, and the
+  window the nodes stay stopped \\
+\bottomrule
+\end{tabularx}
+\caption{The configuration of the official runs (\spec{4.7}).}
+\label{tab:configuration}
+\end{table}
+
+\clearpage
+\section{Statement on AI Usage}
+\label{app:ai}
+
+In accordance with the course guidelines, we disclose the use of AI tools during this stage, mainly Claude
+(Anthropic) through Claude Code. AI was used as an assistant to speed up routine work. The architecture, the contracts
+in \code{SPEC.md}, the two designs, the design of every experiment and fault scenario, the decision rule and the
+interpretation of the results were decided and reviewed by the team. Specific uses included:
+
+\begin{itemize}
+\item \textbf{Code and tests.} Drafting and reviewing implementation code, tests and scripts against \code{SPEC.md}.
+  Every change went through a pull request reviewed by another member and the checks of continuous integration before it
+  reached \code{dev}.
+\item \textbf{Reviews and audits.} Checking the repository against the assignment and the specification, and finding
+  inconsistencies between the documents, the code and the results.
+\item \textbf{Data processing and writing.} Extracting tables from the run files, checking the figures of this report
+  against the raw data, and drafting and formatting the documentation and this report in \LaTeX.
+\end{itemize}
+
+Every piece of AI-assisted code or text was reviewed, tested and integrated by the team member who owns it, to keep
+it consistent with the specification and with academic integrity.
