@@ -20,15 +20,17 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Open-loop load generator engine for {@code bench fault-load} (SPEC §4.7, §8.4 and §12.4).
  *
  * <p>Schedules requests at a fixed inter-arrival interval derived from {@link FaultLoadConfig#ratePerSecond()} without
- * waiting for previous requests to complete. Requests execute concurrently on virtual threads bounded by
- * {@link FaultLoadConfig#maxInFlight()}, applying the configured {@link FaultLoadConfig.SaturationPolicy} so slow
- * responses never stall scheduling or cause unbounded queuing. Every scheduled tick produces exactly one
- * {@link FaultLoadSample} delivered to {@link FaultLoadSampleSink}.</p>
+ * waiting for previous requests to complete. Requests are selected deterministically by {@link WorkloadSelector}
+ * (supporting 4:1 normal-to-probe interleaving), executed concurrently on virtual threads bounded by
+ * {@link FaultLoadConfig#maxInFlight()}, and validated semantically via {@link ProbeResponseValidator} when an HTTP 200
+ * probe completes. Every scheduled tick produces exactly one {@link FaultLoadSample} delivered to
+ * {@link FaultLoadSampleSink}.</p>
  */
 public final class OpenLoopLoadGenerator implements AutoCloseable {
 
@@ -54,7 +56,8 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             long timeoutCount,
             long connectionErrorCount,
             long saturatedCount,
-            long cancelledCount) {
+            long cancelledCount,
+            long incorrectProbeCount) {
 
         /** Sum of all terminal outcome counters; equals {@link #scheduledCount()} once stopped cleanly. */
         public long accountedCount() {
@@ -64,7 +67,8 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
     }
 
     private final FaultLoadConfig config;
-    private final List<String> paths;
+    private final WorkloadSelector selector;
+    private final ProbeResponseValidator probeValidator;
     private final FaultLoadClient client;
     private final FaultLoadSampleSink sink;
     private final Clock clock;
@@ -82,6 +86,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
     private final Object sinkLock = new Object();
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final AtomicBoolean stopping = new AtomicBoolean(false);
+    private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private volatile boolean sinkClosed = false;
 
@@ -97,17 +102,30 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
     private final AtomicLong connectionErrorCount = new AtomicLong();
     private final AtomicLong saturatedCount = new AtomicLong();
     private final AtomicLong cancelledCount = new AtomicLong();
+    private final AtomicLong incorrectProbeCount = new AtomicLong();
 
-    /** Creates an open-loop generator backed by a single-thread daemon scheduler and virtual-thread workers. */
+    /** Creates a normal-query open-loop generator backed by a daemon scheduler and virtual-thread workers. */
     public OpenLoopLoadGenerator(
             FaultLoadConfig config,
             List<String> paths,
             FaultLoadClient client,
             FaultLoadSampleSink sink,
             Clock clock) {
+        this(config, WorkloadSelector.queriesOnly(paths), new ProbeResponseValidator(), client, sink, clock);
+    }
+
+    /** Creates an open-loop generator using {@link WorkloadSelector} and {@link ProbeResponseValidator}. */
+    public OpenLoopLoadGenerator(
+            FaultLoadConfig config,
+            WorkloadSelector selector,
+            ProbeResponseValidator probeValidator,
+            FaultLoadClient client,
+            FaultLoadSampleSink sink,
+            Clock clock) {
         this(
                 config,
-                paths,
+                selector,
+                probeValidator,
                 client,
                 sink,
                 clock,
@@ -117,7 +135,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 true);
     }
 
-    /** Creates an open-loop generator with injectable scheduler and executor for deterministic testing. */
+    /** Creates a normal-query open-loop generator with injectable scheduler and executor for deterministic testing. */
     public OpenLoopLoadGenerator(
             FaultLoadConfig config,
             List<String> paths,
@@ -126,12 +144,36 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             Clock clock,
             TickScheduler tickScheduler,
             ExecutorService requestExecutor) {
-        this(config, paths, client, sink, clock, tickScheduler, false, requestExecutor, false);
+        this(
+                config,
+                WorkloadSelector.queriesOnly(paths),
+                new ProbeResponseValidator(),
+                client,
+                sink,
+                clock,
+                tickScheduler,
+                false,
+                requestExecutor,
+                false);
+    }
+
+    /** Creates an open-loop generator with injectable selector, validator, scheduler and executor for testing. */
+    public OpenLoopLoadGenerator(
+            FaultLoadConfig config,
+            WorkloadSelector selector,
+            ProbeResponseValidator probeValidator,
+            FaultLoadClient client,
+            FaultLoadSampleSink sink,
+            Clock clock,
+            TickScheduler tickScheduler,
+            ExecutorService requestExecutor) {
+        this(config, selector, probeValidator, client, sink, clock, tickScheduler, false, requestExecutor, false);
     }
 
     private OpenLoopLoadGenerator(
             FaultLoadConfig config,
-            List<String> paths,
+            WorkloadSelector selector,
+            ProbeResponseValidator probeValidator,
             FaultLoadClient client,
             FaultLoadSampleSink sink,
             Clock clock,
@@ -140,16 +182,8 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             ExecutorService requestExecutor,
             boolean ownsRequestExecutor) {
         this.config = Objects.requireNonNull(config, "config must not be null");
-        Objects.requireNonNull(paths, "paths must not be null");
-        if (paths.isEmpty()) {
-            throw new IllegalArgumentException("At least one request path is required");
-        }
-        for (String path : paths) {
-            if (path == null || path.isBlank() || !path.startsWith("/")) {
-                throw new IllegalArgumentException("Every request path must start with '/': " + path);
-            }
-        }
-        this.paths = List.copyOf(paths);
+        this.selector = Objects.requireNonNull(selector, "selector must not be null");
+        this.probeValidator = Objects.requireNonNull(probeValidator, "probeValidator must not be null");
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.sink = Objects.requireNonNull(sink, "sink must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
@@ -198,9 +232,14 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             sequence = ++nextSequence;
             scheduledAt = candidateScheduledAt;
             scheduledCount.incrementAndGet();
+            incrementActiveTask();
         }
-        String path = paths.get((int) ((sequence - 1L) % paths.size()));
-        dispatchScheduledRequest(sequence, path, scheduledAt);
+        try {
+            WorkloadSelector.ScheduledRequest scheduledRequest = selector.select(sequence);
+            dispatchScheduledRequest(sequence, scheduledRequest, scheduledAt);
+        } finally {
+            decrementActiveTask();
+        }
     }
 
     /** Stops scheduling future ticks, waits up to {@code shutdownTimeout} for active tasks, and closes resources. */
@@ -222,7 +261,8 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 timeoutCount.get(),
                 connectionErrorCount.get(),
                 saturatedCount.get(),
-                cancelledCount.get());
+                cancelledCount.get(),
+                incorrectProbeCount.get());
     }
 
     /** {@code true} when scheduling has been stopped (by duration completion, {@link #stop()} or {@link #cancel()}). */
@@ -230,7 +270,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         return stopping.get();
     }
 
-    /** Number of tasks currently executing or waiting in {@link FaultLoadConfig.SaturationPolicy#BOUNDED_WAIT}. */
+    /** Number of tasks currently dispatching, executing, or waiting in {@link FaultLoadConfig.SaturationPolicy#BOUNDED_WAIT}. */
     public int activeTaskCount() {
         synchronized (activeTasksLock) {
             return activeTaskCount;
@@ -242,58 +282,67 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         stop();
     }
 
-    private void dispatchScheduledRequest(long sequence, String path, Instant scheduledAt) {
+    private void dispatchScheduledRequest(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt) {
         if (config.saturationPolicy() == FaultLoadConfig.SaturationPolicy.DROP) {
             if (!inFlightPermits.tryAcquire()) {
-                recordSample(saturatedSample(sequence, path, scheduledAt, clock.instant()));
+                recordSample(saturatedSample(sequence, scheduledRequest, scheduledAt, clock.instant()));
                 return;
             }
-            submitWithAcquiredPermit(sequence, path, scheduledAt);
+            submitWithAcquiredPermit(sequence, scheduledRequest, scheduledAt);
             return;
         }
 
         if (inFlightPermits.tryAcquire()) {
-            submitWithAcquiredPermit(sequence, path, scheduledAt);
+            submitWithAcquiredPermit(sequence, scheduledRequest, scheduledAt);
             return;
         }
         if (!pendingWaiterPermits.tryAcquire()) {
-            recordSample(saturatedSample(sequence, path, scheduledAt, clock.instant()));
+            recordSample(saturatedSample(sequence, scheduledRequest, scheduledAt, clock.instant()));
             return;
         }
         submitTrackedTask(
-                () -> runBoundedWaitThenExecute(sequence, path, scheduledAt),
+                () -> runBoundedWaitThenExecute(sequence, scheduledRequest, scheduledAt),
                 () -> {
                     pendingWaiterPermits.release();
-                    recordSample(cancelledSample(sequence, path, scheduledAt, Optional.empty(), clock.instant()));
+                    recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
                 });
     }
 
-    private void submitWithAcquiredPermit(long sequence, String path, Instant scheduledAt) {
+    private void submitWithAcquiredPermit(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt) {
         submitTrackedTask(
-                () -> runWithPermit(sequence, path, scheduledAt),
+                () -> runWithPermit(sequence, scheduledRequest, scheduledAt),
                 () -> {
                     inFlightPermits.release();
-                    recordSample(cancelledSample(sequence, path, scheduledAt, Optional.empty(), clock.instant()));
+                    recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
                 });
     }
 
     private void submitTrackedTask(Runnable body, Runnable onRejected) {
         incrementActiveTask();
-        Future<?>[] holder = new Future<?>[1];
+        AtomicReference<Future<?>> futureRef = new AtomicReference<>();
         try {
             Future<?> future = requestExecutor.submit(() -> {
                 try {
                     body.run();
                 } finally {
-                    Future<?> submitted = holder[0];
+                    Future<?> submitted = futureRef.get();
                     if (submitted != null) {
                         activeFutures.remove(submitted);
                     }
                     decrementActiveTask();
                 }
             });
-            holder[0] = future;
+            futureRef.set(future);
             activeFutures.add(future);
+            if (cancelRequested.get()) {
+                future.cancel(true);
+            }
             if (future.isDone()) {
                 activeFutures.remove(future);
             }
@@ -303,7 +352,10 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         }
     }
 
-    private void runBoundedWaitThenExecute(long sequence, String path, Instant scheduledAt) {
+    private void runBoundedWaitThenExecute(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt) {
         boolean acquired = false;
         boolean waiterReleased = false;
         try {
@@ -312,21 +364,21 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                         config.maxSaturationWait().toNanos(), TimeUnit.NANOSECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                recordSample(cancelledSample(sequence, path, scheduledAt, Optional.empty(), clock.instant()));
+                recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
                 return;
             } finally {
                 pendingWaiterPermits.release();
                 waiterReleased = true;
             }
             if (!acquired) {
-                recordSample(saturatedSample(sequence, path, scheduledAt, clock.instant()));
+                recordSample(saturatedSample(sequence, scheduledRequest, scheduledAt, clock.instant()));
                 return;
             }
             if (Thread.currentThread().isInterrupted()) {
-                recordSample(cancelledSample(sequence, path, scheduledAt, Optional.empty(), clock.instant()));
+                recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
                 return;
             }
-            executeAndRecord(sequence, path, scheduledAt);
+            executeAndRecord(sequence, scheduledRequest, scheduledAt);
         } finally {
             if (!waiterReleased) {
                 pendingWaiterPermits.release();
@@ -337,36 +389,31 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         }
     }
 
-    private void runWithPermit(long sequence, String path, Instant scheduledAt) {
+    private void runWithPermit(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt) {
         try {
-            executeAndRecord(sequence, path, scheduledAt);
+            executeAndRecord(sequence, scheduledRequest, scheduledAt);
         } finally {
             inFlightPermits.release();
         }
     }
 
-    private void executeAndRecord(long sequence, String path, Instant scheduledAt) {
+    private void executeAndRecord(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt) {
         Instant startedAt = clock.instant();
+        String path = scheduledRequest.path();
         try {
-            FaultLoadClient.Response response = client.execute(path, config.requestTimeout());
+            FaultLoadClient.Response response = client.execute(
+                    path, config.requestTimeout(), scheduledRequest.isProbe());
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
             FaultLoadSample sample = switch (response) {
-                case FaultLoadClient.HttpReply reply -> new FaultLoadSample(
-                        sequence,
-                        path,
-                        scheduledAt,
-                        Optional.of(startedAt),
-                        completedAt,
-                        OptionalInt.of(reply.status()),
-                        OptionalLong.of(latencyMicros),
-                        reply.requestId(),
-                        reply.worker(),
-                        reply.node(),
-                        reply.indexVersion(),
-                        reply.status() == HTTP_OK
-                                ? FaultLoadSample.Outcome.COMPLETED
-                                : FaultLoadSample.Outcome.HTTP_ERROR);
+                case FaultLoadClient.HttpReply reply -> buildHttpReplySample(
+                        sequence, scheduledRequest, scheduledAt, startedAt, completedAt, latencyMicros, reply);
                 case FaultLoadClient.TimedOut ignored -> new FaultLoadSample(
                         sequence,
                         path,
@@ -379,7 +426,9 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
-                        FaultLoadSample.Outcome.TIMEOUT);
+                        FaultLoadSample.Outcome.TIMEOUT,
+                        scheduledRequest.kind(),
+                        ProbeValidationResult.notApplicable());
                 case FaultLoadClient.ConnectionFailed ignored -> new FaultLoadSample(
                         sequence,
                         path,
@@ -392,12 +441,14 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                         Optional.empty(),
                         Optional.empty(),
                         Optional.empty(),
-                        FaultLoadSample.Outcome.CONNECTION_ERROR);
+                        FaultLoadSample.Outcome.CONNECTION_ERROR,
+                        scheduledRequest.kind(),
+                        ProbeValidationResult.notApplicable());
             };
             recordSample(sample);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            recordSample(cancelledSample(sequence, path, scheduledAt, Optional.of(startedAt), clock.instant()));
+            recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.of(startedAt), clock.instant()));
         } catch (RuntimeException e) {
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
@@ -413,8 +464,40 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                     Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
-                    FaultLoadSample.Outcome.CONNECTION_ERROR));
+                    FaultLoadSample.Outcome.CONNECTION_ERROR,
+                    scheduledRequest.kind(),
+                    ProbeValidationResult.notApplicable()));
         }
+    }
+
+    private FaultLoadSample buildHttpReplySample(
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt,
+            Instant startedAt,
+            Instant completedAt,
+            long latencyMicros,
+            FaultLoadClient.HttpReply reply) {
+        boolean isOk = reply.status() == HTTP_OK;
+        ProbeValidationResult validation = ProbeValidationResult.notApplicable();
+        if (isOk && scheduledRequest.probe().isPresent()) {
+            validation = probeValidator.validate(scheduledRequest.probe().get(), reply.body().orElse(null));
+        }
+        return new FaultLoadSample(
+                sequence,
+                scheduledRequest.path(),
+                scheduledAt,
+                Optional.of(startedAt),
+                completedAt,
+                OptionalInt.of(reply.status()),
+                OptionalLong.of(latencyMicros),
+                reply.requestId(),
+                reply.worker(),
+                reply.node(),
+                reply.indexVersion(),
+                isOk ? FaultLoadSample.Outcome.COMPLETED : FaultLoadSample.Outcome.HTTP_ERROR,
+                scheduledRequest.kind(),
+                validation);
     }
 
     private void recordSample(FaultLoadSample sample) {
@@ -425,6 +508,9 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             case CONNECTION_ERROR -> connectionErrorCount.incrementAndGet();
             case SATURATED -> saturatedCount.incrementAndGet();
             case CANCELLED -> cancelledCount.incrementAndGet();
+        }
+        if (sample.isIncorrectProbe()) {
+            incorrectProbeCount.incrementAndGet();
         }
         synchronized (sinkLock) {
             if (!sinkClosed) {
@@ -445,11 +531,13 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         }
 
         if (interruptImmediately) {
+            cancelRequested.set(true);
             cancelAllActiveFutures();
             awaitActiveTasks(config.shutdownTimeout());
         } else {
             boolean drained = awaitActiveTasks(config.shutdownTimeout());
             if (!drained) {
+                cancelRequested.set(true);
                 cancelAllActiveFutures();
                 awaitActiveTasks(config.shutdownTimeout());
             }
@@ -521,10 +609,13 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
     }
 
     private static FaultLoadSample saturatedSample(
-            long sequence, String path, Instant scheduledAt, Instant droppedAt) {
+            long sequence,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
+            Instant scheduledAt,
+            Instant droppedAt) {
         return new FaultLoadSample(
                 sequence,
-                path,
+                scheduledRequest.path(),
                 scheduledAt,
                 Optional.empty(),
                 droppedAt,
@@ -534,12 +625,14 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                FaultLoadSample.Outcome.SATURATED);
+                FaultLoadSample.Outcome.SATURATED,
+                scheduledRequest.kind(),
+                ProbeValidationResult.notApplicable());
     }
 
     private static FaultLoadSample cancelledSample(
             long sequence,
-            String path,
+            WorkloadSelector.ScheduledRequest scheduledRequest,
             Instant scheduledAt,
             Optional<Instant> startedAt,
             Instant cancelledAt) {
@@ -548,7 +641,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 .orElseGet(OptionalLong::empty);
         return new FaultLoadSample(
                 sequence,
-                path,
+                scheduledRequest.path(),
                 scheduledAt,
                 startedAt,
                 cancelledAt,
@@ -558,7 +651,9 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
-                FaultLoadSample.Outcome.CANCELLED);
+                FaultLoadSample.Outcome.CANCELLED,
+                scheduledRequest.kind(),
+                ProbeValidationResult.notApplicable());
     }
 
     private static final class ScheduledExecutorTickScheduler implements TickScheduler {

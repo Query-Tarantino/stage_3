@@ -15,13 +15,14 @@ public interface FaultLoadClient extends AutoCloseable {
     sealed interface Response permits HttpReply, TimedOut, ConnectionFailed {
     }
 
-    /** HTTP response returned by the gateway along with SPEC §6.3 response headers. */
+    /** HTTP response returned by the gateway along with SPEC §6.3 response headers and optional body for probes. */
     record HttpReply(
             int status,
             Optional<String> requestId,
             Optional<String> worker,
             Optional<String> node,
-            Optional<String> indexVersion) implements Response {
+            Optional<String> indexVersion,
+            Optional<String> body) implements Response {
 
         public HttpReply {
             if (status < 100 || status > 599) {
@@ -31,6 +32,17 @@ public interface FaultLoadClient extends AutoCloseable {
             Objects.requireNonNull(worker, "worker must not be null");
             Objects.requireNonNull(node, "node must not be null");
             Objects.requireNonNull(indexVersion, "indexVersion must not be null");
+            Objects.requireNonNull(body, "body must not be null");
+        }
+
+        /** Creates an HTTP reply without a captured response body (used for normal queries). */
+        public HttpReply(
+                int status,
+                Optional<String> requestId,
+                Optional<String> worker,
+                Optional<String> node,
+                Optional<String> indexVersion) {
+            this(status, requestId, worker, node, indexVersion, Optional.empty());
         }
     }
 
@@ -44,6 +56,14 @@ public interface FaultLoadClient extends AutoCloseable {
 
     /** Executes one GET request to {@code path} bounded by {@code timeout} with zero retries. */
     Response execute(String path, Duration timeout) throws InterruptedException;
+
+    /**
+     * Executes one GET request to {@code path} bounded by {@code timeout}, optionally capturing the response body
+     * when {@code captureBody} is {@code true} (used for probe validation).
+     */
+    default Response execute(String path, Duration timeout, boolean captureBody) throws InterruptedException {
+        return execute(path, timeout);
+    }
 
     @Override
     default void close() {

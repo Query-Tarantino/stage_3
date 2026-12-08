@@ -7,6 +7,7 @@ import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,7 +17,8 @@ import java.util.Optional;
  *
  * <p>Executes one GET request per call against an explicit gateway base URL with redirects disabled and zero
  * client-side retries, capturing {@code X-Request-Id}, {@code X-Tarantino-Worker}, {@code X-Tarantino-Node} and
- * {@code X-Tarantino-Index-Version}.</p>
+ * {@code X-Tarantino-Index-Version}. Response bodies are discarded for normal queries and read as UTF-8 strings only
+ * when requested for probe validation.</p>
  */
 public final class HttpFaultLoadClient implements FaultLoadClient {
 
@@ -24,6 +26,8 @@ public final class HttpFaultLoadClient implements FaultLoadClient {
     public static final String HEADER_WORKER = "X-Tarantino-Worker";
     public static final String HEADER_NODE = "X-Tarantino-Node";
     public static final String HEADER_INDEX_VERSION = "X-Tarantino-Index-Version";
+
+    private static final int HTTP_OK = 200;
 
     private final String baseUrl;
     private final HttpClient httpClient;
@@ -47,6 +51,11 @@ public final class HttpFaultLoadClient implements FaultLoadClient {
 
     @Override
     public Response execute(String path, Duration timeout) throws InterruptedException {
+        return execute(path, timeout, false);
+    }
+
+    @Override
+    public Response execute(String path, Duration timeout, boolean captureBody) throws InterruptedException {
         Objects.requireNonNull(path, "path must not be null");
         Objects.requireNonNull(timeout, "timeout must not be null");
         if (path.isBlank() || !path.startsWith("/")) {
@@ -60,14 +69,16 @@ public final class HttpFaultLoadClient implements FaultLoadClient {
                 .GET()
                 .build();
         try {
+            if (captureBody) {
+                HttpResponse<String> response = httpClient.send(
+                        request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                Optional<String> body = response.statusCode() == HTTP_OK
+                        ? Optional.ofNullable(response.body())
+                        : Optional.empty();
+                return toReply(response.statusCode(), response.headers(), body);
+            }
             HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
-            HttpHeaders headers = response.headers();
-            return new HttpReply(
-                    response.statusCode(),
-                    header(headers, HEADER_REQUEST_ID),
-                    header(headers, HEADER_WORKER),
-                    header(headers, HEADER_NODE),
-                    header(headers, HEADER_INDEX_VERSION));
+            return toReply(response.statusCode(), response.headers(), Optional.empty());
         } catch (HttpTimeoutException e) {
             return new TimedOut(messageOrClass(e));
         } catch (IOException e) {
@@ -80,6 +91,16 @@ public final class HttpFaultLoadClient implements FaultLoadClient {
         if (ownsClient) {
             httpClient.close();
         }
+    }
+
+    private static HttpReply toReply(int statusCode, HttpHeaders headers, Optional<String> body) {
+        return new HttpReply(
+                statusCode,
+                header(headers, HEADER_REQUEST_ID),
+                header(headers, HEADER_WORKER),
+                header(headers, HEADER_NODE),
+                header(headers, HEADER_INDEX_VERSION),
+                body);
     }
 
     private static HttpClient buildClient(Duration connectTimeout) {
