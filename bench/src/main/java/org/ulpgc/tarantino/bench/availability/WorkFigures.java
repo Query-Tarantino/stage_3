@@ -55,9 +55,7 @@ final class WorkFigures {
     }
 
     private void heldFigures(HeldWork held, Map<String, Figure> figures) {
-        Set<String> heldBookIds = Stream.concat(held.books().stream().map(HeldWork.HeldBook::bookId),
-                        held.batches().stream().flatMap(batch -> batch.bookIds().stream()))
-                .map(String::valueOf).collect(Collectors.toSet());
+        Set<String> heldBookIds = heldBookIds(held);
         if (heldBookIds.isEmpty()) {
             LOGGER.warn("held.json holds no book: no {}", TAKEOVER_SECONDS);
         } else {
@@ -69,6 +67,12 @@ final class WorkFigures {
         figures.put(BOOKS_RETRIED, new Figure(distinctIds(heldDownloads, BookStatus.DOWNLOADING.name(), WorkerTransition::isBookLine), BOOKS));
         Set<String> heldBatches = held.batches().stream().map(HeldWork.HeldBatch::batchId).collect(Collectors.toSet());
         figures.put(BATCHES_ABANDONED, new Figure(distinctIds(heldBatches, BatchStatus.ABANDONED.name(), WorkerTransition::isBatchLine), BATCHES));
+    }
+
+    /** The books of {@code held}: its {@code DOWNLOADING} books and the books of its {@code WRITING} batches. */
+    static Set<String> heldBookIds(HeldWork held) {
+        return Stream.concat(held.books().stream().map(HeldWork.HeldBook::bookId), held.batches().stream().flatMap(batch -> batch.bookIds().stream()))
+                .map(String::valueOf).collect(Collectors.toSet());
     }
 
     private long distinctIds(Set<String> ids, String state, Predicate<WorkerTransition> entity) {
