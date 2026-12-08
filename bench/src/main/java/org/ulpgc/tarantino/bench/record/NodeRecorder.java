@@ -30,17 +30,17 @@ final class NodeRecorder {
     private static final String HOST_LOOP = "nproc; while :; do grep '^cpu ' /proc/stat; "
             + "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; grep -E '^ *%s:' /proc/net/dev; echo %s; sleep 1; done";
 
-    private final String address;
+    private final String sshDestination;
     private final String networkInterface;
     private final Path directory;
     private final LineStreams streams;
     private final Clock clock;
 
-    NodeRecorder(String name, String address, String networkInterface, Path runDirectory, LineStreams streams, Clock clock) {
+    NodeRecorder(String name, String sshDestination, String networkInterface, Path runDirectory, LineStreams streams, Clock clock) {
         if (!INTERFACE_NAME.matcher(networkInterface).matches()) {
             throw new IllegalArgumentException("Not an interface name for node " + name + ": " + networkInterface);
         }
-        this.address = address;
+        this.sshDestination = sshDestination;
         this.networkInterface = networkInterface;
         this.directory = runDirectory.resolve(NODES).resolve(name);
         this.streams = streams;
@@ -49,7 +49,7 @@ final class NodeRecorder {
 
     long recordContainers() {
         createDirectory();
-        return new StatsRecorder(clock).record(streams.open(SshCommandRunner.command(address, DOCKER_STATS)),
+        return new StatsRecorder(clock).record(streams.open(SshCommandRunner.command(sshDestination, DOCKER_STATS)),
                 directory.resolve(StatsTool.FILE_NAME));
     }
 
@@ -59,7 +59,7 @@ final class NodeRecorder {
         Path csv = directory.resolve(HostStats.FILE_NAME);
         boolean newFile = Files.notExists(csv);
         ProcReadings readings = new ProcReadings();
-        try (BufferedReader lines = streams.open(SshCommandRunner.command(address, loop));
+        try (BufferedReader lines = streams.open(SshCommandRunner.command(sshDestination, loop));
              BufferedWriter rows = Files.newBufferedWriter(csv, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             if (newFile) {
                 writeLine(rows, NodeHostSample.CSV_HEADER);
