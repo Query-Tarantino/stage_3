@@ -3,7 +3,6 @@ set -euo pipefail
 
 readonly WRONG_USAGE=2
 readonly FULL_COMMIT='^[0-9a-f]{40}$'
-readonly SHORT_COMMIT_LENGTH=7
 readonly REPOSITORY=Query-Tarantino/stage_3
 readonly REPOSITORY_URL=https://github.com/$REPOSITORY.git
 readonly RAW_URL=https://raw.githubusercontent.com/$REPOSITORY
@@ -249,7 +248,7 @@ copy_to_node() {
 
 measure_network() {
     local commit=$1 session_id=$2 run_id
-    run_id=$session_id-lab-network-${commit:0:SHORT_COMMIT_LENGTH}
+    run_id=$session_id-lab-network-$(run_git "$CLONE" rev-parse --short "$commit")
     printf 'SESSION_ID=%s\nLAB_NETWORK_RUN_ID=%s\nDOCKER_ROOTLESS=%s\n' "$session_id" "$run_id" "$(fact "${NODES[0]}" rootless)" > "$SESSION_ENV_FILE"
     mkdir -p "$RUNS/$run_id"
     cluster/bench.sh network "$RUNS/$run_id"
