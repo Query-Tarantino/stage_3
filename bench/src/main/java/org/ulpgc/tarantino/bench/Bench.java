@@ -9,6 +9,7 @@ import org.ulpgc.tarantino.bench.corpus.CorpusTool;
 import org.ulpgc.tarantino.bench.explain.ExplainPlanExporter;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
+import org.ulpgc.tarantino.bench.integrity.IntegrityTool;
 import org.ulpgc.tarantino.bench.ingest.IngestTool;
 import org.ulpgc.tarantino.bench.ingest.WorkersTool;
 import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
@@ -59,6 +60,7 @@ public final class Bench {
             Map.entry("recovery-chart", ChartsTool::recovery),
             Map.entry("recovery-delay", RecoveryDelayTool::run),
             Map.entry("held", HeldTool::run),
+            Map.entry("integrity", IntegrityTool::run),
             Map.entry("matrix", MatrixTool::run),
             Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
