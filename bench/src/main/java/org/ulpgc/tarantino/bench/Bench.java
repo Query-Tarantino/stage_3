@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.charts.ChartsTool;
 import org.ulpgc.tarantino.bench.comparison.ComparisonTool;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
+import org.ulpgc.tarantino.bench.copies.CopiesTool;
 import org.ulpgc.tarantino.bench.coordination.CoordinationTool;
 import org.ulpgc.tarantino.bench.corpus.CorpusTool;
 import org.ulpgc.tarantino.bench.availability.AvailabilityTool;
@@ -71,6 +72,7 @@ public final class Bench {
             Map.entry("indexing", IndexingTool::run),
             Map.entry("charts", ChartsTool::run),
             Map.entry("comparison", ComparisonTool::run),
+            Map.entry("copies", CopiesTool::run),
             Map.entry("freshness", FreshnessTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),
