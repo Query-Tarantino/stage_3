@@ -1,6 +1,4 @@
-package org.ulpgc.tarantino.crawler.model.book;
-
-import org.ulpgc.tarantino.common.datalake.DocumentDigest;
+package org.ulpgc.tarantino.common.datalake;
 
 import java.nio.charset.StandardCharsets;
 

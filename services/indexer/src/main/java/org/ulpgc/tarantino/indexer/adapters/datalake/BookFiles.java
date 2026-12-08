@@ -1,6 +1,6 @@
 package org.ulpgc.tarantino.indexer.adapters.datalake;
 
-import org.ulpgc.tarantino.indexer.model.book.BookText;
+import org.ulpgc.tarantino.common.datalake.BookText;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

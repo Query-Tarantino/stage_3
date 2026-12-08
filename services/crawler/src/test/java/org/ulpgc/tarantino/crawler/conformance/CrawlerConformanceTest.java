@@ -6,11 +6,11 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.datalake.BookText;
+import org.ulpgc.tarantino.common.datalake.GutenbergText;
+import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.crawler.CrawlerFactory;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
-import org.ulpgc.tarantino.crawler.model.book.GutenbergText;
 import org.ulpgc.tarantino.crawler.model.book.StoredPaths;
-import org.ulpgc.tarantino.crawler.model.failure.DownloadException;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
 
 import java.nio.file.Path;
@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.ulpgc.tarantino.common.conformance.ConformanceCases.cases;
 import static org.ulpgc.tarantino.common.conformance.ConformanceCases.file;
 
@@ -32,10 +32,10 @@ class CrawlerConformanceTest {
         return cases(file("split.json")).stream().map(testCase -> DynamicTest.dynamicTest(testCase.get("name").asText(), () -> {
             String raw = testCase.get("raw").asText();
             if (testCase.has("failure")) {
-                DownloadException failure = assertThrows(DownloadException.class, () -> GutenbergText.bookText(1, raw));
-                assertEquals(testCase.get("failure").asText(), failure.reason().name());
+                assertEquals(BookErrorCode.MISSING_MARKERS.name(), testCase.get("failure").asText());
+                assertTrue(GutenbergText.split(1, raw).isEmpty());
             } else {
-                BookText text = GutenbergText.bookText(1, raw);
+                BookText text = GutenbergText.split(1, raw).orElseThrow();
                 assertEquals(testCase.get("header").asText(), text.header());
                 assertEquals(testCase.get("body").asText(), text.body());
             }

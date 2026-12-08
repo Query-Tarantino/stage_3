@@ -1,9 +1,9 @@
 package org.ulpgc.tarantino.indexer.adapters.documents;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 import org.ulpgc.tarantino.indexer.ports.sources.DocumentAnswer;
 import org.ulpgc.tarantino.indexer.ports.sources.PeerDocuments;
 
