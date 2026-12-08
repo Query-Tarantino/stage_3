@@ -9,6 +9,7 @@ import org.ulpgc.tarantino.common.operations.LeaderLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
+import org.ulpgc.tarantino.control.adapters.consul.ConsulControlRegistration;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
@@ -26,13 +27,15 @@ import java.util.concurrent.TimeUnit;
 /**
  * Starts {@code control} (SPEC §2.2, §2.4 and §5.3): its HTTP routes, the status and the workers (SPEC §6.5), the
  * leader lease on the thread {@code leadership}, and on the thread {@code reconciliation} the leader's seeding and
- * reconciliation and the datalake cleanup.
+ * reconciliation and the datalake cleanup; and, with {@code TARANTINO_CONSUL}, its service {@code tarantino-control}
+ * (SPEC §12.1).
  */
 public class Main {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
     private static final String LEADERSHIP_THREAD = "leadership";
     private static final String RECONCILIATION_THREAD = "reconciliation";
+    private static final String CONSUL_THREAD = "consul-deregistration";
 
     public static void main(String[] args) {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
@@ -45,6 +48,7 @@ public class Main {
             status.register(app);
             workers.register(app);
         });
+        ConsulControlRegistration.of(config).ifPresent(Main::registerUntilStopped);
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Startup.retry("create the leader lease", lease::create);
         List<Integer> candidates = ControlFactory.candidates(config);
@@ -75,6 +79,12 @@ public class Main {
         ScheduledExecutorService beats = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(LEADERSHIP_THREAD).factory());
         beats.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(leadership::execute), 0, config.leaderHeartbeat().toMillis(),
                 TimeUnit.MILLISECONDS);
+    }
+
+    /** Registers {@code tarantino-control} and deregisters it when the process stops in order (SPEC §12.1). */
+    private static void registerUntilStopped(ConsulControlRegistration consul) {
+        consul.register();
+        Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name(CONSUL_THREAD).unstarted(consul::deregister));
     }
 
     private static void seed(TarantinoConfig config, Connections connections, List<Integer> candidates) {
