@@ -142,8 +142,11 @@ class SearchLoadGeneratorStage3Test {
             }
             assertEquals(2L, rowsWithComputedBy);
 
-            SearchLatencyTool.TrialLoad legacyCompatibility = SearchLatencyTool.read(summary.outputFile());
-            assertEquals(200, legacyCompatibility.latencies().size());
+            SearchLatencyTool.TrialMetrics metrics = SearchLatencyTool.readPhaseFile(summary.outputFile());
+            assertEquals(200, metrics.okLatenciesMillis().size());
+            assertEquals(0L, metrics.errors());
+            assertEquals(0L, metrics.timeouts());
+            assertEquals(SearchLatencyTool.DONE, SearchLatencyTool.run(List.of(context.runDirectory().toString())));
         } finally {
             n1.stop(0);
             n2.stop(0);
