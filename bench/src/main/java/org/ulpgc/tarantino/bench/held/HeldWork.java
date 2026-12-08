@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * {@code held.json} (SPEC §8.4, step 3): what the workers of the nodes about to stop hold right before the fault, their
@@ -17,6 +18,19 @@ import java.util.List;
 public record HeldWork(Instant heldAt, List<String> nodes, List<HeldWorker> workers, List<HeldBook> books, List<HeldBatch> batches) {
 
     static final String FILE_NAME = "held.json";
+
+    /** The {@code held.json} of {@code runDirectory}, empty when the run has none, as a run stopped before its fault. */
+    public static Optional<HeldWork> readFrom(Path runDirectory) {
+        Path file = runDirectory.resolve(FILE_NAME);
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(TarantinoJson.read(Files.readString(file), HeldWork.class));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     public Path writeTo(Path runDirectory) {
         try {
