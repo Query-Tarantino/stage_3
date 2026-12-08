@@ -29,10 +29,14 @@ node_address() {
     echo "${!variable}"
 }
 
+ssh_destination() {
+    echo "${TARANTINO_SSH_USER:+$TARANTINO_SSH_USER@}$1"
+}
+
 on_node() {
     local node=$1
     shift
-    ssh -o BatchMode=yes "${TARANTINO_SSH_USER:+$TARANTINO_SSH_USER@}$(node_address "$node")" "$@"
+    ssh -o BatchMode=yes "$(ssh_destination "$(node_address "$node")")" "$@"
 }
 
 corpus_image() {
@@ -80,14 +84,19 @@ on_each_node() {
     return "$failed"
 }
 
-repository_commit() {
+run_git() {
     local repository=$1
+    shift
     if command -v git >/dev/null; then
-        git -C "$repository" rev-parse HEAD
+        git -C "$repository" "$@"
     else
         docker run --rm --user "$(id -u):$(id -g)" --volume "$repository:/git" "$GIT_IMAGE" \
-            -c safe.directory=/git rev-parse HEAD
+            -c safe.directory=/git "$@"
     fi
+}
+
+repository_commit() {
+    run_git "$1" rev-parse HEAD
 }
 
 file_value() {
