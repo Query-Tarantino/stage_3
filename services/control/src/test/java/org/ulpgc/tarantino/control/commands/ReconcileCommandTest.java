@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,7 +21,7 @@ class ReconcileCommandTest {
 
     @Test
     void runsTheStepsInOrderAndRemembersWhenThePassFinished() {
-        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), step("batches"), step("books")), clock);
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), step("batches"), step("books")), () -> true, clock);
 
         reconcile.execute();
 
@@ -30,7 +31,7 @@ class ReconcileCommandTest {
 
     @Test
     void aFailingStepStopsThePassWithoutThrowingOrCountingIt() {
-        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), mongoDown(), step("books")), clock);
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), mongoDown(), step("books")), () -> true, clock);
 
         reconcile.execute();
 
@@ -40,12 +41,44 @@ class ReconcileCommandTest {
 
     @Test
     void theNextPassStartsOverFromTheFirstStep() {
-        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), mongoDown()), clock);
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), mongoDown()), () -> true, clock);
 
         reconcile.execute();
         reconcile.execute();
 
         assertEquals(List.of("downloads", "downloads"), stepsRun);
+    }
+
+    @Test
+    void aLeaderThatLosesItsLeaseBetweenTwoStepsStopsBeforeTheNextOne() {
+        Iterator<Boolean> leaseAlive = List.of(true, true, false).iterator();
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), step("batches"), step("books")),
+                leaseAlive::next, clock);
+
+        reconcile.execute();
+
+        assertEquals(List.of("downloads", "batches"), stepsRun);
+        assertEquals(Optional.empty(), reconcile.lastReconciliation());
+    }
+
+    @Test
+    void aFollowerRunsNoStep() {
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads"), step("batches")), () -> false, clock);
+
+        reconcile.execute();
+
+        assertEquals(List.of(), stepsRun);
+    }
+
+    @Test
+    void aLeaseThatCannotBeCheckedEndsThePassWithoutThrowing() {
+        ReconcileCommand reconcile = new ReconcileCommand(List.of(step("downloads")), () -> {
+            throw new IllegalStateException("MongoDB does not answer");
+        }, clock);
+
+        reconcile.execute();
+
+        assertEquals(List.of(), stepsRun);
     }
 
     private Runnable step(String name) {
