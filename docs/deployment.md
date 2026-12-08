@@ -35,8 +35,8 @@ If the clone has no `cluster/resources.env`, `session.sh start` writes it with t
 
 | Computer | Needs |
 | --- | --- |
-| Operator machine | Bash, `curl`, `ssh`, `ssh-copy-id`, `ssh-keygen`, `gzip`, `tar`, `sha256sum`, `getent`, `ip` and `awk`; Docker that answers its user without `sudo`; GitHub and Docker Hub. No Java: `bench` and `checks` run from the `tarantino-bench` image |
-| Every node | An SSH server; Docker that answers the user without `sudo`, through the `docker` group or rootless, in the same mode on every node; `gunzip`, `tar`, `ip`, `awk`, `nproc` and `df`. Docker Compose v2.33.0, which `session.sh start` installs in `~/.docker/cli-plugins/` where it is missing |
+| Operator machine | Bash, `curl`, `ssh`, `ssh-copy-id`, `ssh-keygen`, `gzip`, `tar`, `sha256sum`, `getent`, `ip`, `awk`, `sed`, `tr`, GNU `date`, whose `%3N` gives the milliseconds of every step's instant, and `pkill`, from `procps`, which stops the fault load; Docker that answers its user without `sudo`; GitHub and Docker Hub. No Java: `bench` and `checks` run from the `tarantino-bench` image |
+| Every node | An SSH server; Docker that answers the user without `sudo`, through the `docker` group or rootless, in the same mode on every node; `gunzip`, `tar`, `ip`, `awk`, `grep`, `cut`, `uname`, `nproc` and `df`, which BusyBox also provides, since `bench manifest` reads it with `df -Pk`. Docker Compose v2.33.0, which `session.sh start` installs in `~/.docker/cli-plugins/` where it is missing |
 
 The images are `querytarantino/tarantino-worker`, `tarantino-control`, `tarantino-gateway` and `tarantino-bench` at the full commit of the session, which `.github/workflows/images.yml` pushes on every push to `dev`; `querytarantino/tarantino-corpus`, tagged after `workload/corpus.sha256` by `corpus.yml`; and `mongo:7.0.48`, `hashicorp/consul:1.22.5` and `alpine/git:v2.56.1`, never `latest`.
 
