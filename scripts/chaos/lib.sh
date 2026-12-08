@@ -49,7 +49,7 @@ print_steps() {
     echo "Step 5: restored_at and ${restore%; }"
     echo "Step 6: wait for the declared recovery condition: both tranches PUBLISHED, every alive worker with the role query ready on the index version of GET /index/status, under_replicated 0, and 30 s of ended load without a failure or a timeout"
     echo "Step 7: bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
-    echo "Step 8: the load stops, cluster/collect.sh <run dir>, and bench availability <run dir> into timeline.csv and summary.csv"
+    echo "Step 8: the load stops, cluster/collect.sh <run dir>, bench integrity <run dir> work adds the work checks to integrity.json, and bench availability <run dir> into timeline.csv and summary.csv"
 }
 
 print_expectations() {
@@ -169,6 +169,7 @@ collect() {
     echo "Step 8 at $(instant): the load stops and the run is collected"
     stop_background
     cluster/collect.sh "$run_dir"
+    cluster/bench.sh integrity "$run_dir" work || echo "Step 8: bench integrity work found data loss, a result of this run"
     cluster/bench.sh availability "$run_dir" || echo "Step 8: bench availability refused the run: the load did not stop cleanly"
     cluster/bench.sh manifest finish "$run_dir"
 }
