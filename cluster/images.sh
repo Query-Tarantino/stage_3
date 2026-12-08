@@ -19,7 +19,8 @@ pull_once() {
         return
     fi
     if ! docker pull --quiet "$reference"; then
-        echo "Could not pull $reference; if Docker Hub refused it, log in with the team's read-only token and run session.sh start again" >&2
+        echo "Could not pull $reference: only the commits of dev and main have images, so start the session at one of them;" \
+            "if Docker Hub refused the pull, log in with the team's read-only token and run session.sh start again" >&2
         exit 1
     fi
 }
