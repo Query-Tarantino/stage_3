@@ -4,6 +4,8 @@ import com.mongodb.client.MongoDatabase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.corpus.CorpusChecksums;
+import org.ulpgc.tarantino.bench.integrity.HttpInstances.IndexStatus;
+import org.ulpgc.tarantino.bench.integrity.IndexReport.BookNotServed;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
@@ -19,6 +21,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * {@code bench integrity <run dir>} (SPEC §8.5): reads MongoDB of {@code TARANTINO_MONGO_URI}, the internal routes of
@@ -57,14 +61,31 @@ public final class IntegrityTool {
 
     static IntegrityReport check(TarantinoConfig config, MongoDatabase database, HttpClient client, Clock clock) {
         List<WorkerAddress> alive = new WorkerRegistry(database).alive(config.workerTimeout());
-        long aliveNodes = alive.stream().map(WorkerAddress::node).distinct().count();
-        int copiesAsked = (int) Math.min(config.documentReplicas(), aliveNodes);
-        DocumentsCheck documents = new DocumentsCheck(new HttpNodeDigests(alive, new WorkerRequests(client, config.peerTimeout())),
-                expectedDigests(config.workload().resolve(DOCUMENT_DIGESTS)), copiesAsked);
+        WorkerRequests requests = new WorkerRequests(client, config.peerTimeout());
         MongoIntegrityReads reads = new MongoIntegrityReads(database);
         int generation = new IndexState(database).currentGeneration();
-        return IntegrityReport.of(clock.instant(), generation, documents.check(reads.booksWithDocuments()),
-                StatesReport.of(reads, generation));
+        return IntegrityReport.of(clock.instant(), generation, documents(config, alive, requests, reads),
+                StatesReport.of(reads, generation), index(alive, new HttpInstances(requests), reads, generation));
+    }
+
+    private static DocumentsReport documents(TarantinoConfig config, List<WorkerAddress> alive, WorkerRequests requests,
+                                             MongoIntegrityReads reads) {
+        long aliveNodes = alive.stream().map(WorkerAddress::node).distinct().count();
+        int copiesAsked = (int) Math.min(config.documentReplicas(), aliveNodes);
+        return new DocumentsCheck(new HttpNodeDigests(alive, requests), expectedDigests(config.workload().resolve(DOCUMENT_DIGESTS)),
+                copiesAsked).check(reads.booksWithDocuments());
+    }
+
+    private static IndexReport index(List<WorkerAddress> alive, HttpInstances instances, MongoIntegrityReads reads, int generation) {
+        IndexStatus status = instances.indexStatus(alive);
+        List<InstanceIndex> reported = alive.stream().map(worker -> instances.instance(worker, status.design())).toList();
+        Set<String> ready = reported.stream().filter(InstanceIndex::ready).map(InstanceIndex::workerId).collect(Collectors.toSet());
+        List<Integer> publishedBooks = reads.publishedBooks();
+        List<BookNotServed> booksNotServed = alive.stream()
+                .filter(worker -> ready.contains(worker.workerId()))
+                .flatMap(worker -> instances.booksNotServed(worker, publishedBooks).stream())
+                .toList();
+        return new IndexCheck(status.design(), status.indexVersion(), reads.publishedTotals(generation)).check(reported, booksNotServed);
     }
 
     private static Map<Integer, String> expectedDigests(Path file) {

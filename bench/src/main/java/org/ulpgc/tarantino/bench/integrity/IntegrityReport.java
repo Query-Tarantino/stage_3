@@ -9,12 +9,13 @@ import java.nio.file.Path;
 import java.time.Instant;
 
 /** The {@code integrity.json} of a run (SPEC §8.5), with {@code data_loss} true when any of its data-loss lists is not empty. */
-public record IntegrityReport(Instant checkedAt, int generation, DocumentsReport documents, StatesReport states, boolean dataLoss) {
+public record IntegrityReport(Instant checkedAt, int generation, DocumentsReport documents, StatesReport states, IndexReport index,
+                              boolean dataLoss) {
 
     public static final String FILE_NAME = "integrity.json";
 
-    static IntegrityReport of(Instant checkedAt, int generation, DocumentsReport documents, StatesReport states) {
-        return new IntegrityReport(checkedAt, generation, documents, states, documents.hasDataLoss() || states.hasDataLoss());
+    static IntegrityReport of(Instant checkedAt, int generation, DocumentsReport documents, StatesReport states, IndexReport index) {
+        return new IntegrityReport(checkedAt, generation, documents, states, index, documents.hasDataLoss() || states.hasDataLoss());
     }
 
     public Path writeTo(Path runDirectory) {
