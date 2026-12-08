@@ -15,7 +15,9 @@ readonly OPERATIONS_PORT=8081
 readonly DEFAULT_PUBLIC_PORT=80
 
 read_inventory() {
+    local caller_user=${TARANTINO_SSH_USER:-}
     source "$INVENTORY"
+    TARANTINO_SSH_USER=${caller_user:-${TARANTINO_SSH_USER:-}}
 }
 
 node_address() {
@@ -26,7 +28,7 @@ node_address() {
 on_node() {
     local node=$1
     shift
-    ssh -o BatchMode=yes "$(node_address "$node")" "$@"
+    ssh -o BatchMode=yes "${TARANTINO_SSH_USER:+$TARANTINO_SSH_USER@}$(node_address "$node")" "$@"
 }
 
 addresses() {
