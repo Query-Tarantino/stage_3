@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
- * What {@code role-rotation} asks the cluster (SPEC §6.5, §6.7 and §13.4): the workers of {@code GET /control/workers},
+ * What {@code role-rotation} asks the cluster (SPEC §6.1, §6.5 and §13.4): the workers of {@code GET /control/workers},
  * {@code PUT /control/workers/{worker_id}/roles} and {@code POST /ingest/{book_id}} through the operations port of a
  * gateway, and {@code GET /documents/{words}} with {@code X-Tarantino-Trace: 1} through its public port.
  */
