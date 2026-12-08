@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * The states part of {@code integrity.json} (SPEC §8.5): the books not {@code PUBLISHED}, those in two {@code PUBLISHED}
  * batches of the current generation, and the {@code PUBLISHED} ones without a {@code PUBLISHED} batch of their generation.
- * Each list must be empty.
+ * Each list must be empty; the second is data loss as {@code duplicated}, and the third as {@code missing}, a book
+ * acknowledged as indexed that no published batch holds.
  */
 public record StatesReport(List<Integer> notPublished, List<Integer> inTwoPublishedBatches, List<Integer> publishedWithoutPublishedBatch) {
 
@@ -14,6 +15,6 @@ public record StatesReport(List<Integer> notPublished, List<Integer> inTwoPublis
     }
 
     boolean hasDataLoss() {
-        return !notPublished.isEmpty() || !inTwoPublishedBatches.isEmpty() || !publishedWithoutPublishedBatch.isEmpty();
+        return !inTwoPublishedBatches.isEmpty() || !publishedWithoutPublishedBatch.isEmpty();
     }
 }

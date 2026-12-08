@@ -59,7 +59,7 @@ public final class IntegrityTool {
         List<WorkerAddress> alive = new WorkerRegistry(database).alive(config.workerTimeout());
         long aliveNodes = alive.stream().map(WorkerAddress::node).distinct().count();
         int copiesAsked = (int) Math.min(config.documentReplicas(), aliveNodes);
-        DocumentsCheck documents = new DocumentsCheck(new HttpNodeDigests(alive, client, config.peerTimeout()),
+        DocumentsCheck documents = new DocumentsCheck(new HttpNodeDigests(alive, new WorkerRequests(client, config.peerTimeout())),
                 expectedDigests(config.workload().resolve(DOCUMENT_DIGESTS)), copiesAsked);
         MongoIntegrityReads reads = new MongoIntegrityReads(database);
         int generation = new IndexState(database).currentGeneration();

@@ -77,7 +77,7 @@ class HttpNodeDigestsTest {
     }
 
     private static NodeDigests digests(List<WorkerAddress> alive) {
-        return new HttpNodeDigests(alive, HttpClient.newHttpClient(), Duration.ofSeconds(5));
+        return new HttpNodeDigests(alive, new WorkerRequests(HttpClient.newHttpClient(), Duration.ofSeconds(5)));
     }
 
     private static WorkerAddress address(String workerId, HttpServer server) {
