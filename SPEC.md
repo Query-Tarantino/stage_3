@@ -901,6 +901,8 @@ It answers `200` when `ready` is true and `503` otherwise, with the same body an
 
 Every response carries `index_version`, the logical index state of this worker's role `query`, or `null` when that role is not active or has not loaded its first state yet.
 
+`documents` and `document_bytes` are those of the worker's node: the books whose final header and body are both in its datalake (§4.6), and the bytes of both files. Every worker of one node reports the same, so a report takes one value per node.
+
 In design `grid`, `local` is `null` and `grid` is computed strictly through Hazelcast 5.7.0's public API (never `com.hazelcast.internal.*`), separating physical and logical metrics:
 
 - **Primary ownership and physical storage (`PartitionService` and `LocalMapStats`):** `members` (ascending `worker_id`), `partitions_owned` (from `PartitionService.getPartitions()`), `entries_owned`, `entries_backup`, `metadata_owned`, `metadata_backup`, `owned_cost_mb` and `backup_cost_mb` (aligned with `IndexMemoryResult`, §4.2). Physical counts include `WRITING` and `ABANDONED` entries awaiting GC and unreferenced metadata from abandoned or failed books.
