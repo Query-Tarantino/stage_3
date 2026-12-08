@@ -13,6 +13,7 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -66,6 +67,27 @@ class HttpNodeDigestsTest {
         NodeDigests digests = digests(List.of(address("n1-w1", failingWorker), address("n1-w2", worker)));
 
         assertEquals(CopyState.OK, digests.copy("n1", GOOD_COPY, DIGEST));
+    }
+
+    @Test
+    void asksAWorkerThatGaveNoAnswerNoMoreDuringTheCheck() throws IOException {
+        AtomicInteger asked = new AtomicInteger();
+        HttpServer silentWorker = HttpServer.create(new InetSocketAddress(LOOPBACK, 0), 0);
+        silentWorker.createContext("/", exchange -> {
+            asked.incrementAndGet();
+            exchange.close();
+        });
+        silentWorker.start();
+        try {
+            NodeDigests digests = digests(List.of(address("n1-w1", silentWorker), address("n1-w2", worker)));
+
+            assertEquals(CopyState.OK, digests.copy("n1", GOOD_COPY, DIGEST));
+            int askedForTheFirstBook = asked.get();
+            assertEquals(CopyState.ABSENT, digests.copy("n1", NO_COPY, DIGEST));
+            assertEquals(askedForTheFirstBook, asked.get());
+        } finally {
+            silentWorker.stop(0);
+        }
     }
 
     @Test

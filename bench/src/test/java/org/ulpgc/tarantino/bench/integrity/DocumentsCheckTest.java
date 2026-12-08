@@ -7,6 +7,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DocumentsCheckTest {
@@ -46,6 +47,13 @@ class DocumentsCheckTest {
 
         assertEquals(List.of(6), report.recordedAnotherDigest());
         assertTrue(report.hasDataLoss());
+    }
+
+    @Test
+    void refusesABookMissingFromTheReferenceInsteadOfCallingItCorrupt() {
+        DocumentsCheck check = new DocumentsCheck((node, bookId, expected) -> CopyState.OK, Map.of(), TWO_COPIES);
+
+        assertThrows(IllegalStateException.class, () -> check.check(List.of(new StoredBook(6, DIGEST, List.of("n1", "n2")))));
     }
 
     @Test
