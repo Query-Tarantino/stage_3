@@ -129,6 +129,7 @@ class WorkerTest {
                 placement.get("node").asText(), placement.get("design").asText()));
         assertTrue(placement.get("heap_used_mb").asDouble() > 0);
         assertTrue(placement.get("grid").isNull());
+        assertEquals(List.of("0", "0"), List.of(placement.get("documents").toString(), placement.get("document_bytes").toString()));
     }
 
     private void assign(List<String> roles, int number) {

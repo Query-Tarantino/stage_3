@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.worker;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.crawler.model.book.StoredDocuments;
 import org.ulpgc.tarantino.indexer.model.placement.GridStorage;
 import org.ulpgc.tarantino.indexer.model.placement.Mebibytes;
 
@@ -14,7 +15,8 @@ import java.util.function.Supplier;
  * {@code GET /internal/placement} (SPEC §6.8): what this worker holds, for the placement and memory reports and the
  * integrity check, called only between measurements. With {@code ?gc=true} it asks the JVM for a collection before it
  * reads the heap. The grid part is what the indexer's factory reads of this worker's member, and {@code null} in design
- * {@code local}. The parts the role {@code query} and the datalake report are {@code null} until they report them.
+ * {@code local}. {@code documents} and {@code document_bytes} are those of this node's datalake, read by the crawler's
+ * factory whatever the roles. The parts the role {@code query} reports are {@code null} until it reports them.
  */
 final class PlacementRoutes {
 
@@ -24,12 +26,15 @@ final class PlacementRoutes {
     private final WorkerIdentity identity;
     private final String design;
     private final Supplier<Optional<GridStorage>> gridStorage;
+    private final Supplier<StoredDocuments> storedDocuments;
     private final Runtime runtime;
 
-    PlacementRoutes(WorkerIdentity identity, String design, Supplier<Optional<GridStorage>> gridStorage, Runtime runtime) {
+    PlacementRoutes(WorkerIdentity identity, String design, Supplier<Optional<GridStorage>> gridStorage,
+                    Supplier<StoredDocuments> storedDocuments, Runtime runtime) {
         this.identity = identity;
         this.design = design;
         this.gridStorage = gridStorage;
+        this.storedDocuments = storedDocuments;
         this.runtime = runtime;
     }
 
@@ -46,8 +51,9 @@ final class PlacementRoutes {
             runtime.gc();
         }
         double heapUsedMb = Mebibytes.of(runtime.totalMemory() - runtime.freeMemory());
-        return new Placement(identity.workerId(), identity.node(), design, null, heapUsedMb, null, null, null,
-                gridStorage.get().map(GridPlacement::of).orElse(null));
+        StoredDocuments stored = storedDocuments.get();
+        return new Placement(identity.workerId(), identity.node(), design, null, heapUsedMb, stored.documents(),
+                stored.bytes(), null, gridStorage.get().map(GridPlacement::of).orElse(null));
     }
 
     /** The answer, with its fields in the order of SPEC §6.8. */
