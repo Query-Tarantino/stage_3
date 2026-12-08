@@ -107,3 +107,99 @@ The mean, the sample standard deviation and the half-width of the 95\,\% confide
 repetitions, one value per repetition, with Student's $t$ for $n-1$ degrees of freedom; percentiles are nearest-rank
 over the pooled values. \code{pairs.csv} gives, for every configuration and metric, both means, their difference and the
 half-width of its interval, and a difference smaller than that half-width is inconclusive.
+
+\subsection{The lab sessions}
+
+Every official run comes from a clean commit of \code{dev}, launched from an operator machine, a lab computer that is
+not a node, in a session started with \code{cluster/session.sh start <commit> <hosts>} at that commit. The lab keeps
+nothing between sessions, so each session starts from nothing: it clones the repository, checks that every computer has
+the CPU model, cores and RAM of \code{n1}, loads the images on every node, fills and checks the corpus mirror and, as its
+first run, measures the network with \code{bench network}: 1,000 round trips of 64 bytes and 10\,s of bulk transfer for
+every ordered pair of its computers. Every manifest of the session names that \code{lab-network} run, and the report
+puts the network each design used next to what its links reached, so a result limited by the network is called so.
+\code{session.sh end} pushes the session's runs on \code{runs/<session_id>}, and they reach \code{dev} through a
+pull request. Table~\ref{tab:sessions} lists the sessions.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.2cm}L{3.6cm}YL{2.4cm}@{}}
+\toprule
+Session & Computers & Blocks run & \code{lab-network} run \
+\midrule
+\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \
+\bottomrule
+\end{tabularx}
+\caption{The lab sessions of the official runs, from each run's \code{manifest.json}.}
+\label{tab:sessions}
+\end{table}
+
+\subsection{Failure scenarios}
+
+Two kinds of failure are tested with different tools. A process that stops at a chosen transition is tested on one
+machine in continuous integration: the thirteen rows of \spec{8.2}, in both designs, guard the conditional writes as in
+Stage~2. A node that stops is tested on the lab cluster, under load, in both designs, and is the subject of this part.
+The \emph{supported failure limit} is one node in both designs: with any single node stopped, ingestion, indexing and
+search go on and no acknowledged document or published batch is lost (\spec{8.1}). Every scenario beyond it is a limit
+test, and its outage or data loss is a result to explain, not a failure of the method.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}L{0.9cm}L{1.9cm}YL{1.5cm}L{0.8cm}@{}}
+\toprule
+Scenario & Conf. & Stopped & What they host & Tolerance & Runs \
+\midrule
+\code{F1-one-node} & \code{W4} & \code{n3}, killed & A worker, a MongoDB secondary, a Consul server, a \code{control}
+  follower & Within & 3 \
+\code{F1p-one-node-paused} & \code{W4} & \code{n3}, paused & The same & Within & 1 \
+\code{F2-two-nodes} & \code{W4} & \code{n3}, \code{n4} & Two workers, a MongoDB secondary, a Consul server, a
+  \code{control} follower & Limit test & 3 \
+\code{F3-three-nodes} & \code{W6} & \code{n4} to \code{n6} & Three workers and nothing else & Limit test & 2 \
+\code{L1-majority-loss} & \code{W4} & \code{n2}, \code{n3} & Two workers, two of the three MongoDB members and Consul
+  servers, a gateway, two \code{control} followers & Limit test & 1 \
+\bottomrule
+\end{tabularx}
+\caption{Node-loss scenarios, each run in both designs, with the nodes fixed so two runs stop the same processes
+(\spec{8.3}).}
+\label{tab:scenarios}
+\end{table}
+
+A node is killed by sending \code{SIGKILL} to every container of the node at once over SSH, which the professors accept
+as a node failure, or paused with \code{docker pause} on all of them at once. The two are detected differently: a killed
+process refuses connections at once, while a paused one keeps them open and never answers, so it is found only by
+timeouts. They are never mixed in one figure. Before the fault, each script prints its row of
+Table~\ref{tab:scenarios} and the behaviour \spec{8.3} expects of its design, so every result is read against a
+prediction made before it.
+
+Each fault run follows the eight steps of \spec{8.4}, on the timing of \code{cluster/timing.env}: leases of 15\,s,
+reconciliation every 5\,s, a document repaired after 30\,s, and an index state at most 10\,s behind to count as ready.
+
+\begin{enumerate}
+\item \textbf{Healthy baseline.} A fresh deployment of the scenario's configuration with tranche~1. Once it is
+  published and every worker is ready on the same index version, \code{checks equivalence} and \code{bench integrity}
+  must pass, or the run stops and does not count.
+\item \textbf{Load.} \code{bench fault-load} sends 50 requests per second in an open loop, so an outage shows as
+  failed requests and not as fewer requests, to the gateway of \code{n1}, which no scenario stops, with a 2\,s timeout
+  and no retry of its own. One request in five is a probe.
+\item \textbf{Work in flight.} Tranche~2 is ingested one book after another. When 200 of its books are
+  \code{PUBLISHED}, \code{bench held} saves what the workers of the nodes about to stop hold, and the fault is injected.
+\item \textbf{Window.} The nodes stay stopped together for 120\,s.
+\item \textbf{Restore.} The nodes are started, or resumed, again.
+\item \textbf{Recovery condition.} Every book of both tranches \code{PUBLISHED}, every alive worker ready on the same
+  index version, no under-replicated book, and 30\,s of load without a failed or timed-out request. The first instant
+  all four hold is \code{recovered_at}.
+\item \textbf{Final checks.} \code{bench integrity} and \code{checks equivalence} over the whole corpus on every
+  instance.
+\item \textbf{Collect.} The load stops, the logs of every process are collected, the work part of \code{bench
+  integrity} reads them, and \code{bench availability} writes the run's timeline and figures.
+\end{enumerate}
+
+\subsection{How to reproduce}
+
+From an operator machine in a session started at the commit of the runs, \code{scripts/bench/all.sh --dry-run} prints
+every step without running it, and \code{scripts/bench/all.sh --only <block>} runs one of its four blocks:
+\code{comparison}, \code{behaviour}, \code{faults} and \code{six}. Each experiment also runs on its own as
+\code{scripts/bench/<experiment>.sh}, and each fault scenario as \code{scripts/chaos/<scenario>.sh <design>}; all of them
+take \code{--dry-run}. The one official run off the lab, \code{queue-take}, runs on one computer with Docker as
+\code{scripts/bench/queue-take.sh <take>}. Appendix~\ref{app:runs} gives the command of every run the report cites.
