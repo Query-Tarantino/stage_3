@@ -18,7 +18,7 @@ readonly PAUSE_LONGER_THAN_LEASE_SECONDS=10
 readonly WRONG_USAGE=2
 readonly EVERY_PROFILE="*"
 readonly DESIGNS=(local grid)
-readonly STACK_URLS=(-e TARANTINO_PUBLIC_URL=http://worker:7000 -e TARANTINO_OPERATIONAL_URL=http://control:7004)
+readonly BENCH_ENVIRONMENT=(-e TARANTINO_PUBLIC_URL=http://worker:7000 -e TARANTINO_OPERATIONAL_URL=http://control:7004 -e TARANTINO_WORKLOAD=workload)
 
 COMPOSE=(docker compose -f docker-compose.dev.yml --env-file scripts/recovery/recovery.env)
 mapfile -t SERVICES < <("${COMPOSE[@]}" config --services)
@@ -153,7 +153,7 @@ utc_now() {
 }
 
 bench() {
-    "${COMPOSE[@]}" run --rm -T "${STACK_URLS[@]}" bench "$@" < /dev/null
+    "${COMPOSE[@]}" run --rm -T "${BENCH_ENVIRONMENT[@]}" bench "$@" < /dev/null
 }
 
 recover() {
