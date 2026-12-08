@@ -20,9 +20,9 @@ public final class TrialName {
     /** Trials by the value of each factor, numerically when both values are numbers, and then by repetition. */
     public static final Comparator<String> ORDER = Comparator.comparing(TrialName::sortKeys, TrialName::compareKeys);
 
-    private static final String FACTOR = "[a-z0-9]+-[a-z0-9]+";
+    private static final String FACTOR = "[a-z0-9]+-[A-Za-z0-9]+";
     private static final Pattern NAME = Pattern.compile("(" + FACTOR + "(?:-" + FACTOR + ")*)-rep-([1-9]\\d*)");
-    private static final Pattern PAIR = Pattern.compile("([a-z0-9]+)-([a-z0-9]+)(?:-|$)");
+    private static final Pattern PAIR = Pattern.compile("([a-z0-9]+)-([A-Za-z0-9]+)(?:-|$)");
     private static final Pattern NUMBER = Pattern.compile("\\d+");
     private static final int FACTORS = 1;
     private static final int REPETITION = 2;
