@@ -16,27 +16,29 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * {@code GET /control/status} (SPEC §6.5): the generation, every book state, both queues, the under-replicated books
- * and the last reconciliation.
+ * {@code GET /control/status} (SPEC §6.5): the design, the generation, the leader, every book state, both queues, the
+ * alive workers, the under-replicated books and the last reconciliation.
  */
 public class ControlStatusCommand {
 
     private final StatusCounts counts;
     private final QueueSizes queues;
+    private final String design;
     private final LongSupplier underReplicated;
     private final Supplier<Optional<Instant>> lastReconciliation;
 
-    public ControlStatusCommand(StatusCounts counts, QueueSizes queues, LongSupplier underReplicated,
+    public ControlStatusCommand(StatusCounts counts, QueueSizes queues, String design, LongSupplier underReplicated,
                                 Supplier<Optional<Instant>> lastReconciliation) {
         this.counts = counts;
         this.queues = queues;
+        this.design = design;
         this.underReplicated = underReplicated;
         this.lastReconciliation = lastReconciliation;
     }
 
     public ControlStatus execute() {
-        return new ControlStatus(counts.currentGeneration(), everyState(counts.booksByStatus()), queues.downloads(),
-                queues.index(), underReplicated.getAsLong(), lastReconciliation.get());
+        return new ControlStatus(design, counts.currentGeneration(), counts.leader(), everyState(counts.booksByStatus()),
+                queues.downloads(), queues.index(), counts.workersAlive(), underReplicated.getAsLong(), lastReconciliation.get());
     }
 
     private static Map<BookStatus, Long> everyState(Map<BookStatus, Long> counted) {

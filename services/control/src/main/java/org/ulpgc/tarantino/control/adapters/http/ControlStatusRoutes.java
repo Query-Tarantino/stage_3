@@ -11,7 +11,10 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** {@code GET /control/status} (SPEC §6.5), with the queues by their names and {@code null} before any reconciliation. */
+/**
+ * {@code GET /control/status} (SPEC §6.5), with the queues by their names, {@code leader} {@code null} without a live
+ * lease and {@code last_reconciliation} {@code null} before any reconciliation.
+ */
 public class ControlStatusRoutes {
 
     private final ControlStatusCommand status;
@@ -28,14 +31,15 @@ public class ControlStatusRoutes {
         context.json(StatusBody.of(status.execute()));
     }
 
-    record StatusBody(int generation, Map<BookStatus, Long> books, Map<String, Integer> queues, long underReplicated,
-                      Instant lastReconciliation) {
+    record StatusBody(String design, int generation, String leader, Map<BookStatus, Long> books, Map<String, Integer> queues,
+                      int workersAlive, long underReplicated, Instant lastReconciliation) {
 
         static StatusBody of(ControlStatus status) {
             Map<String, Integer> queues = new LinkedHashMap<>();
             queues.put(MessagingContracts.BOOKS_TO_DOWNLOAD, status.downloadQueue());
             queues.put(MessagingContracts.BOOKS_TO_INDEX, status.indexQueue());
-            return new StatusBody(status.generation(), status.books(), queues, status.underReplicated(),
+            return new StatusBody(status.design(), status.generation(), status.leader().orElse(null), status.books(), queues,
+                    status.workersAlive(), status.underReplicated(),
                     status.lastReconciliation().orElse(null));
         }
     }

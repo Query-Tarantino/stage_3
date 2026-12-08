@@ -101,8 +101,8 @@ public final class ControlFactory {
     public static ControlStatusRoutes statusRoutes(TarantinoConfig config, Connections connections, ReconcileCommand reconcile) {
         CountUnderReplicatedCommand underReplicated = new CountUnderReplicatedCommand(new MongoDocumentCopies(connections.database()),
                 nodeWorkers(config, connections), config.documentReplicas());
-        return new ControlStatusRoutes(new ControlStatusCommand(new MongoStatusCounts(connections.database()), queueSizes(connections),
-                underReplicated::execute, reconcile::lastReconciliation));
+        return new ControlStatusRoutes(new ControlStatusCommand(new MongoStatusCounts(connections.database(), config.workerTimeout()),
+                queueSizes(connections), config.indexDesign().variableValue(), underReplicated::execute, reconcile::lastReconciliation));
     }
 
     private static NodeWorkers nodeWorkers(TarantinoConfig config, Connections connections) {

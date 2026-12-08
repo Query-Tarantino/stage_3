@@ -34,6 +34,16 @@ class ControlStatusRoutesTest {
         }
 
         @Override
+        public Optional<String> leader() {
+            return Optional.of("control-n1");
+        }
+
+        @Override
+        public int workersAlive() {
+            return 4;
+        }
+
+        @Override
         public Map<BookStatus, Long> booksByStatus() {
             return Map.of(BookStatus.QUEUED, 10L, BookStatus.PUBLISHED, 2680L);
         }
@@ -66,9 +76,9 @@ class ControlStatusRoutesTest {
         HttpResponse<String> response = get("/control/status");
 
         assertEquals(200, response.statusCode());
-        assertEquals("{\"generation\":1,\"books\":{\"QUEUED\":10,\"DOWNLOADING\":0,\"DOWNLOADED\":0,\"INDEXING\":0,"
+        assertEquals("{\"design\":\"local\",\"generation\":1,\"leader\":\"control-n1\",\"books\":{\"QUEUED\":10,\"DOWNLOADING\":0,\"DOWNLOADED\":0,\"INDEXING\":0,"
                 + "\"PUBLISHED\":2680,\"FAILED\":0},\"queues\":{\"books-to-download\":10,\"books-to-index\":0},"
-                + "\"under_replicated\":0,\"last_reconciliation\":\"2026-10-21T10:06:30Z\"}", response.body());
+                + "\"workers_alive\":4,\"under_replicated\":0,\"last_reconciliation\":\"2026-10-21T10:06:30Z\"}", response.body());
     }
 
     @Test
@@ -79,7 +89,7 @@ class ControlStatusRoutesTest {
     }
 
     private void start(Optional<Instant> lastReconciliation) throws IOException {
-        ControlStatusCommand status = new ControlStatusCommand(SOME_BOOKS, TEN_TO_DOWNLOAD, () -> 0L, () -> lastReconciliation);
+        ControlStatusCommand status = new ControlStatusCommand(SOME_BOOKS, TEN_TO_DOWNLOAD, "local", () -> 0L, () -> lastReconciliation);
         TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.CONTROL);
         app = TarantinoServer.start(config, List.of(), new ControlStatusRoutes(status)::register);
     }
