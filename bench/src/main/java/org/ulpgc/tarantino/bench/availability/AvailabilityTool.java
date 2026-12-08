@@ -3,7 +3,9 @@ package org.ulpgc.tarantino.bench.availability;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.availability.PeriodFigures.Figure;
+import org.ulpgc.tarantino.bench.fault.FaultLoadFile;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
+import org.ulpgc.tarantino.bench.fault.LoadRequest;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.io.IOException;

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.availability;
 
+import org.ulpgc.tarantino.bench.fault.LoadRequest;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.time.Duration;
