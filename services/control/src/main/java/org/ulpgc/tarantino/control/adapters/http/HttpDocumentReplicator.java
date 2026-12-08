@@ -40,10 +40,10 @@ public class HttpDocumentReplicator implements DocumentReplicator {
         try {
             return outcome(client.send(request(holder, bookId, targetNode), HttpResponse.BodyHandlers.discarding()).statusCode());
         } catch (IOException e) {
-            return ReplicationOutcome.UNAVAILABLE;
+            return ReplicationOutcome.NO_ANSWER;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return ReplicationOutcome.UNAVAILABLE;
+            return ReplicationOutcome.NO_ANSWER;
         }
     }
 
