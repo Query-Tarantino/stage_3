@@ -247,11 +247,14 @@ copy_to_node() {
 }
 
 measure_network() {
-    local commit=$1 session_id=$2 run_id
-    run_id=$session_id-lab-network-$(run_git "$CLONE" rev-parse --short "$commit")
-    printf 'SESSION_ID=%s\nLAB_NETWORK_RUN_ID=%s\nDOCKER_ROOTLESS=%s\n' "$session_id" "$run_id" "$(fact "${NODES[0]}" rootless)" > "$SESSION_ENV_FILE"
-    mkdir -p "$RUNS/$run_id"
+    local session_id=$1 run_id
+    shift
+    printf 'SESSION_ID=%s\nDOCKER_ROOTLESS=%s\n' "$session_id" "$(fact "${NODES[0]}" rootless)" > "$SESSION_ENV_FILE"
+    run_id=$(cluster/bench.sh manifest start "$RUNS" lab-network 0 -- cluster/session.sh start "$@" | tr -d '\r' | tail -n 1)
+    [[ -n $run_id ]] || fail "bench manifest start opened no lab-network run"
+    printf 'LAB_NETWORK_RUN_ID=%s\n' "$run_id" >> "$SESSION_ENV_FILE"
     cluster/bench.sh network "$RUNS/$run_id"
+    cluster/bench.sh manifest finish "$RUNS/$run_id"
 }
 
 start() {
@@ -280,7 +283,7 @@ start() {
     on_each_node copy_to_node "${NODES[@]}"
     cluster/images.sh "$commit"
     cluster/sync-mirror.sh
-    measure_network "$commit" "$session_id"
+    measure_network "$session_id" "$commit" "$@"
     echo "Session $session_id is ready at $commit on ${NODES[*]}"
 }
 
