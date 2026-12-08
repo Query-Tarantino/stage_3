@@ -8,11 +8,8 @@ import org.ulpgc.tarantino.control.ports.DocumentCopies;
 import org.ulpgc.tarantino.control.ports.DocumentReplicator;
 import org.ulpgc.tarantino.control.ports.NodeWorkers;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +27,7 @@ class RepairDocumentsCommandTest {
     private static final Duration SLOW_COPY = Duration.ofSeconds(4);
 
     private final Copies copies = new Copies(List.of(new UnderReplicatedBook(BOOK, DIGEST, List.of("n3", "n1"))));
-    private final ManualClock clock = new ManualClock();
+    private final ManualClock clock = new ManualClock(Instant.parse("2026-12-09T10:00:00Z"));
     private final Replicator replicator = new Replicator(clock);
 
     @Test
@@ -183,26 +180,6 @@ class RepairDocumentsCommandTest {
         }
     }
 
-    private static final class ManualClock extends Clock {
-
-        private Instant now = Instant.parse("2026-12-09T10:00:00Z");
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
-
     private static final class Replicator implements DocumentReplicator {
 
         private final ManualClock clock;
@@ -218,7 +195,7 @@ class RepairDocumentsCommandTest {
         public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode) {
             String request = holder.workerId() + " -> " + targetNode;
             asked.add(request);
-            clock.now = clock.now.plus(eachCopyTakes);
+            clock.advance(eachCopyTakes);
             return answers.getOrDefault(request, ReplicationOutcome.COPIED);
         }
     }

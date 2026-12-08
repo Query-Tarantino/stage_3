@@ -9,7 +9,10 @@ import java.util.List;
 
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 
-/** Filters that compare a date with the Mongo server's time, {@code $$NOW}, as every expiration of SPEC §5.1 does. */
+/**
+ * Filters and expressions that compare a date with the Mongo server's time, {@code $$NOW}, as every expiration of SPEC
+ * §5.1 does.
+ */
 final class ServerTime {
 
     private ServerTime() {
@@ -29,5 +32,11 @@ final class ServerTime {
     static Bson olderThan(String field, Duration age) {
         Document nowMinusAge = new Document("$subtract", List.of(NOW, age.toMillis()));
         return Filters.expr(new Document("$lte", List.of("$" + field, nowMinusAge)));
+    }
+
+    /** {@code {$gt: ["$field", {$subtract: ["$$NOW", millis]}]}}: whether the date in the field is younger than that age. */
+    static Document newerThan(String field, Duration age) {
+        Document nowMinusAge = new Document("$subtract", List.of(NOW, age.toMillis()));
+        return new Document("$gt", List.of("$" + field, nowMinusAge));
     }
 }

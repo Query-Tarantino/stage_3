@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.control.adapters.broker.BrokerTaskQueue;
 import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.HttpDocumentReplicator;
+import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoAbandonedBatches;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoBatchLeases;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoDocumentCopies;
@@ -25,6 +26,7 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoOldGenerations;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoOutdatedBooks;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoRebuilds;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoStatusCounts;
+import org.ulpgc.tarantino.control.adapters.mongo.MongoWorkers;
 import org.ulpgc.tarantino.control.adapters.mongo.RegistryNodeWorkers;
 import org.ulpgc.tarantino.control.commands.AbandonExpiredBatchesCommand;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
@@ -63,6 +65,9 @@ import java.util.stream.Stream;
  */
 public final class ControlFactory {
 
+    /** The {@code TARANTINO_CANDIDATES} value that seeds nothing (SPEC §4.7). */
+    public static final String NO_CANDIDATES = "none";
+
     private ControlFactory() {
     }
 
@@ -99,16 +104,24 @@ public final class ControlFactory {
     public static ControlStatusRoutes statusRoutes(TarantinoConfig config, Connections connections, ReconcileCommand reconcile) {
         CountUnderReplicatedCommand underReplicated = new CountUnderReplicatedCommand(new MongoDocumentCopies(connections.database()),
                 nodeWorkers(config, connections), config.documentReplicas());
-        return new ControlStatusRoutes(new ControlStatusCommand(new MongoStatusCounts(connections.database()), queueSizes(connections),
-                underReplicated::execute, reconcile::lastReconciliation));
+        return new ControlStatusRoutes(new ControlStatusCommand(new MongoStatusCounts(connections.database(), config.workerTimeout()),
+                queueSizes(connections), config.indexDesign().variableValue(), underReplicated::execute, reconcile::lastReconciliation));
     }
 
     private static NodeWorkers nodeWorkers(TarantinoConfig config, Connections connections) {
         return new RegistryNodeWorkers(new WorkerRegistry(connections.database()), config.repair(), config.workerTimeout());
     }
 
-    /** The books to seed (SPEC §4.7): every book of the local mirror, or the ids of a workload file in its order. */
+    /** The list of workers and their assignment (SPEC §6.5), with alive by {@code TARANTINO_WORKER_TIMEOUT_SECONDS}. */
+    public static WorkerRoutes workerRoutes(TarantinoConfig config, Connections connections) {
+        return new WorkerRoutes(new MongoWorkers(connections.database(), config.workerTimeout()));
+    }
+
+    /** The books to seed (SPEC §4.7): none, every book of the local mirror, or the ids of a workload file in its order. */
     public static List<Integer> candidates(TarantinoConfig config) {
+        if (NO_CANDIDATES.equals(config.candidates())) {
+            return List.of();
+        }
         if (TarantinoConfig.MIRROR_CANDIDATES.equals(config.candidates())) {
             return new LocalMirror(config.mirror().orElseThrow()).bookIds();
         }
@@ -132,7 +145,7 @@ public final class ControlFactory {
     private static RequeueLostMessagesCommand requeueLostMessages(TarantinoConfig config, Connections connections) {
         return new RequeueLostMessagesCommand(queueSizes(connections),
                 new MongoLostMessages(connections.database(), config.requeue()), downloadQueue(connections),
-                indexQueue(connections), transitionLog(config), Clock.systemUTC());
+                indexQueue(connections), transitionLog(config), Clock.systemUTC(), config.requeue());
     }
 
     private static DeleteAbandonedPostingsCommand deleteAbandonedPostings(TarantinoConfig config, Connections connections) {

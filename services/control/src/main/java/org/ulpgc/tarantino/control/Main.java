@@ -9,6 +9,8 @@ import org.ulpgc.tarantino.common.operations.LeaderLog;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
+import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
+import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
 import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
 import org.ulpgc.tarantino.control.commands.LeaderPassCommand;
 import org.ulpgc.tarantino.control.commands.LeadershipCommand;
@@ -22,9 +24,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Starts {@code control} (SPEC §2.2, §2.4 and §5.3): its HTTP routes, the leader lease on the thread
- * {@code leadership}, and on the thread {@code reconciliation} the leader's seeding and reconciliation and the
- * datalake cleanup.
+ * Starts {@code control} (SPEC §2.2, §2.4 and §5.3): its HTTP routes, the status and the workers (SPEC §6.5), the
+ * leader lease on the thread {@code leadership}, and on the thread {@code reconciliation} the leader's seeding and
+ * reconciliation and the datalake cleanup.
  */
 public class Main {
 
@@ -37,7 +39,12 @@ public class Main {
         Connections connections = Connections.open(config);
         LeaderLease lease = ControlFactory.leaderLease(config, connections);
         ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections, lease::held);
-        Startup.start(config, connections, List.of(), ControlFactory.statusRoutes(config, connections, reconcile)::register);
+        ControlStatusRoutes status = ControlFactory.statusRoutes(config, connections, reconcile);
+        WorkerRoutes workers = ControlFactory.workerRoutes(config, connections);
+        Startup.start(config, connections, List.of(), app -> {
+            status.register(app);
+            workers.register(app);
+        });
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Startup.retry("create the leader lease", lease::create);
         List<Integer> candidates = ControlFactory.candidates(config);
