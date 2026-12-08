@@ -32,8 +32,8 @@ import java.util.stream.Stream;
  * the recovery time and the first answer of a restored worker, and from the log of the gateway of {@code n1}, which the
  * load goes through, its retries and the instant its routing left out every worker of the stopped nodes; and from the
  * transition lines of {@code logs/} and {@code held.json}, the takeover of held work, the return of the restored
- * workers to it and the stale answers. It refuses a
- * run without the compressed load, which only a load that stopped cleanly writes.
+ * workers to it and the stale answers; and from {@code health.csv}, the Consul state of each instance in each second.
+ * It refuses a run without the compressed load, which only a load that stopped cleanly writes.
  */
 public final class AvailabilityTool {
 
@@ -51,7 +51,7 @@ public final class AvailabilityTool {
     private static final int DONE = 0;
     private static final int REFUSED = 1;
     private static final int WRONG_USAGE = 2;
-    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries,stale_responses,query_ready,events";
+    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries,stale_responses,query_ready,consul_health,events";
     private static final String SEPARATOR = ",";
     private static final String LINE_END = "\n";
     private static final double MILLISECONDS_PER_SECOND = 1000;
@@ -98,7 +98,12 @@ public final class AvailabilityTool {
         Predicate<LoadRequest> retried = request -> gateway.map(log -> log.retried(request.requestId())).orElse(false);
         TimelineEvents events = TimelineEvents.of(logLines, transitions, held.map(WorkFigures::heldBookIds).orElse(Set.of()), fault, nodes);
         QueryReadySeconds queryReady = QueryReadySeconds.of(gateway, LOAD_GATEWAY, nodes);
-        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried, stale, queryReady, events);
+        ConsulHealthSeconds consulHealth = ConsulHealthSeconds.read(runDirectory);
+        if (consulHealth.isEmpty()) {
+            LOGGER.warn("{} has no poll in {}: the Consul state of every second stays empty", runDirectory, ConsulHealthSeconds.FILE);
+        }
+        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried, stale,
+                new SecondColumns(queryReady, consulHealth, events));
         LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
         return DONE;
     }
@@ -156,7 +161,7 @@ public final class AvailabilityTool {
     }
 
     private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault, Predicate<LoadRequest> retried,
-                                      Predicate<LoadRequest> stale, QueryReadySeconds queryReady, TimelineEvents events) {
+                                      Predicate<LoadRequest> stale, SecondColumns columns) {
         Stream<String> rows = seconds.stream().map(second -> Stream.of(second.second().toString(),
                         Period.of(second.second(), fault).value(),
                         String.valueOf(second.count(LoadRequest::answered)),
@@ -166,13 +171,17 @@ public final class AvailabilityTool {
                         String.valueOf(second.count(LoadRequest::incorrect)),
                         String.valueOf(second.count(retried)),
                         String.valueOf(second.count(stale)),
-                        queryReady.at(second.second()),
-                        events.of(second.second()))
+                        columns.queryReady().at(second.second()),
+                        columns.consulHealth().at(second.second()),
+                        columns.events().of(second.second()))
                 .collect(Collectors.joining(SEPARATOR)));
         try {
             Files.writeString(file, Stream.concat(Stream.of(TIMELINE_HEADER), rows).map(row -> row + LINE_END).collect(Collectors.joining()));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private record SecondColumns(QueryReadySeconds queryReady, ConsulHealthSeconds consulHealth, TimelineEvents events) {
     }
 }
