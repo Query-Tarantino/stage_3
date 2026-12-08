@@ -468,7 +468,7 @@ The rebuild (`index_state.rebuild.status`) only has `RUNNING`, written by `POST 
 | `WORKER_NOT_FOUND` | 404 | `PUT /control/workers/{worker_id}/roles` for a worker that never registered |
 | `NOT_DOWNLOADED` | 409 | `POST /index/update` for a book that is not downloaded |
 | `NOT_READY` | 503 | A search route on a worker whose role `query` is not active or not ready (§12.2) |
-| `DEPENDENCY_UNAVAILABLE` | 503 | Mongo or Hazelcast do not answer, the generation pointer does not exist yet, another worker did not acknowledge a document, or the gateway finds no instance (§6.6) |
+| `DEPENDENCY_UNAVAILABLE` | 503 | Mongo or Hazelcast do not answer, the generation pointer does not exist yet, another worker did not acknowledge a document, this node could not write a document to its datalake, or the gateway finds no instance (§6.6) |
 
 ### 4.6 Datalake and documents
 
