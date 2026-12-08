@@ -25,8 +25,10 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.BOOK_IDS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LOCATIONS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.POSTING_COUNT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.SHA256;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM_COUNT;
 
 /** What {@code bench integrity} reads from {@code book_states} and {@code batches_g<n>} (SPEC §4.3 and §8.5). */
 public final class MongoIntegrityReads {
@@ -35,6 +37,7 @@ public final class MongoIntegrityReads {
             Stream.of(BookStatus.DOWNLOADED, BookStatus.INDEXING, BookStatus.PUBLISHED).map(BookStatus::name).toList();
     private static final String FIELD = "$";
     private static final String TIMES = "times";
+    private static final String SIZE = "$size";
     private static final int ONCE = 1;
 
     private final MongoDatabase database;
@@ -83,6 +86,26 @@ public final class MongoIntegrityReads {
                 .filter(book -> !publishedBatches.get(book.getInteger(GENERATION)).contains(book.get(BATCH_ID)))
                 .map(book -> book.getInteger(ID))
                 .toList();
+    }
+
+    /** The ids of the {@code PUBLISHED} books, ascending. */
+    public List<Integer> publishedBooks() {
+        return ids(states.find(Filters.eq(STATUS, BookStatus.PUBLISHED.name())).projection(Projections.include(ID)).sort(Sorts.ascending(ID)));
+    }
+
+    /** The summed {@code term_count}, {@code posting_count} and books of the {@code PUBLISHED} batches of {@code generation}. */
+    public PublishedTotals publishedTotals(int generation) {
+        Document totals = batches(generation).aggregate(List.of(
+                Aggregates.match(Filters.eq(STATUS, BatchStatus.PUBLISHED.name())),
+                Aggregates.group(null,
+                        Accumulators.sum(TERM_COUNT, FIELD + TERM_COUNT),
+                        Accumulators.sum(POSTING_COUNT, FIELD + POSTING_COUNT),
+                        Accumulators.sum(BOOK_IDS, new Document(SIZE, FIELD + BOOK_IDS))))).first();
+        if (totals == null) {
+            return PublishedTotals.NONE;
+        }
+        return new PublishedTotals(totals.get(TERM_COUNT, Number.class).longValue(), totals.get(POSTING_COUNT, Number.class).longValue(),
+                totals.get(BOOK_IDS, Number.class).longValue());
     }
 
     private Set<Object> publishedBatchIds(int generation) {

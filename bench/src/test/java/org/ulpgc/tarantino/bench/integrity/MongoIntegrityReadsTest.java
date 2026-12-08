@@ -66,6 +66,21 @@ class MongoIntegrityReadsTest {
         assertEquals(List.of(13), reads.publishedWithoutPublishedBatch());
     }
 
+    @Test
+    void listsThePublishedBooks() {
+        assertEquals(List.of(11, 12, 13), reads.publishedBooks());
+    }
+
+    @Test
+    void addsUpTheCountsOfThePublishedBatchesOnly() {
+        assertEquals(new PublishedTotals(3000, 15000, 3), reads.publishedTotals(GENERATION));
+    }
+
+    @Test
+    void aGenerationWithoutPublishedBatchesHasNothing() {
+        assertEquals(PublishedTotals.NONE, reads.publishedTotals(GENERATION + 1));
+    }
+
     private static Document published(int bookId, ObjectId batchId) {
         return book(bookId, "PUBLISHED").append("locations", List.of("n1")).append("batch_id", batchId).append("generation", GENERATION);
     }
@@ -75,6 +90,7 @@ class MongoIntegrityReadsTest {
     }
 
     private static Document batch(ObjectId batchId, String status, List<Integer> bookIds) {
-        return new Document("_id", batchId).append("status", status).append("book_ids", bookIds);
+        return new Document("_id", batchId).append("status", status).append("book_ids", bookIds)
+                .append("term_count", 1000 * bookIds.size()).append("posting_count", 5000 * bookIds.size());
     }
 }
