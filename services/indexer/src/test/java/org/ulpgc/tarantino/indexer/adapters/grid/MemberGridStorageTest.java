@@ -53,7 +53,8 @@ class MemberGridStorageTest {
     }
 
     @Test
-    void eachMemberReportsItsShareOfTheEntriesThePartitionsAndTheMembers() {
+    void eachMemberReportsItsShareOfTheEntriesThePartitionsAndTheMembers() throws InterruptedException {
+        awaitEveryBackup();
         GridStorage first = new MemberGridStorage(members::first).read(GENERATION);
         GridStorage second = new MemberGridStorage(members::second).read(GENERATION);
 
@@ -68,7 +69,8 @@ class MemberGridStorageTest {
     }
 
     @Test
-    void reportsTheMemoryOfBothMapsAsTheirLocalStatsGiveIt() {
+    void reportsTheMemoryOfBothMapsAsTheirLocalStatsGiveIt() throws InterruptedException {
+        awaitEveryBackup();
         GridStorage first = new MemberGridStorage(members::first).read(GENERATION);
 
         assertEquals(Mebibytes.of(memoryCost(LocalMapStats::getOwnedEntryMemoryCost)), first.ownedCostMb());
@@ -95,6 +97,14 @@ class MemberGridStorageTest {
         assertEquals(List.of(0L, 0L, 0L, 0L), List.of(unwritten.entriesOwned(), unwritten.entriesBackup(),
                 unwritten.metadataOwned(), unwritten.metadataBackup()));
         assertEquals(objectsBefore, members.first().getDistributedObjects().size());
+    }
+
+    private void awaitEveryBackup() throws InterruptedException {
+        Instant deadline = Instant.now().plus(SAFE_WITHIN);
+        while (!members.first().getPartitionService().isClusterSafe() && Instant.now().isBefore(deadline)) {
+            Thread.sleep(POLL);
+        }
+        assertTrue(members.first().getPartitionService().isClusterSafe());
     }
 
     private long memoryCost(ToLongFunction<LocalMapStats> cost) {
