@@ -13,16 +13,20 @@ import org.ulpgc.tarantino.control.ports.PlacementOrder;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * Step 8 of the reconciliation (SPEC §5.3): each book on fewer than {@code min(TARANTINO_DOCUMENT_REPLICAS, nodes not
  * gone)} nodes not gone, at most 200 per pass, is copied by a worker of a node that holds it to the first node without
  * it in the order of §4.6, and “Add a location” records the copy. A target whose node has no alive worker answers
- * {@code 400}, and the next node of the order is tried. A pass stops starting copies once {@code budget} has gone by, so
- * the steps before it run again within {@code TARANTINO_RECONCILE_SECONDS} plus one copy, and the next pass goes on.
+ * {@code 400}, and the next node of the order is tried. A holder that cannot serve a copy is not asked again in the same
+ * pass, so a worker that heartbeats but hangs costs one timeout per pass, not one per book. A pass stops starting copies
+ * once {@code budget} has gone by, so the steps before it run again within {@code TARANTINO_RECONCILE_SECONDS} plus one
+ * book, and the next pass goes on.
  */
 public class RepairDocumentsCommand {
 
@@ -57,22 +61,25 @@ public class RepairDocumentsCommand {
         Instant deadline = clock.instant().plus(budget);
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
+        Set<WorkerAddress> unavailableHolders = new HashSet<>();
         copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
                 .stream()
                 .takeWhile(book -> clock.instant().isBefore(deadline))
-                .forEach(book -> repair(book, nodes, aliveByNode));
+                .forEach(book -> repair(book, nodes, aliveByNode, unavailableHolders));
     }
 
-    private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode) {
+    private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode,
+                        Set<WorkerAddress> unavailableHolders) {
         List<WorkerAddress> holders = book.locations().stream()
                 .filter(nodes::contains)
                 .flatMap(node -> aliveByNode.getOrDefault(node, List.of()).stream().limit(1))
+                .filter(holder -> !unavailableHolders.contains(holder))
                 .toList();
         List<String> targets = placement.order(book.bookId(), nodes).stream()
                 .filter(node -> !book.locations().contains(node))
                 .toList();
         for (String target : targets) {
-            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target);
+            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target, unavailableHolders);
             if (outcome == ReplicationOutcome.COPIED) {
                 record(book, target);
                 return;
@@ -83,11 +90,15 @@ public class RepairDocumentsCommand {
         }
     }
 
-    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target) {
+    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target,
+                                               Set<WorkerAddress> unavailableHolders) {
         for (WorkerAddress holder : holders) {
             ReplicationOutcome outcome = replicator.replicate(holder, bookId, target);
             if (outcome == ReplicationOutcome.COPIED || outcome == ReplicationOutcome.TARGET_WITHOUT_WORKER) {
                 return outcome;
+            }
+            if (outcome == ReplicationOutcome.UNAVAILABLE) {
+                unavailableHolders.add(holder);
             }
         }
         return ReplicationOutcome.UNAVAILABLE;
