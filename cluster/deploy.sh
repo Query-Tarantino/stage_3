@@ -86,7 +86,7 @@ plan_shared() {
     local servers=("${NODES[@]:0:SERVER_COUNT}") first second
     first=$(addresses "${NODES[@]}" | with_port "$HAZELCAST_PORT")
     second=$(addresses "${NODES[@]:0:SECOND_WORKER_NODES}" | with_port "$SECOND_HAZELCAST_PORT")
-    SHARED[COMPOSE_FILE]=stage_3/cluster/compose.node.yml
+    SHARED[COMPOSE_FILE]=$NODE_CLONE/cluster/compose.node.yml
     SHARED[COMPOSE_PROJECT_NAME]=tarantino
     SHARED[IMAGE_TAG]=$(repository_commit "$PWD")
     SHARED[TARANTINO_HAZELCAST]=$first,$second

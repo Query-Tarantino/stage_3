@@ -7,6 +7,7 @@ readonly CORPUS_IMAGE=${IMAGE_PREFIX}tarantino-corpus
 readonly CORPUS_CHECKSUMS=workload/corpus.sha256
 readonly CORPUS_TAG_LENGTH=12
 readonly NODE_DIRECTORY=tarantino
+readonly NODE_CLONE=stage_3
 readonly NODE_ENV=node.env
 readonly INVENTORY=cluster/inventory.env
 readonly RESOURCES=cluster/resources.env
