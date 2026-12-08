@@ -5,11 +5,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 readonly WRONG_USAGE=2
 readonly RUNS_PER_ROW=5
-readonly ROWS=("05 crawler:after-dequeue" "06 indexer:after-dequeue")
+readonly ROWS=(05-crawler-after-dequeue 06-indexer-after-dequeue)
+readonly RUNS_DIR=benchmarks/runs
 readonly STAGE_2_RUN=20261106-073911-recovery-delay-c1376c7
 
 fail_usage() {
-    echo "Usage: $0 <transactional|plain> --dry-run" >&2
+    echo "Usage: $0 <transactional|plain> [--dry-run]" >&2
     exit "$WRONG_USAGE"
 }
 
@@ -40,20 +41,38 @@ print_plan() {
     for (( repetition = 1; repetition <= RUNS_PER_ROW; repetition++ )); do
         for row in "${ROWS[@]}"; do
             number=$((number + 1))
-            echo "Run $number: row ${row% *} of SPEC 8.2, TARANTINO_CRASH_AT=${row#* }, repetition $repetition"
+            echo "Run $number: scripts/recovery/$row.sh, row ${row%%-*} of SPEC 8.2, repetition $repetition"
         done
     done
-    echo "Then: bench recovery-delay over the $number runs into recovery-delay.csv, with the median requeue_delay and reclaim_delay per row and take"
+    echo "Then: scripts/bench/recovery-delay.sh over these $number runs and those of the other take, into recovery-delay.csv, with the median requeue_delay and reclaim_delay per row and take"
+}
+
+run_rows() {
+    local take=$1 repetition row opened failures=0
+    local -a run_dirs=()
+    for (( repetition = 1; repetition <= RUNS_PER_ROW; repetition++ )); do
+        for row in "${ROWS[@]}"; do
+            opened=$(TARANTINO_QUEUE_TAKE=$take TARANTINO_INDEX_DESIGN=local "scripts/recovery/$row.sh" < /dev/null \
+                | tee /dev/stderr | sed -n 's/^Opened run \([^ ]*\) .*/\1/p') || failures=$((failures + 1))
+            if [[ -n $opened ]]; then
+                run_dirs+=("$RUNS_DIR/$opened")
+            fi
+        done
+    done
+    echo "Runs of take $take, $failures of them failed bench recovery: ${run_dirs[*]}"
 }
 
 main() {
-    if (( $# != 2 )) || [[ $2 != --dry-run ]]; then
+    if (( $# < 1 || $# > 2 )) || [[ $# == 2 && $2 != --dry-run ]]; then
         fail_usage
     fi
     case $1 in
         transactional | plain) print_plan "$1" ;;
         *) fail_usage ;;
     esac
+    if (( $# == 1 )); then
+        run_rows "$1"
+    fi
 }
 
 main "$@"
