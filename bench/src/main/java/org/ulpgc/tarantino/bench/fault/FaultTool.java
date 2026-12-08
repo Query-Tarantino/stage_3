@@ -15,13 +15,15 @@ import java.util.Set;
 /**
  * {@code bench fault <run dir> start <scenario> <design> <configuration> <failure kind> <within tolerance> <node>…}
  * and {@code bench fault <run dir> failed|restored|recovered} (SPEC §9): writes {@code fault.json} at step 1 of a fault
- * run, then each instant of §8.4 once, in order, so a result is never overwritten.
+ * run, then each instant of §8.4 once, in order, so a result is never overwritten. {@code recovered} polls the declared
+ * recovery condition and writes the first instant it held, or leaves {@code recovered_at} {@code null} and fails.
  */
 public final class FaultTool {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FaultTool.class);
     private static final int DONE = 0;
     private static final int REFUSED = 1;
+    private static final int NOT_RECOVERED = 1;
     private static final int WRONG_USAGE = 2;
     private static final String START = "start";
     private static final int START_ARGUMENTS = 8;
@@ -36,10 +38,11 @@ public final class FaultTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, Clock.systemUTC());
+        Clock clock = Clock.systemUTC();
+        return run(args, clock, new ClusterRecovery(System.getenv(), clock));
     }
 
-    static int run(List<String> args, Clock clock) {
+    static int run(List<String> args, Clock clock, Recovery recovery) {
         if (args.size() < INSTANT_ARGUMENTS) {
             return wrongUsage();
         }
@@ -52,7 +55,7 @@ public final class FaultTool {
         if (args.size() != INSTANT_ARGUMENTS || instant.isEmpty()) {
             return wrongUsage();
         }
-        return reach(runDirectory, instant.get(), clock.instant());
+        return reach(runDirectory, instant.get(), clock, recovery);
     }
 
     private static int start(Path runDirectory, List<String> args) {
@@ -70,7 +73,7 @@ public final class FaultTool {
         return DONE;
     }
 
-    private static int reach(Path runDirectory, FaultInstant instant, Instant now) {
+    private static int reach(Path runDirectory, FaultInstant instant, Clock clock, Recovery recovery) {
         FaultRun run = FaultRun.read(runDirectory);
         Optional<Instant> earlier = instant.in(run);
         if (earlier.isPresent()) {
@@ -81,8 +84,15 @@ public final class FaultTool {
             LOGGER.error("{} of {} comes after an instant it does not have yet", instant.value(), runDirectory);
             return REFUSED;
         }
-        instant.reach(run, now).writeTo(runDirectory);
-        LOGGER.info("{} at {}", instant.value(), now);
+        Optional<Instant> reachedAt = instant == FaultInstant.RECOVERED
+                ? recovery.waitFrom(runDirectory, run.restoredAt())
+                : Optional.of(clock.instant());
+        if (reachedAt.isEmpty()) {
+            LOGGER.error("{} never reached its recovery condition: recovered_at stays null", runDirectory);
+            return NOT_RECOVERED;
+        }
+        instant.reach(run, reachedAt.get()).writeTo(runDirectory);
+        LOGGER.info("{} at {}", instant.value(), reachedAt.get());
         return DONE;
     }
 

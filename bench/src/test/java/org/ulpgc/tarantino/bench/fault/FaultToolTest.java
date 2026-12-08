@@ -8,9 +8,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class FaultToolTest {
 
@@ -46,6 +48,17 @@ class FaultToolTest {
     }
 
     @Test
+    void leavesTheRecoveryInstantEmptyWhenTheConditionNeverHeld() {
+        fault(FAILED_AT, "start", "F2-two-nodes", "grid", "W4", "stop", "no", "n3", "n4");
+        fault(FAILED_AT, "failed");
+        fault(RESTORED_AT, "restored");
+
+        assertEquals(1, fault(RECOVERED_AT, (runDirectory, restoredAt) -> Optional.empty(), "recovered"));
+
+        assertNull(FaultRun.read(run).recoveredAt());
+    }
+
+    @Test
     void refusesAnUnknownDesignOrFailureKind() {
         assertEquals(2, fault(FAILED_AT, "start", "F1-one-node", "hazelcast", "W4", "stop", "yes", "n3"));
         assertEquals(2, fault(FAILED_AT, "start", "F1-one-node", "local", "W4", "crash", "yes", "n3"));
@@ -53,6 +66,10 @@ class FaultToolTest {
     }
 
     private int fault(Instant now, String... args) {
-        return FaultTool.run(Stream.concat(Stream.of(run.toString()), Stream.of(args)).toList(), Clock.fixed(now, ZoneOffset.UTC));
+        return fault(now, (runDirectory, restoredAt) -> Optional.of(now), args);
+    }
+
+    private int fault(Instant now, Recovery recovery, String... args) {
+        return FaultTool.run(Stream.concat(Stream.of(run.toString()), Stream.of(args)).toList(), Clock.fixed(now, ZoneOffset.UTC), recovery);
     }
 }
