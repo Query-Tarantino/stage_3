@@ -1237,7 +1237,7 @@ The report gives every step with its runs, says which one decided, where the cho
 | `runs.txt` | `campaign` only: each step, its exit code and its run folders |
 | `log.txt` | Full command output, with the hypotheses or the expected behaviour printed before the first measurement |
 
-A node's clock offset is measured by asking `GET /internal/time` of a worker or of `control` on that node five times and keeping the answer with the shortest round trip: the node's clock minus the midpoint of that round trip on the operator machine. Any figure that subtracts instants of two machines says so, with the offsets of its run.
+A node's clock offset is measured by asking `GET /internal/time` of a worker or of `control` on that node five times and keeping the answer with the shortest round trip: the node's clock minus the midpoint of that round trip on the operator machine. A shift uses the offset measured at the start of the run, and the one at the end only for a node without the first; offsets are never interpolated, and the end one shows the drift. Any figure that subtracts instants of two machines says so, with the offsets of its run.
 
 **The campaign.** `scripts/bench/all.sh` runs everything in four blocks, each also on its own with `--only <block>`, and writes `runs.txt` with each step, its exit code and its run folders. It refuses to start unless the session was started at the checked-out commit, that commit is on `origin/dev`, the tree is clean outside `benchmarks/runs/`, every node answers over SSH with that commit's images loaded and its mirror checked, and the operator machine exports no `TARANTINO_*` variable that a process would read. `--dry-run` prints the steps without running anything.
 
