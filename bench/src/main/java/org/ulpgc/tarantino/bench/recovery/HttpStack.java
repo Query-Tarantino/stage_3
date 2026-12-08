@@ -21,9 +21,9 @@ import java.util.Map;
 public class HttpStack implements Stack {
 
     static final String PUBLIC_URL = "TARANTINO_PUBLIC_URL";
-    static final String OPERATIONAL_URL = "TARANTINO_OPERATIONAL_URL";
+    public static final String OPERATIONAL_URL = "TARANTINO_OPERATIONAL_URL";
     static final String DEFAULT_PUBLIC_URL = "http://localhost:8080";
-    static final String DEFAULT_OPERATIONAL_URL = "http://localhost:8081";
+    public static final String DEFAULT_OPERATIONAL_URL = "http://localhost:8081";
 
     private static final Duration CLIENT_TIMEOUT = Duration.ofSeconds(5);
 
@@ -37,8 +37,17 @@ public class HttpStack implements Stack {
     }
 
     public static HttpStack of(Map<String, String> environment) {
-        return new HttpStack(environment.getOrDefault(PUBLIC_URL, DEFAULT_PUBLIC_URL),
-                environment.getOrDefault(OPERATIONAL_URL, DEFAULT_OPERATIONAL_URL));
+        return new HttpStack(publicUrl(environment), operationalUrl(environment));
+    }
+
+    /** The public port of the gateway {@code bench} searches through, from {@code TARANTINO_PUBLIC_URL} (SPEC §4.7). */
+    public static String publicUrl(Map<String, String> environment) {
+        return environment.getOrDefault(PUBLIC_URL, DEFAULT_PUBLIC_URL);
+    }
+
+    /** The operations port of the gateway {@code bench} asks, from {@code TARANTINO_OPERATIONAL_URL} (SPEC §4.7). */
+    public static String operationalUrl(Map<String, String> environment) {
+        return environment.getOrDefault(OPERATIONAL_URL, DEFAULT_OPERATIONAL_URL);
     }
 
     @Override

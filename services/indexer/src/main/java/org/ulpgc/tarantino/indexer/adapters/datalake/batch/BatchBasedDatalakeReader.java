@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.indexer.adapters.datalake.batch;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.datalake.DatalakePaths;
 import org.ulpgc.tarantino.indexer.adapters.datalake.BookFiles;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
 
 import java.nio.file.Path;
 import java.util.Optional;

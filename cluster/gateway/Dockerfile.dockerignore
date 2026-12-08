@@ -1,0 +1,10 @@
+*
+!cluster
+cluster/*
+!cluster/gateway
+cluster/gateway/*
+!cluster/gateway/nginx.conf
+!cluster/gateway/upstreams.ctmpl
+!cluster/gateway/consul-template.hcl
+!cluster/gateway/reload.sh
+!cluster/gateway/entrypoint.sh

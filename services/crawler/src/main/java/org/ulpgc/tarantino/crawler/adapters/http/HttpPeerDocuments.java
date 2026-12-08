@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.crawler.adapters.http;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.PeerDocuments;
 

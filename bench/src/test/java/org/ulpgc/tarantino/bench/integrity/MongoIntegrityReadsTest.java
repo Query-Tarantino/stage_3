@@ -11,6 +11,7 @@ import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -64,6 +65,17 @@ class MongoIntegrityReadsTest {
     @Test
     void findsAPublishedBookWhoseBatchIsNotPublished() {
         assertEquals(List.of(13), reads.publishedWithoutPublishedBatch());
+    }
+
+    @Test
+    void readsTheStatusOfEachBookThatHasOne() {
+        assertEquals(Map.of(11, "PUBLISHED", 15, "QUEUED"), reads.statusesOf(List.of(11, 15, 99)));
+    }
+
+    @Test
+    void readsTheBooksOfEachBatchFoundByItsHexadecimalId() {
+        assertEquals(Map.of(FIRST_BATCH.toHexString(), List.of(11, 12)),
+                reads.bookIdsOfBatches(GENERATION, List.of(FIRST_BATCH.toHexString(), new ObjectId().toHexString(), "not-an-object-id")));
     }
 
     @Test

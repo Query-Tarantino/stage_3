@@ -1,9 +1,9 @@
 package org.ulpgc.tarantino.crawler.commands;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.datalake.Placement;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
 import org.ulpgc.tarantino.common.operations.ReplicaLog;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
 import org.ulpgc.tarantino.crawler.model.book.NodeCopy;
 import org.ulpgc.tarantino.crawler.ports.AliveWorkers;
 import org.ulpgc.tarantino.crawler.ports.PeerDocuments;

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.worker;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.mongodb.client.MongoCollection;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterEach;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
@@ -116,6 +118,20 @@ class WorkerTest {
         assertTrue(within(() -> List.of("crawler", "indexer").equals(activeRoles())));
     }
 
+    @Test
+    void answersWhatItHoldsOnItsPlacementRoute() throws Exception {
+        int port = freePort();
+        worker = Worker.start(config(port));
+
+        JsonNode placement = placement(port);
+
+        assertEquals(List.of("n1-w1", "n1", "local"), List.of(placement.get("worker_id").asText(),
+                placement.get("node").asText(), placement.get("design").asText()));
+        assertTrue(placement.get("heap_used_mb").asDouble() > 0);
+        assertTrue(placement.get("grid").isNull());
+        assertEquals(List.of("0", "0"), List.of(placement.get("documents").toString(), placement.get("document_bytes").toString()));
+    }
+
     private void assign(List<String> roles, int number) {
         workers().updateOne(new Document(MongoFields.ID, "n1-w1"), new Document("$set",
                 new Document(MongoFields.ROLES_ASSIGNED, roles).append(MongoFields.ASSIGNMENT, number)));
@@ -161,6 +177,16 @@ class WorkerTest {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(HttpRequest.newBuilder(URI.create("http://" + LOOPBACK + ":" + port + "/health")).build(),
                     HttpResponse.BodyHandlers.discarding()).statusCode();
+        }
+    }
+
+    private static JsonNode placement(int port) throws IOException, InterruptedException {
+        URI route = URI.create("http://" + LOOPBACK + ":" + port + PlacementRoutes.PATH + "?" + PlacementRoutes.GC + "=true");
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> answer = client.send(HttpRequest.newBuilder(route).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, answer.statusCode());
+            return TarantinoJson.mapper().readTree(answer.body());
         }
     }
 
