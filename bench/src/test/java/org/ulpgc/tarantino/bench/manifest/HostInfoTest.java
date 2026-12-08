@@ -32,7 +32,7 @@ class HostInfoTest {
                  Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
                 12
                 16084984
-                  502468108288 401227632640
+                490691512 391823860
                 Ubuntu 24.04.2 LTS 6.8.0-51-generic x86_64
                 """;
 

@@ -21,7 +21,7 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
             "grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2-",
             "nproc",
             "awk '/^MemTotal:/ {print $2}' /proc/meminfo",
-            "df -B1 --output=size,avail \"$(docker info --format '{{.DockerRootDir}}')\" | tail -n 1",
+            "df -Pk \"$(docker info --format '{{.DockerRootDir}}')\" | awk 'NR == 2 {print $2, $4}'",
             ". /etc/os-release && echo \"$PRETTY_NAME $(uname -r) $(uname -m)\""));
     static final List<String> WINDOWS_CPU = List.of("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor).Name");
     static final List<String> MAC_CPU = List.of("sysctl", "-n", "machdep.cpu.brand_string");
@@ -32,7 +32,7 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
     private static final long BYTES_PER_KIB = 1024;
     private static final String SPACES = "\\s+";
 
-    private enum NodeLine { CPU, CORES, MEMORY_KIB, DOCKER_DISK, OPERATING_SYSTEM }
+    private enum NodeLine { CPU, CORES, MEMORY_KIB, DOCKER_DISK_KIB, OPERATING_SYSTEM }
 
     public static HostInfo of(CommandRunner runner, Path runsDirectory) {
         FileStore disk = fileStore(runsDirectory);
@@ -48,10 +48,11 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
         if (lines.size() != NodeLine.values().length) {
             throw new IllegalStateException("A node described its hardware in " + lines.size() + " lines: " + lines);
         }
-        String[] disk = lines.get(NodeLine.DOCKER_DISK.ordinal()).split(SPACES);
+        String[] diskKib = lines.get(NodeLine.DOCKER_DISK_KIB.ordinal()).split(SPACES);
         return new HostInfo(lines.get(NodeLine.CPU.ordinal()), Integer.parseInt(lines.get(NodeLine.CORES.ordinal())),
-                Long.parseLong(lines.get(NodeLine.MEMORY_KIB.ordinal())) * BYTES_PER_KIB, Long.parseLong(disk[0]),
-                Long.parseLong(disk[1]), lines.get(NodeLine.OPERATING_SYSTEM.ordinal()));
+                Long.parseLong(lines.get(NodeLine.MEMORY_KIB.ordinal())) * BYTES_PER_KIB,
+                Long.parseLong(diskKib[0]) * BYTES_PER_KIB, Long.parseLong(diskKib[1]) * BYTES_PER_KIB,
+                lines.get(NodeLine.OPERATING_SYSTEM.ordinal()));
     }
 
     private static String cpu(CommandRunner runner) {
