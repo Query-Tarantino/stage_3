@@ -23,6 +23,7 @@ import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
 import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
+import org.ulpgc.tarantino.bench.trial.ReadyTool;
 
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,7 @@ public final class Bench {
             Map.entry("recovery-chart", ChartsTool::recovery),
             Map.entry("recovery-delay", RecoveryDelayTool::run),
             Map.entry("record", RecordTool::run),
+            Map.entry("ready", ReadyTool::run),
             Map.entry("held", HeldTool::run),
             Map.entry("role-rotation", RoleRotationTool::run),
             Map.entry("network", NetworkTool::survey),
