@@ -4,6 +4,7 @@ import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Indexes;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -20,6 +21,7 @@ import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
 import org.ulpgc.tarantino.common.mongo.UpdatePipelines;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
+import org.ulpgc.tarantino.indexer.model.batch.BatchCounts;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -40,14 +42,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MongoBatchStoreTest {
 
     private static final Duration LEASE = Duration.ofSeconds(60);
+    /** Older than any {@code $$NOW}, whatever the skew between this clock and the Mongo container's. */
+    private static final Date ENQUEUED_LONG_AGO = Date.from(Instant.parse("2026-01-01T00:00:00Z"));
     private static final List<Integer> BOOKS = IntStream.rangeClosed(1, 20).boxed().toList();
+    private static final BatchCounts COUNTS = new BatchCounts(2_809, 18_204);
     private static final String UNIQUE = "unique";
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
 
     @Test
-    void opensAWritingBatchWithALeaseAndTheIndexesOfItsGeneration() {
+    void opensAWritingBatchWithALeaseAndOnlyTheIndexOfItsGenerationsBatches() {
         Batch batch = store(LEASE).open(1);
 
         Document document = batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
@@ -56,20 +61,24 @@ class MongoBatchStoreTest {
         assertEquals("indexer-test", document.getString(MongoFields.OWNER));
         assertEquals(List.of(), document.getList(MongoFields.BOOK_IDS, Integer.class));
         assertTrue(document.getDate(MongoFields.LEASE_UNTIL).after(new Date()));
-        assertTrue(database().getCollection(MongoCollections.postings(1)).listIndexes().into(new ArrayList<>()).size() > 1);
+        assertFalse(document.containsKey(MongoFields.TERM_COUNT));
+        assertFalse(document.containsKey(MongoFields.POSTING_COUNT));
+        assertEquals(2, batches().listIndexes().into(new ArrayList<>()).size());
+        assertFalse(database().listCollectionNames().into(new ArrayList<>()).contains(MongoCollections.postings(1)));
     }
 
     @Test
-    void ensuresTheIndexesOfAGenerationAgainWhenTheFirstAttemptFailed() {
-        MongoCollection<Document> postings = database().getCollection(MongoCollections.postings(1));
-        postings.createIndex(Indexes.ascending(MongoFields.TERM, MongoFields.BATCH_ID));
+    void ensuresTheIndexOfAGenerationsBatchesAgainWhenTheFirstAttemptFailed() {
+        batches().createIndex(Indexes.ascending(MongoFields.STATUS, MongoFields.LEASE_UNTIL), new IndexOptions().unique(true));
         MongoBatchStore store = store(LEASE);
         assertThrows(MongoException.class, () -> store.open(1));
-        postings.dropIndexes();
+        batches().dropIndexes();
 
         store.open(1);
 
-        assertTrue(postings.listIndexes().into(new ArrayList<>()).stream().anyMatch(index -> index.getBoolean(UNIQUE, false)));
+        List<Document> indexes = batches().listIndexes().into(new ArrayList<>());
+        assertEquals(2, indexes.size());
+        assertTrue(indexes.stream().noneMatch(index -> index.getBoolean(UNIQUE, false)));
     }
 
     @Test
@@ -119,38 +128,37 @@ class MongoBatchStoreTest {
     }
 
     @Test
-    void releasesAnUnreadableBookAsUnavailableAndOnlyWhileItIsInTheBatch() throws InterruptedException {
+    void releasesAnUnreadableBookAsUnavailableAndOnlyWhileItIsInTheBatch() {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         Batch batch = store.open(1);
         store.claim(batch, List.of(1342));
-
-        Date enqueuedBefore = state(1342).getDate(MongoFields.ENQUEUED_AT);
-        Thread.sleep(Duration.ofMillis(5));
 
         assertTrue(store.releaseUnreadable(batch, 1342));
         assertFalse(store.releaseUnreadable(batch, 1342));
 
         assertEquals(BookErrorCode.DOCUMENT_UNAVAILABLE.name(), state(1342).getString(MongoFields.LAST_ERROR));
         assertEquals(BookStatus.DOWNLOADED.name(), state(1342).getString(MongoFields.STATUS));
-        assertTrue(state(1342).getDate(MongoFields.ENQUEUED_AT).after(enqueuedBefore));
+        assertTrue(state(1342).getDate(MongoFields.ENQUEUED_AT).after(ENQUEUED_LONG_AGO));
     }
 
     @Test
-    void onlyOneOfTwoPublicationsAtOnceMatchesAndBothMarkTheSameBooks() throws Exception {
+    void onlyOneOfTwoPublicationsAtOnceMatchesWithItsCountsAndBothMarkTheSameBooks() throws Exception {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         downloaded(84);
         Batch batch = store.open(1);
         List<Integer> claimed = store.claim(batch, List.of(1342, 84));
 
-        List<Optional<Instant>> published = TwoAtOnce.call(() -> store.publish(batch, claimed));
+        List<Optional<Instant>> published = TwoAtOnce.call(() -> store.publish(batch, claimed, COUNTS));
         claimed.forEach(bookId -> store.markPublished(batch, bookId));
 
         assertEquals(1, published.stream().filter(Optional::isPresent).count());
         Document document = batches().find(Filters.eq(MongoFields.ID, new ObjectId(batch.batchId()))).first();
         assertEquals(BatchStatus.PUBLISHED.name(), document.getString(MongoFields.STATUS));
         assertEquals(List.of(84, 1342), document.getList(MongoFields.BOOK_IDS, Integer.class));
+        assertEquals(COUNTS.termCount(), document.getInteger(MongoFields.TERM_COUNT));
+        assertEquals(COUNTS.postingCount(), document.getInteger(MongoFields.POSTING_COUNT));
         assertFalse(document.containsKey(MongoFields.LEASE_UNTIL));
         assertEquals(BookStatus.PUBLISHED.name(), state(1342).getString(MongoFields.STATUS));
         assertEquals(BookStatus.PUBLISHED.name(), state(84).getString(MongoFields.STATUS));
@@ -161,7 +169,7 @@ class MongoBatchStoreTest {
         MongoBatchStore store = store(LEASE);
         downloaded(1342);
         Batch batch = store.open(1);
-        store.publish(batch, store.claim(batch, List.of(1342)));
+        store.publish(batch, store.claim(batch, List.of(1342)), COUNTS);
         states().updateOne(Filters.eq(MongoFields.ID, 1342),
                 UpdatePipelines.set(new Document(MongoFields.STATUS, BookStatus.PUBLISHED.name())));
 
@@ -176,7 +184,7 @@ class MongoBatchStoreTest {
         store.claim(batch, List.of(1342));
         Thread.sleep(50);
 
-        assertEquals(Optional.empty(), store.publish(batch, List.of(1342)));
+        assertEquals(Optional.empty(), store.publish(batch, List.of(1342), COUNTS));
     }
 
     @Test
@@ -216,7 +224,7 @@ class MongoBatchStoreTest {
         AtomicInteger claimants = new AtomicInteger();
 
         List<BatchStatus> winners = TwoAtOnce.call(() -> claimants.getAndIncrement() == 0
-                        ? matched(store.publish(batch, List.of(1342)).isPresent(), BatchStatus.PUBLISHED)
+                        ? matched(store.publish(batch, List.of(1342), COUNTS).isPresent(), BatchStatus.PUBLISHED)
                         : matched(abandonAsControlDoes(batch), BatchStatus.ABANDONED))
                 .stream().flatMap(Optional::stream).toList();
 
@@ -257,7 +265,8 @@ class MongoBatchStoreTest {
 
     private void downloaded(int bookId) {
         states().insertOne(new Document(MongoFields.ID, bookId).append(MongoFields.STATUS, BookStatus.DOWNLOADED.name())
-                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, new Date()).append(MongoFields.UPDATED_AT, new Date()));
+                .append(MongoFields.ATTEMPTS, 1).append(MongoFields.ENQUEUED_AT, ENQUEUED_LONG_AGO)
+                .append(MongoFields.UPDATED_AT, new Date()));
     }
 
     private Document state(int bookId) {

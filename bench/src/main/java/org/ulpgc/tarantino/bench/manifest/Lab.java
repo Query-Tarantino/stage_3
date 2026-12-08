@@ -43,8 +43,8 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
                         HttpClusterApi.of(HttpStack.operationalUrl(environment)), Clock.systemUTC(), environment));
     }
 
-    LabSession session() {
-        return LabSession.read(sessionEnv, inventory);
+    LabSession session(String experiment, String runId) {
+        return LabSession.read(sessionEnv, inventory, experiment, runId);
     }
 
     /** Every node of the inventory, with its lab interface, its workers and its clock offset at the start of the run. */

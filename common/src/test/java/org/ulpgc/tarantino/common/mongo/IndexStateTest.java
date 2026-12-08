@@ -15,6 +15,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IndexStateTest {
 
@@ -107,6 +108,39 @@ class IndexStateTest {
 
         pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.REBUILD), Updates.set(MongoFields.STATUS, RebuildStatus.DONE.name()));
         assertEquals(1, state.writeGeneration());
+    }
+
+    @Test
+    void opensARebuildOfTheGenerationAfterTheCurrentOne() {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+
+        assertEquals(2, state.openRebuild());
+
+        Document opened = pointers().find(Filters.eq(MongoFields.ID, MongoCollections.REBUILD)).first();
+        assertEquals(RebuildStatus.RUNNING.name(), opened.getString(MongoFields.STATUS));
+        assertNotNull(opened.getDate(MongoFields.REQUESTED_AT));
+        assertTrue(opened.containsKey(MongoFields.SWITCHED_AT) && opened.get(MongoFields.SWITCHED_AT) == null);
+    }
+
+    @Test
+    void twoOpeningAtOnceLeaveOneRebuildAndBothGetItsTarget() throws Exception {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+
+        List<Integer> targets = TwoAtOnce.call(state::openRebuild);
+
+        assertEquals(List.of(2, 2), targets);
+        assertEquals(1, pointers().countDocuments(Filters.eq(MongoFields.ID, MongoCollections.REBUILD)));
+    }
+
+    @Test
+    void opensTheGenerationAfterTheLastTargetOnceThatRebuildIsDone() {
+        IndexState state = new IndexState(MongoDatabases.database(mongo.uri()));
+        state.createPointer(IndexDesign.GRID);
+        pointers().insertOne(rebuild(RebuildStatus.DONE));
+
+        assertEquals(3, state.openRebuild());
     }
 
     private static Document rebuild(RebuildStatus status) {
