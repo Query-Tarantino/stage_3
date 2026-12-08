@@ -42,8 +42,8 @@ public final class RecoveryTool {
     private static final Pattern POSITIVE = Pattern.compile("[1-9]\\d{0,8}");
     private static final int WAIT_ARGUMENTS = 3;
     private static final Pattern RECOVERY_EXPERIMENT = Pattern.compile("recovery-\\d{2}-(?:[a-z][a-z-]*-)?r\\d+");
-    private static final String ZOMBIE_INDEXER_SCRIPT = "10";
-    private static final String QUERY_REPLICA_SCRIPT = "14";
+    private static final String ZOMBIE_WORKER_SCRIPT = "10";
+    private static final String QUERY_WORKER_SCRIPT = "13";
     private static final String RECOVERY_SECONDS = "recovery_seconds";
     private static final String SECONDS = "s";
 
@@ -114,7 +114,7 @@ public final class RecoveryTool {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
         Stack stack = gateway();
         List<String> queries = queries(config.workload().resolve("queries.txt"));
-        Optional<Instant> abandonedPostingsGoneBy = script.equals(ZOMBIE_INDEXER_SCRIPT) ? Optional.of(failedAt.plus(config.gc())) : Optional.empty();
+        Optional<Instant> abandonedPostingsGoneBy = script.equals(ZOMBIE_WORKER_SCRIPT) ? Optional.of(failedAt.plus(config.gc())) : Optional.empty();
         RecoveryPass pass = new RecoveryPass(stack, new MongoRecoveryReads(MongoDatabases.database(config.mongoUri())),
                 new Tokenizer(new FileStopwordsLoader(config.workload().resolve("stopwords.txt")).stopwords()),
                 Clock.systemUTC(), abandonedPostingsGoneBy);
@@ -129,7 +129,7 @@ public final class RecoveryTool {
     }
 
     private static boolean searchesKeptAnswering(String script, Stack stack, List<String> queries) {
-        if (!script.equals(QUERY_REPLICA_SCRIPT)) {
+        if (!script.equals(QUERY_WORKER_SCRIPT)) {
             return true;
         }
         Optional<String> failure = new ContinuousSearch(stack, queries, Clock.systemUTC(), Pause.ofThread()).failure();

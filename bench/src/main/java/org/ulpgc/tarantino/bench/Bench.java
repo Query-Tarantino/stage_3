@@ -20,11 +20,13 @@ import org.ulpgc.tarantino.bench.jmh.JmhCsvConverter;
 import org.ulpgc.tarantino.bench.load.SearchLatencyTool;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
+import org.ulpgc.tarantino.bench.matrix.MatrixTool;
 import org.ulpgc.tarantino.bench.network.NetworkTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryDelayTool;
 import org.ulpgc.tarantino.bench.recovery.RecoveryTool;
 import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
+import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 
 import java.util.List;
@@ -70,6 +72,8 @@ public final class Bench {
             Map.entry("record", RecordTool::run),
             Map.entry("held", HeldTool::run),
             Map.entry("integrity", IntegrityTool::run),
+            Map.entry("matrix", MatrixTool::run),
+            Map.entry("role-rotation", RoleRotationTool::run),
             Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
             Map.entry("network-client", NetworkTool::measure)));

@@ -54,6 +54,15 @@ class MongoRebuildsTest {
     }
 
     @Test
+    void aSwitchClearsTheDegradedMarkOfTheGenerationItLeaves() {
+        pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT), set(new Document(MongoFields.DEGRADED_AT, NOW)));
+
+        rebuilds().switchTo(TARGET);
+
+        assertFalse(rebuilds().currentDegraded());
+    }
+
+    @Test
     void onlyOneOfTwoFinishesAtOnceMatches() throws Exception {
         List<Boolean> outcomes = TwoAtOnce.call(() -> rebuilds().finish(TARGET));
 

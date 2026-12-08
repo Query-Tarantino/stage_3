@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ManifestToolTest {
@@ -211,6 +212,42 @@ class ManifestToolTest {
         assertEquals(2, manifest.nodes().size());
         assertTrue(manifest.nodes().stream().allMatch(node -> node.workers().isEmpty() && node.clockOffsetAtEnd() == null));
         assertNotNull(manifest.end());
+    }
+
+    @Test
+    void opensTheLabNetworkRunBeforeTheSessionKnowsItsId() throws IOException {
+        Lab lab = labWithoutLabNetworkRun();
+
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "lab-network", "0", "--", "cluster/session.sh"), lab(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab), Map.of());
+
+        String runId = printed.toString(StandardCharsets.UTF_8).strip();
+        assertEquals(runId, Manifest.readFrom(runsDirectory.resolve(runId)).session().labNetworkRunId());
+    }
+
+    @Test
+    void refusesAnyOtherLabRunBeforeTheLabNetworkRun() throws IOException {
+        Lab lab = labWithoutLabNetworkRun();
+
+        assertThrows(IllegalStateException.class, () -> ManifestTool.run(
+                List.of("start", runsDirectory.toString(), "index-freshness-local", "0", "--", "run.sh"), lab(),
+                new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab), Map.of()));
+    }
+
+    private Lab labWithoutLabNetworkRun() throws IOException {
+        Lab lab = lab(new ClusterApi() {
+            @Override
+            public List<JsonNode> workers() {
+                return List.of();
+            }
+
+            @Override
+            public Instant now(String host, int port) {
+                return NOW;
+            }
+        });
+        Files.writeString(runsDirectory.resolve("session.env"), "SESSION_ID=20261209-081500" + System.lineSeparator());
+        return lab;
     }
 
     private Lab lab(ClusterApi cluster) throws IOException {
