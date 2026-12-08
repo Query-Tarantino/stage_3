@@ -3,12 +3,14 @@ package org.ulpgc.tarantino.bench.corpus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,6 +62,18 @@ class CorpusToolTest {
         Files.delete(cache.resolve("84.txt"));
 
         assertEquals(CorpusTool.CORPUS_DIFFERS, check());
+    }
+
+    @Test
+    void writesTheDigestOfEachDocumentAsTheCrawlerSplitsIt() throws IOException {
+        Files.writeString(cache.resolve("11.txt"), "Alice's Adventures in Wonderland\r\n*** START OF THE PROJECT GUTENBERG EBOOK 11 ***\r\n"
+                + "Down the Rabbit-Hole\r\n*** END OF THE PROJECT GUTENBERG EBOOK 11 ***\r\n");
+        Path documents = workload.resolve("documents.sha256");
+
+        assertEquals(CorpusTool.DONE, CorpusTool.run(List.of("documents", cache.toString(), documents.toString())));
+
+        String expected = new BookText(11, "Alice's Adventures in Wonderland", "Down the Rabbit-Hole").sha256();
+        assertEquals(new CorpusChecksums(Map.of(11, expected)), CorpusChecksums.parse(Files.readString(documents)));
     }
 
     @Test
