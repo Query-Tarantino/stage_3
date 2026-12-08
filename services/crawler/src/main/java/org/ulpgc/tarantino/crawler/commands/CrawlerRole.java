@@ -14,7 +14,9 @@ import java.util.stream.Stream;
  * The role {@code crawler} (SPEC §13.3): {@code start()} starts {@code TARANTINO_PARALLEL_DOWNLOADS} download workers,
  * each on its thread {@code download-<i>}, and {@code stop()} asks each to finish the book it holds; the last thread
  * that returns makes the role {@code STOPPED}, and only then can the role start again. If a thread cannot be started,
- * the role asks the workers it did start to stop, as {@code stop()} does, so no thread outlives {@code STOPPED}.
+ * the role asks the workers it did start to stop, as {@code stop()} does, so no thread outlives {@code STOPPED}. A
+ * download worker whose thread is interrupted returns without a {@code stop()}; once every one has, the role is
+ * {@code STOPPED} without having been {@code STOPPING}, and the assignment starts it again on its next beat.
  */
 public class CrawlerRole implements Role {
 
