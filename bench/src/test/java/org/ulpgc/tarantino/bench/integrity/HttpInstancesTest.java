@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class HttpInstancesTest {
 
@@ -69,6 +70,11 @@ class HttpInstancesTest {
     void aMemberThatHasNotLoadedItsFirstStateReportsNoVersionAndNoCounts() {
         assertEquals(new InstanceIndex("n2-w1", false, Optional.empty(), Optional.empty()),
                 instances.instance(address("n2-w1", gridWorker), IndexDesign.GRID));
+    }
+
+    @Test
+    void aMemberWithoutClusterSafeOrIndexVersionIsNotSettled() {
+        assertFalse(instances.settled(address("n2-w1", gridWorker), VERSION));
     }
 
     @Test
