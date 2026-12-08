@@ -27,12 +27,13 @@ class BatchBasedDatalakeAdapterTest {
     }
 
     @Test
-    void findsPathsOfStoredBooksOnly() {
+    void readsStoredBooksOnly() {
         DatalakeStorage datalake = new BatchBasedDatalakeAdapter(root);
-        StoredPaths stored = datalake.save(new BookText(5, "header", "body"));
+        BookText book = new BookText(5, "Título: Niño", "café");
+        datalake.save(book);
 
-        assertEquals(Optional.of(stored), datalake.pathsOf(5));
-        assertTrue(datalake.pathsOf(6).isEmpty());
+        assertEquals(Optional.of(book), datalake.read(5));
+        assertTrue(datalake.read(6).isEmpty());
     }
 
     @Test
@@ -40,6 +41,6 @@ class BatchBasedDatalakeAdapterTest {
         DatalakeStorage datalake = new BatchBasedDatalakeAdapter(root);
         Files.delete(datalake.save(new BookText(5, "header", "body")).header());
 
-        assertTrue(datalake.pathsOf(5).isEmpty());
+        assertTrue(datalake.read(5).isEmpty());
     }
 }

@@ -13,6 +13,7 @@ class SearchLogsTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-21T10:10:00.031Z"), ZoneOffset.UTC);
     private static final WorkerIdentity N3 = new WorkerIdentity("n3-w1", "n3");
+    private static final WorkerIdentity N1 = new WorkerIdentity("n1-w1", "n1");
 
     @Test
     void writesATaskWithTheKeysOfTheSpecInTheirOrder() {
@@ -25,6 +26,33 @@ class SearchLogsTest {
     void marksATaskWithoutRequestIdAsNotApplicable() {
         assertEquals("task name=local-postings request_id=- term=love postings=0 took_us=9 at=2026-11-21T10:10:00.031Z worker=n3-w1 node=n3",
                 new TaskLog(N3, CLOCK).line(TaskLog.LOCAL_POSTINGS, null, "love", 0, 9));
+    }
+
+    @Test
+    void writesASubmittedTaskWithTheKeysOfTheSpecInTheirOrder() {
+        TermPostingsCall call = new TermPostingsCall("5f1c9e0a7b3d4c21", "love", TermPostingsCall.Status.OK, "n3-w1", "n3-w1", 1185);
+
+        assertEquals("task name=term-postings-rpc request_id=5f1c9e0a7b3d4c21 term=love status=ok target_owner=n3-w1 "
+                + "target_remote=true owner=n3-w1 remote=true roundtrip_us=1185 at=2026-11-21T10:10:00.031Z worker=n1-w1 node=n1",
+                new TaskLog(N1, CLOCK).line(call));
+    }
+
+    @Test
+    void marksATaskThatRanOnTheSubmittingWorkerAsNotRemote() {
+        TermPostingsCall call = new TermPostingsCall("5f1c9e0a7b3d4c21", "love", TermPostingsCall.Status.OK, "n1-w1", "n1-w1", 210);
+
+        assertEquals("task name=term-postings-rpc request_id=5f1c9e0a7b3d4c21 term=love status=ok target_owner=n1-w1 "
+                + "target_remote=false owner=n1-w1 remote=false roundtrip_us=210 at=2026-11-21T10:10:00.031Z worker=n1-w1 node=n1",
+                new TaskLog(N1, CLOCK).line(call));
+    }
+
+    @Test
+    void leavesTheOwnerOfATaskThatDidNotEndOkAndAnUnknownTargetAsNotApplicable() {
+        TermPostingsCall call = new TermPostingsCall("5f1c9e0a7b3d4c21", "love", TermPostingsCall.Status.MEMBER_LEFT, null, "n3-w1", 5000000);
+
+        assertEquals("task name=term-postings-rpc request_id=5f1c9e0a7b3d4c21 term=love status=member_left target_owner=- "
+                + "target_remote=- owner=- remote=- roundtrip_us=5000000 at=2026-11-21T10:10:00.031Z worker=n1-w1 node=n1",
+                new TaskLog(N1, CLOCK).line(call));
     }
 
     @Test

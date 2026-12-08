@@ -13,6 +13,10 @@ public interface Role {
 
     void start();
 
+    /**
+     * A {@code stop()} while {@code STARTING} is not lost: the role ends {@code STOPPED}, cancelling the start or
+     * stopping once it is {@code ACTIVE}, without another call.
+     */
     void stop();
 
     RoleState state();

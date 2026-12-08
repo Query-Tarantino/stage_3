@@ -1,17 +1,18 @@
 package org.ulpgc.tarantino.worker;
 
 import io.javalin.Javalin;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.hazelcast.EmbeddedMember;
 import org.ulpgc.tarantino.common.hazelcast.HazelcastMembers;
-import org.ulpgc.tarantino.common.model.Assignment;
 import org.ulpgc.tarantino.common.model.WorkerRegistration;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoIndexes;
 import org.ulpgc.tarantino.common.mongo.WorkerRegistry;
+import org.ulpgc.tarantino.common.operations.RoleLog;
 import org.ulpgc.tarantino.common.roles.Role;
 import org.ulpgc.tarantino.common.roles.RoleNames;
-import org.ulpgc.tarantino.common.roles.RoleState;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.common.startup.Startup;
 import org.ulpgc.tarantino.common.startup.WorkerThreads;
@@ -19,43 +20,47 @@ import org.ulpgc.tarantino.crawler.CrawlerFactory;
 import org.ulpgc.tarantino.indexer.IndexerFactory;
 
 import java.time.Duration;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
  * One {@code worker} process (SPEC §2.2 and §13): its embedded Hazelcast member, the HTTP routes of every role, its
- * registration and heartbeat in {@code workers}, and the roles of {@code TARANTINO_ROLES}, started when it starts.
+ * registration in {@code workers}, and the roles its assignment names, which the thread {@code assignment} starts and
+ * stops while the process runs.
  */
 public final class Worker implements AutoCloseable {
 
-    private static final String HEARTBEAT_THREAD = "assignment";
+    private static final Logger LOGGER = LoggerFactory.getLogger(Worker.class);
+    private static final String ASSIGNMENT_THREAD = "assignment";
     private static final String UNKNOWN_COMMIT = "-";
     private static final int JAVALIN_MAX_THREADS = 250;
     private static final int BATCH_LOOPS = 1;
 
-    private static final Duration STOP_POLL = Duration.ofMillis(100);
-
     private final EmbeddedMember member;
     private final Javalin app;
     private final Map<String, Role> roles;
-    private final ScheduledExecutorService heartbeat;
+    private final AssignmentLoop assignment;
+    private final ScheduledExecutorService assignmentThread;
+    private final Duration stopWithin;
 
-    private Worker(EmbeddedMember member, Javalin app, Map<String, Role> roles, ScheduledExecutorService heartbeat) {
+    private Worker(EmbeddedMember member, Javalin app, Map<String, Role> roles, AssignmentLoop assignment,
+                   ScheduledExecutorService assignmentThread, Duration stopWithin) {
         this.member = member;
         this.app = app;
         this.roles = roles;
-        this.heartbeat = heartbeat;
+        this.assignment = assignment;
+        this.assignmentThread = assignmentThread;
+        this.stopWithin = stopWithin;
     }
 
     /**
      * Starts the member in the background, opens the HTTP port, waits for MongoDB and Hazelcast, registers the worker and
-     * starts the roles it is assigned: those of an earlier assignment if it registered before, and otherwise those of
-     * {@code TARANTINO_ROLES} (SPEC §2.4 and §13.2).
+     * starts the thread {@code assignment}, whose first beat starts the roles it is assigned: those of an earlier
+     * assignment if it registered before, and otherwise those of {@code TARANTINO_ROLES} (SPEC §2.4 and §13.2).
      */
     public static Worker start(TarantinoConfig config) {
         EmbeddedMember member = HazelcastMembers.start(config);
@@ -64,36 +69,49 @@ public final class Worker implements AutoCloseable {
         Javalin app = Startup.start(config, connections, List.of(),
                 CrawlerFactory.routes(config, connections).andThen(IndexerFactory.routes(config, connections)));
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
-        Map<String, Role> roles = Map.of(RoleNames.INDEXER, IndexerFactory.role(config, connections));
+        Map<String, Role> roles = Map.of(RoleNames.CRAWLER, CrawlerFactory.role(config, connections),
+                RoleNames.INDEXER, IndexerFactory.role(config, connections));
         WorkerRegistry registry = new WorkerRegistry(connections.database());
         WorkerRegistration registration = registration(config);
         Startup.retry("register the worker", () -> registry.register(registration));
-        assignedRoles(registry, registration).stream().map(roles::get).filter(Objects::nonNull).forEach(Role::start);
-        return new Worker(member, app, roles, beating(config, new RoleHeartbeat(registry, registration, roles.values())));
+        AssignmentLoop assignment = new AssignmentLoop(registry, registration, roles, new RoleLog(config.identity()));
+        return new Worker(member, app, roles, assignment, beating(config, assignment), config.lease());
     }
 
-    /** Stops the roles and keeps beating until they are stopped, then closes the port and leaves the cluster. */
+    /**
+     * Stops assigning, so no beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS}
+     * for them. A last beat on the thread {@code assignment} reports them stopped and writes their lines, and that thread
+     * ends; then the port closes and the member leaves the cluster.
+     */
     @Override
     public void close() {
-        roles.values().forEach(Role::stop);
-        awaitStopped(roles.values());
-        heartbeat.shutdownNow();
+        assignment.stopAssigning();
+        RoleStops.stopAll(roles.values(), stopWithin);
+        lastBeat();
         app.stop();
         member.shutdown();
     }
 
-    private static List<String> assignedRoles(WorkerRegistry registry, WorkerRegistration registration) {
-        return registry.beat(registration.identity().workerId(), List.of()).map(Assignment::roles).orElse(registration.roles());
+    private void lastBeat() {
+        try {
+            assignmentThread.submit(assignment).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            LOGGER.warn("The last beat of the worker failed: {}", e.getMessage());
+        } finally {
+            endAssignmentThread();
+        }
     }
 
-    private static void awaitStopped(Collection<Role> roles) {
-        while (roles.stream().anyMatch(role -> role.state() != RoleState.STOPPED)) {
-            try {
-                Thread.sleep(STOP_POLL);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+    private void endAssignmentThread() {
+        assignmentThread.shutdownNow();
+        try {
+            if (!assignmentThread.awaitTermination(stopWithin.toMillis(), TimeUnit.MILLISECONDS)) {
+                LOGGER.warn("The thread {} did not end within {} s", ASSIGNMENT_THREAD, stopWithin.toSeconds());
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -104,10 +122,10 @@ public final class Worker implements AutoCloseable {
                 threads, UNKNOWN_COMMIT, config.roles());
     }
 
-    /** “Beat as a worker” every {@code TARANTINO_WORKER_HEARTBEAT_SECONDS} on the thread {@value #HEARTBEAT_THREAD}. */
-    private static ScheduledExecutorService beating(TarantinoConfig config, RoleHeartbeat beat) {
-        ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(HEARTBEAT_THREAD).factory());
-        heartbeat.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(beat), 0, config.workerHeartbeat().toMillis(), TimeUnit.MILLISECONDS);
-        return heartbeat;
+    /** A beat of the assignment loop at once and then every {@code TARANTINO_WORKER_HEARTBEAT_SECONDS}, on its own thread. */
+    private static ScheduledExecutorService beating(TarantinoConfig config, AssignmentLoop assignment) {
+        ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(ASSIGNMENT_THREAD).factory());
+        thread.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(assignment), 0, config.workerHeartbeat().toMillis(), TimeUnit.MILLISECONDS);
+        return thread;
     }
 }
