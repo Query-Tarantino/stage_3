@@ -50,7 +50,7 @@ public final class Bench {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Bench.class);
     private static final Map<String, ToIntFunction<List<String>>> COMMANDS = new TreeMap<>(Map.ofEntries(
-            Map.entry("load", ofMain(SearchLoadGenerator::main)),
+            Map.entry("load", SearchLoadGenerator::run),
             Map.entry("search-latency", SearchLatencyTool::run),
             Map.entry("jmh-csv", ofMain(JmhCsvConverter::main)),
             Map.entry("summary", ofMain(SummaryStats::main)),
