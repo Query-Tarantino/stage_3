@@ -18,6 +18,7 @@ CLAUDE.local.md
 /benchmarks/mirror/
 /benchmarks/tmp.noindex/
 /cluster/inventory.env
+/cluster/deployment.env
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

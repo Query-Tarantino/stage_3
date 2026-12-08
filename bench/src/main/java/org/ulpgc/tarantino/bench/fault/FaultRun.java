@@ -13,17 +13,17 @@ import java.util.List;
  * {@code fault.json} of a {@code node-loss} run (SPEC §9): the row of §8.3 the scenario ran and the three instants of
  * §8.4, each {@code null} until it is reached, on the operator machine's clock.
  */
-record FaultRun(String scenario, String design, String configuration, List<String> stoppedNodes, String failureKind,
+public record FaultRun(String scenario, String design, String configuration, List<String> stoppedNodes, String failureKind,
                 boolean withinTolerance, Instant failedAt, Instant restoredAt, Instant recoveredAt) {
 
-    static final String FILE_NAME = "fault.json";
+    public static final String FILE_NAME = "fault.json";
 
     static FaultRun started(String scenario, String design, String configuration, List<String> stoppedNodes,
                             String failureKind, boolean withinTolerance) {
         return new FaultRun(scenario, design, configuration, List.copyOf(stoppedNodes), failureKind, withinTolerance, null, null, null);
     }
 
-    static FaultRun read(Path runDirectory) {
+    public static FaultRun read(Path runDirectory) {
         try {
             return TarantinoJson.mapper().readValue(Files.readString(runDirectory.resolve(FILE_NAME)), FaultRun.class);
         } catch (IOException e) {

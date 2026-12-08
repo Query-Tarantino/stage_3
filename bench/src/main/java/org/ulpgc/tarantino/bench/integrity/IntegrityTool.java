@@ -26,8 +26,9 @@ import java.util.stream.Collectors;
 
 /**
  * {@code bench integrity <run dir>} (SPEC §8.5): reads MongoDB of {@code TARANTINO_MONGO_URI}, the internal routes of
- * every alive worker and {@code workload/documents.sha256}, writes {@code integrity.json} into the run, and exits 1 when
- * it lists any data loss.
+ * every alive worker and {@code workload/documents.sha256}, writes the documents, states and index checks into
+ * {@code integrity.json}, and exits 1 when it lists any data loss; with {@code work}, adds the work checks to it once the
+ * run's logs are collected ({@link IntegrityWork}).
  */
 public final class IntegrityTool {
 
@@ -42,11 +43,15 @@ public final class IntegrityTool {
     }
 
     public static int run(List<String> args) {
-        if (args.size() != 1) {
-            LOGGER.error("Usage: bench integrity <run dir>");
+        boolean work = args.size() == 2 && args.get(1).equals(IntegrityWork.WORK);
+        if (args.size() != 1 && !work) {
+            LOGGER.error("Usage: bench integrity <run dir> [{}]", IntegrityWork.WORK);
             return WRONG_USAGE;
         }
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
+        if (work) {
+            return IntegrityWork.run(Path.of(args.getFirst()), new MongoIntegrityReads(MongoDatabases.database(config.mongoUri())));
+        }
         try (HttpClient client = HttpClient.newHttpClient()) {
             IntegrityReport report = check(config, MongoDatabases.database(config.mongoUri()), client, Clock.systemUTC());
             Path file = report.writeTo(Path.of(args.getFirst()));
