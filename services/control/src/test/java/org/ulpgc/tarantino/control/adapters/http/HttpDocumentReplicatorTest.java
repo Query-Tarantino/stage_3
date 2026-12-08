@@ -62,7 +62,7 @@ class HttpDocumentReplicatorTest {
         WorkerAddress gone = holder();
         worker.stop(0);
 
-        assertEquals(ReplicationOutcome.UNAVAILABLE, replicator().replicate(gone, 1, "n4"));
+        assertEquals(ReplicationOutcome.NO_ANSWER, replicator().replicate(gone, 1, "n4"));
     }
 
     private HttpDocumentReplicator replicator() {
