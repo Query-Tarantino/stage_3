@@ -5,6 +5,7 @@ import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.messaging.Broker;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 import org.ulpgc.tarantino.common.mongo.BookStates;
+import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.WorkerRegistry;
 import org.ulpgc.tarantino.common.operations.CrashPoints;
 import org.ulpgc.tarantino.common.operations.LeaseHeartbeat;
@@ -17,6 +18,7 @@ import org.ulpgc.tarantino.indexer.adapters.broker.BrokerIndexQueue;
 import org.ulpgc.tarantino.indexer.adapters.datalake.batch.BatchBasedDatalakeReader;
 import org.ulpgc.tarantino.indexer.adapters.grid.GridFootprint;
 import org.ulpgc.tarantino.indexer.adapters.grid.GridIndexWriter;
+import org.ulpgc.tarantino.indexer.adapters.grid.MemberGridStorage;
 import org.ulpgc.tarantino.indexer.adapters.documents.HttpPeerDocuments;
 import org.ulpgc.tarantino.indexer.adapters.documents.NodeDocumentReader;
 import org.ulpgc.tarantino.indexer.adapters.http.BookRoutes;
@@ -32,18 +34,21 @@ import org.ulpgc.tarantino.indexer.commands.BookReader;
 import org.ulpgc.tarantino.indexer.commands.IndexBatchCommand;
 import org.ulpgc.tarantino.indexer.commands.IndexWorker;
 import org.ulpgc.tarantino.indexer.commands.IndexerRole;
+import org.ulpgc.tarantino.indexer.model.placement.GridStorage;
 import org.ulpgc.tarantino.indexer.ports.BooksToIndex;
 import org.ulpgc.tarantino.indexer.ports.IndexFootprint;
 import org.ulpgc.tarantino.indexer.ports.IndexWriter;
 import org.ulpgc.tarantino.indexer.ports.sources.DatalakeReader;
 
 import java.time.Clock;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Builds the index worker and the HTTP routes of {@code indexer} over its connections (SPEC §2.2). It is the only place
- * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer (SPEC §11.1) and what
- * {@code index_size_mb} adds up (SPEC §6.5).
+ * in the module that reads {@code TARANTINO_INDEX_DESIGN}: the design is the index writer (SPEC §11.1), what
+ * {@code index_size_mb} adds up (SPEC §6.5) and whether {@code GET /internal/placement} has a grid part (SPEC §6.8).
  */
 public final class IndexerFactory {
 
@@ -106,6 +111,21 @@ public final class IndexerFactory {
         return switch (config.indexDesign()) {
             case LOCAL -> MongoFootprint.ofLocalIndex(connections.database());
             case GRID -> new GridFootprint(connections.hazelcast(), config.peerTimeout(), MongoFootprint.ofBatches(connections.database()));
+        };
+    }
+
+    /**
+     * The grid part of {@code GET /internal/placement} (SPEC §6.8): what this worker's member holds of the current
+     * generation, read on each call, in design {@code grid}, and nothing in design {@code local}.
+     */
+    public static Supplier<Optional<GridStorage>> gridStorage(TarantinoConfig config, Connections connections) {
+        return switch (config.indexDesign()) {
+            case LOCAL -> Optional::empty;
+            case GRID -> {
+                MemberGridStorage storage = new MemberGridStorage(connections.hazelcast());
+                IndexState indexState = new IndexState(connections.database());
+                yield () -> Optional.of(storage.read(indexState.currentGeneration()));
+            }
         };
     }
 

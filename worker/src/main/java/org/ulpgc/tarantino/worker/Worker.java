@@ -66,8 +66,10 @@ public final class Worker implements AutoCloseable {
         EmbeddedMember member = HazelcastMembers.start(config);
         Connections connections = new Connections(config.mongoUri(), MongoDatabases.database(config.mongoUri()), member.broker(),
                 member::instance);
-        Javalin app = Startup.start(config, connections, List.of(),
-                CrawlerFactory.routes(config, connections).andThen(IndexerFactory.routes(config, connections)));
+        PlacementRoutes placement = new PlacementRoutes(config.identity(), config.indexDesign().variableValue(),
+                IndexerFactory.gridStorage(config, connections), CrawlerFactory.storedDocuments(config), Runtime.getRuntime());
+        Javalin app = Startup.start(config, connections, List.of(), CrawlerFactory.routes(config, connections)
+                .andThen(IndexerFactory.routes(config, connections)).andThen(placement::register));
         Startup.retry("create the book state indexes", () -> MongoIndexes.ensureStateIndexes(connections.database()));
         Map<String, Role> roles = Map.of(RoleNames.CRAWLER, CrawlerFactory.role(config, connections),
                 RoleNames.INDEXER, IndexerFactory.role(config, connections));
