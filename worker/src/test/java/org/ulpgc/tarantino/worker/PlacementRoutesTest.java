@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
+import org.ulpgc.tarantino.crawler.model.book.StoredDocuments;
 import org.ulpgc.tarantino.indexer.model.placement.GridStorage;
 
 import java.io.IOException;
@@ -20,6 +21,7 @@ class PlacementRoutesTest {
     private static final WorkerIdentity WORKER = new WorkerIdentity("n3-w1", "n3");
     private static final GridStorage STORAGE = new GridStorage(List.of("n1-w1", "n2-w1", "n3-w1"), true, 90, 702311,
             699845, 700, 700, 96.2, 95.8);
+    private static final StoredDocuments STORED = new StoredDocuments(1411, 571204113);
 
     @Test
     void answersTheFieldsOfSection68InTheirOrder() {
@@ -45,6 +47,14 @@ class PlacementRoutesTest {
     }
 
     @Test
+    void reportsTheDocumentsOfItsNodesDatalakeAndTheirBytes() {
+        JsonNode placement = placement("local", Optional.empty());
+
+        assertEquals(List.of(1411L, 571204113L),
+                List.of(placement.get("documents").asLong(), placement.get("document_bytes").asLong()));
+    }
+
+    @Test
     void hasNoGridPartInDesignLocal() {
         JsonNode placement = placement("local", Optional.empty());
 
@@ -53,7 +63,7 @@ class PlacementRoutesTest {
     }
 
     private static JsonNode placement(String design, Optional<GridStorage> storage) {
-        PlacementRoutes routes = new PlacementRoutes(WORKER, design, () -> storage, Runtime.getRuntime());
+        PlacementRoutes routes = new PlacementRoutes(WORKER, design, () -> storage, () -> STORED, Runtime.getRuntime());
         try {
             return TarantinoJson.mapper().readTree(TarantinoJson.write(routes.placement(false)));
         } catch (IOException e) {
