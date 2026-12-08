@@ -8,12 +8,15 @@ import org.ulpgc.tarantino.common.roles.RoleNames;
 import org.ulpgc.tarantino.common.roles.RoleState;
 import org.ulpgc.tarantino.query.model.BookDetails;
 import org.ulpgc.tarantino.query.model.IndexUnavailableException;
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.QueryNotReadyException;
+import org.ulpgc.tarantino.query.model.QueryPlacement;
 import org.ulpgc.tarantino.query.model.ReadinessStatus;
 import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchOutcome;
 import org.ulpgc.tarantino.query.model.SearchQuery;
 import org.ulpgc.tarantino.query.model.Snapshot;
+import org.ulpgc.tarantino.query.ports.GridPlacementReader;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 
 import java.time.Duration;
@@ -48,6 +51,7 @@ public class QueryRole implements Role {
     private final MetadataReader metadata;
     private final Consumer<Consumer<BatchPublished>> subscribeAnnouncements;
     private final UnaryOperator<Runnable> wrapTask;
+    private final GridPlacementReader gridPlacement;
     private boolean subscribed;
     private volatile RoleState state = RoleState.STOPPED;
     private volatile ScheduledExecutorService scheduler;
@@ -62,7 +66,7 @@ public class QueryRole implements Role {
             MetadataReader metadata,
             Consumer<Consumer<BatchPublished>> subscribeAnnouncements) {
         this(identity, design, snapshotInterval, readyMaxLag, snapshots, search, metadata,
-                subscribeAnnouncements, UnaryOperator.identity());
+                subscribeAnnouncements, UnaryOperator.identity(), GridPlacementReader.NONE);
     }
 
     public QueryRole(
@@ -75,6 +79,21 @@ public class QueryRole implements Role {
             MetadataReader metadata,
             Consumer<Consumer<BatchPublished>> subscribeAnnouncements,
             UnaryOperator<Runnable> wrapTask) {
+        this(identity, design, snapshotInterval, readyMaxLag, snapshots, search, metadata,
+                subscribeAnnouncements, wrapTask, GridPlacementReader.NONE);
+    }
+
+    public QueryRole(
+            WorkerIdentity identity,
+            IndexDesign design,
+            Duration snapshotInterval,
+            Duration readyMaxLag,
+            SnapshotRefresher snapshots,
+            SearchCommand search,
+            MetadataReader metadata,
+            Consumer<Consumer<BatchPublished>> subscribeAnnouncements,
+            UnaryOperator<Runnable> wrapTask,
+            GridPlacementReader gridPlacement) {
         this.identity = identity;
         this.design = design;
         this.snapshotInterval = snapshotInterval;
@@ -84,6 +103,7 @@ public class QueryRole implements Role {
         this.metadata = metadata;
         this.subscribeAnnouncements = subscribeAnnouncements;
         this.wrapTask = wrapTask;
+        this.gridPlacement = gridPlacement == null ? GridPlacementReader.NONE : gridPlacement;
     }
 
     @Override
@@ -132,6 +152,38 @@ public class QueryRole implements Role {
 
     public WorkerIdentity identity() {
         return identity;
+    }
+
+    /**
+     * Snapshot-backed metrics of this worker's {@code query} role for {@code GET /internal/placement} (SPEC §6.8):
+     * returns {@link QueryPlacement#EMPTY} while the role is not {@code ACTIVE} or has no loaded state yet.
+     */
+    public QueryPlacement placement() {
+        if (state != RoleState.ACTIVE) {
+            return QueryPlacement.EMPTY;
+        }
+        SnapshotRefresher.LoadedState loaded = snapshots.currentState().orElse(null);
+        if (loaded == null) {
+            return QueryPlacement.EMPTY;
+        }
+        Snapshot snapshot = loaded.snapshot();
+        if (design == IndexDesign.LOCAL) {
+            LocalIndexCopy copy = loaded.localCopy();
+            QueryPlacement.LocalCounts local = copy == null ? null : copy.placementCounts(snapshot);
+            return new QueryPlacement(snapshot.indexVersion(), local, null);
+        }
+        return new QueryPlacement(snapshot.indexVersion(), null, gridPlacement.publishedCounts(snapshot));
+    }
+
+    /**
+     * Partition ownership of {@code term} in design {@code grid} for {@code GET /internal/placement?term=}
+     * (SPEC §6.8), or empty in design {@code local} or when {@code term} is blank.
+     */
+    public Optional<QueryPlacement.TermPlacement> termPlacement(String term) {
+        if (design != IndexDesign.GRID || term == null || term.isBlank()) {
+            return Optional.empty();
+        }
+        return gridPlacement.termPlacement(term);
     }
 
     /** Evaluates the four readiness conditions of SPEC §12.2 for {@code GET /ready/query} (SPEC §6.8). */

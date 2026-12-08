@@ -80,6 +80,11 @@ public class SnapshotRefresher {
         return loaded == null ? Optional.empty() : Optional.ofNullable(loaded.localCopy());
     }
 
+    /** Atomic snapshot and local copy pair held by this refresher, or empty before the first load or after clear. */
+    public Optional<LoadedState> currentState() {
+        return Optional.ofNullable(state.get());
+    }
+
     /** Records a {@code BatchPublished} notification so readiness tracks lag even before the refresh finishes. */
     public void noticePublished(BatchPublished batch) {
         Snapshot existing = current().orElse(null);
@@ -288,7 +293,8 @@ public class SnapshotRefresher {
         return lastReadGeneration;
     }
 
-    private record LoadedState(Snapshot snapshot, LocalIndexCopy localCopy) {
+    /** Atomic pair of the published {@link Snapshot} and, in design {@code local}, its {@link LocalIndexCopy}. */
+    public record LoadedState(Snapshot snapshot, LocalIndexCopy localCopy) {
     }
 
     private record PendingKey(int generation, String batchId) {

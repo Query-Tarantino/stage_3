@@ -12,6 +12,7 @@ import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.query.adapters.grid.GridMetadataReader;
 import org.ulpgc.tarantino.query.adapters.grid.GridPostingsReader;
 import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridHealth;
+import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridPlacementReader;
 import org.ulpgc.tarantino.query.adapters.http.SearchRoutes;
 import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
@@ -22,12 +23,18 @@ import org.ulpgc.tarantino.query.adapters.mongo.MongoPublishedBatches;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
+import org.ulpgc.tarantino.query.model.QueryPlacement;
+import org.ulpgc.tarantino.query.model.QueryPlacement.TermPlacement;
 import org.ulpgc.tarantino.query.ports.GridHealth;
+import org.ulpgc.tarantino.query.ports.GridPlacementReader;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 import org.ulpgc.tarantino.query.ports.PostingsReader;
 
 import java.time.Clock;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Builds the {@code query} role and HTTP routes for either {@code local} or {@code grid} index design (SPEC §2.2, §7
@@ -50,10 +57,11 @@ public final class QueryFactory {
                     published, metadata, null, health, snapshotLog, Clock.systemUTC());
             PostingsReader postings = new GridPostingsReader(
                     connections.hazelcast(), config.peerTimeout(), new TaskLog(config.identity()));
+            GridPlacementReader placement = new HazelcastGridPlacementReader(connections.hazelcast());
             SearchCommand search = new SearchCommand(postings, metadata, tokenizer);
             return new QueryRole(config.identity(), IndexDesign.GRID, config.snapshot(), config.readyMaxLag(),
                     snapshots, search, metadata, listener -> connections.broker().announcements().listen(listener),
-                    WorkerThreads::exitingIfItDies);
+                    WorkerThreads::exitingIfItDies, placement);
         }
         MongoBatchLoader batchLoader = new MongoBatchLoader(connections.database());
         SnapshotRefresher snapshots = new SnapshotRefresher(
@@ -73,6 +81,20 @@ public final class QueryFactory {
         Tokenizer tokenizer = tokenizer(config);
         SearchRoutes routes = new SearchRoutes(role, tokenizer, config.corsOrigin());
         return routes::register;
+    }
+
+    /** Supplies the {@code query} role's snapshot-backed metrics for {@code GET /internal/placement} (SPEC §6.8). */
+    public static Supplier<QueryPlacement> placement(QueryRole role) {
+        return role::placement;
+    }
+
+    /** Looks up term partition ownership in design {@code grid} for {@code GET /internal/placement?term=} (SPEC §6.8). */
+    public static Function<String, Optional<TermPlacement>> termPlacement(TarantinoConfig config, Connections connections) {
+        if (config.indexDesign() != IndexDesign.GRID) {
+            return term -> Optional.empty();
+        }
+        HazelcastGridPlacementReader reader = new HazelcastGridPlacementReader(connections.hazelcast());
+        return reader::termPlacement;
     }
 
     public static SnapshotRefresher snapshotRefresher(TarantinoConfig config, Connections connections) {

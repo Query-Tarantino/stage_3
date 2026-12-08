@@ -72,4 +72,24 @@ public record LocalIndexCopy(
     public Optional<BookDetails> bookDetails(int bookId) {
         return Optional.ofNullable(books.get(bookId));
     }
+
+    /**
+     * Counts the batches, term-batch entries, term-book postings and distinct books of {@code snapshot} held in this
+     * local copy (SPEC §6.8).
+     */
+    public QueryPlacement.LocalCounts placementCounts(Snapshot snapshot) {
+        long entries = 0L;
+        long postings = 0L;
+        for (String batchId : snapshot.batchIds()) {
+            BatchSegment segment = segments.get(batchId);
+            if (segment == null) {
+                continue;
+            }
+            entries += segment.postings().size();
+            for (CompactPostings compact : segment.postings().values()) {
+                postings += compact.bookIds().length;
+            }
+        }
+        return new QueryPlacement.LocalCounts(snapshot.batchIds().size(), entries, postings, snapshot.bookCount());
+    }
 }
