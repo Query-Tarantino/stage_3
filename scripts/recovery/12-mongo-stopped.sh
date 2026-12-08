@@ -3,8 +3,10 @@ source "$(dirname "$0")/lib.sh"
 
 readonly MONGO_DOWN_SECONDS=10
 
-stop_mongo_at_startup() {
+stop_mongo_while_it_seeds() {
+    seed_mirror
     start_stack
+    bench wait QUEUED
     failed_at=$(utc_now)
     "${COMPOSE[@]}" stop mongo
     sleep "$MONGO_DOWN_SECONDS"
@@ -13,4 +15,4 @@ stop_mongo_at_startup() {
     recover
 }
 
-run_recovery 1 stop_mongo_at_startup
+run_recovery stop_mongo_while_it_seeds

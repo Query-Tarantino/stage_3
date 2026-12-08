@@ -34,9 +34,13 @@ public class IngestBookCommand {
         return lease.lost() ? Optional.empty() : Optional.of(store(downloaded));
     }
 
-    /** The book, if the datalake already holds it: it is not downloaded again. */
+    /** The book, if the datalake already holds it: it is not downloaded again. A stored book that cannot be read is a {@code STORAGE_ERROR}. */
     public Optional<IngestResult> stored(int bookId) {
-        return datalake.pathsOf(bookId).map(paths -> IngestResult.success(bookId, paths));
+        try {
+            return datalake.read(bookId).map(IngestResult::success);
+        } catch (UncheckedIOException e) {
+            return Optional.of(IngestResult.failure(bookId, BookErrorCode.STORAGE_ERROR));
+        }
     }
 
     public DownloadResult download(int bookId) {
@@ -53,7 +57,8 @@ public class IngestBookCommand {
             return IngestResult.failure(download.bookId(), download.failure());
         }
         try {
-            return IngestResult.success(download.bookId(), datalake.save(download.text()));
+            datalake.save(download.text());
+            return IngestResult.success(download.text());
         } catch (UncheckedIOException e) {
             return IngestResult.failure(download.bookId(), BookErrorCode.STORAGE_ERROR);
         }

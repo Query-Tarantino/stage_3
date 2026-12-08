@@ -20,6 +20,11 @@ final class ServerTime {
         return Filters.expr(new Document("$lte", List.of("$" + field, NOW)));
     }
 
+    /** {@code {$expr: {$gt: ["$field", "$$NOW"]}}}: the date in the field has not passed yet. */
+    static Bson notPassed(String field) {
+        return Filters.expr(new Document("$gt", List.of("$" + field, NOW)));
+    }
+
     /** {@code {$expr: {$lte: ["$field", {$subtract: ["$$NOW", millis]}]}}}: the date in the field is at least that old. */
     static Bson olderThan(String field, Duration age) {
         Document nowMinusAge = new Document("$subtract", List.of(NOW, age.toMillis()));
