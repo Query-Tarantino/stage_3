@@ -210,7 +210,7 @@ public final class HttpConsulHealthClient implements ConsulHealthClient {
         if (portNode == null || portNode.isNull()) {
             return 0;
         }
-        if (!portNode.isIntegralNumber()) {
+        if (!portNode.isIntegralNumber() || !portNode.canConvertToInt()) {
             throw new ConsulQueryException(
                     ConsulQueryException.Kind.INVALID_RESPONSE, HTTP_OK,
                     "Consul Service.Port must be an integer");
@@ -271,6 +271,9 @@ public final class HttpConsulHealthClient implements ConsulHealthClient {
                 || uri.getHost() == null || uri.getHost().isBlank()) {
             throw new IllegalArgumentException("Consul base URL must be http(s) with a host: " + raw);
         }
-        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 }

@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.bench.health.HealthRecorder.PollOutcome;
 import org.ulpgc.tarantino.bench.health.HealthSampleSink.HealthPollError;
 import org.ulpgc.tarantino.bench.health.HealthSampleSink.HealthSnapshot;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,8 +20,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HealthRecorderTest {
@@ -190,6 +194,103 @@ class HealthRecorderTest {
 
         assertEquals(1, sink.closeCount.get());
         assertEquals(PollOutcome.STOPPED, recorder.pollOnce());
+    }
+
+    @Test
+    void survivesSinkExceptionsClientRuntimeErrorsAndNullClientResultWithoutStoppingScheduler() throws Exception {
+        AtomicInteger fetchCall = new AtomicInteger();
+        CountDownLatch fourthCompleted = new CountDownLatch(1);
+        ConsulHealthClient scripted = service -> switch (fetchCall.incrementAndGet()) {
+            case 1 -> List.of(instance("n1-w1", "n1", HealthStatus.PASSING));
+            case 2 -> throw new IllegalStateException("unexpected client runtime error");
+            case 3 -> null;
+            default -> {
+                fourthCompleted.countDown();
+                yield List.of(instance("n2-w1", "n2", HealthStatus.PASSING));
+            }
+        };
+
+        AtomicInteger snapshotCalls = new AtomicInteger();
+        AtomicInteger errorCalls = new AtomicInteger();
+        HealthSampleSink flakySink = new HealthSampleSink() {
+            @Override
+            public void onSnapshot(HealthSnapshot snapshot) throws IOException {
+                int call = snapshotCalls.incrementAndGet();
+                if (call == 1) {
+                    throw new IOException("transient disk write error");
+                }
+                if (call == 2) {
+                    throw new IllegalStateException("transient runtime sink error");
+                }
+            }
+
+            @Override
+            public void onError(HealthPollError error) {
+                errorCalls.incrementAndGet();
+                throw new IllegalStateException("sink error handler failure");
+            }
+        };
+
+        try (HealthRecorder recorder = new HealthRecorder(
+                scripted, ConsulHealthClient.DEFAULT_SERVICE, flakySink, Clock.systemUTC(),
+                Duration.ofNanos(500_000L), Duration.ofSeconds(2))) {
+            recorder.start();
+            recorder.start();
+            assertTrue(fourthCompleted.await(5, TimeUnit.SECONDS));
+        }
+
+        assertTrue(snapshotCalls.get() >= 2);
+        assertEquals(1, errorCalls.get());
+    }
+
+    @Test
+    void interruptsHungPollOnCloseTerminatesPollingThreadAndRejectsRestart() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        AtomicReference<Thread> pollThread = new AtomicReference<>();
+
+        ConsulHealthClient hungClient = service -> {
+            pollThread.set(Thread.currentThread());
+            entered.countDown();
+            try {
+                new CountDownLatch(1).await();
+                return List.of();
+            } catch (InterruptedException e) {
+                interrupted.countDown();
+                throw e;
+            }
+        };
+        RecordingSink sink = new RecordingSink();
+        HealthRecorder recorder = new HealthRecorder(
+                hungClient, ConsulHealthClient.DEFAULT_SERVICE, sink, Clock.systemUTC(),
+                Duration.ofMillis(10), Duration.ofMillis(50));
+
+        recorder.start();
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+
+        recorder.close();
+
+        assertTrue(interrupted.await(5, TimeUnit.SECONDS));
+        Thread thread = pollThread.get();
+        thread.join(2_000L);
+        assertFalse(thread.isAlive());
+        assertEquals(1, sink.closeCount.get());
+        assertEquals(0, sink.writesAfterClose.get());
+        assertThrows(IllegalStateException.class, recorder::start);
+    }
+
+    @Test
+    void recordsInvalidResponseErrorWhenClientReturnsNull() throws Exception {
+        RecordingSink sink = new RecordingSink();
+        try (HealthRecorder recorder = new HealthRecorder(
+                service -> null, ConsulHealthClient.DEFAULT_SERVICE, sink, Clock.systemUTC(),
+                HealthRecorder.DEFAULT_INTERVAL, Duration.ofSeconds(1))) {
+            assertEquals(PollOutcome.ERROR, recorder.pollOnce());
+        }
+
+        assertEquals(0, sink.snapshots.size());
+        assertEquals(1, sink.errors.size());
+        assertEquals(ConsulQueryException.Kind.INVALID_RESPONSE, sink.errors.getFirst().kind());
     }
 
     private static ServiceHealth instance(String workerId, String node, HealthStatus status) {

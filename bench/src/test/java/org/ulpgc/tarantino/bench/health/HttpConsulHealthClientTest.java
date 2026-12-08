@@ -238,7 +238,11 @@ class HttpConsulHealthClientTest {
         assertEquals(List.of(), HttpConsulHealthClient.parseResponse("[]"));
 
         for (String invalid : List.of("", "{broken", "{}", "[123]", "[{\"Node\":{}}]",
-                "[{\"Service\":{\"ID\":\"a\"},\"Checks\":\"not-an-array\"}]")) {
+                "[{\"Service\":{\"ID\":\"a\"},\"Checks\":\"not-an-array\"}]",
+                "[{\"Service\":{\"ID\":\"a\"},\"Checks\":[\"not-an-object\"]}]",
+                "[{\"Service\":{\"ID\":\"a\",\"Port\":9999999999},\"Checks\":[]}]",
+                "[{\"Service\":{\"ID\":\"a\",\"Port\":-1},\"Checks\":[]}]",
+                "[{\"Service\":{\"ID\":\"a\",\"Port\":65536},\"Checks\":[]}]")) {
             ConsulQueryException error = assertThrows(
                     ConsulQueryException.class, () -> HttpConsulHealthClient.parseResponse(invalid));
             assertEquals(ConsulQueryException.Kind.INVALID_RESPONSE, error.kind());
@@ -306,6 +310,12 @@ class HttpConsulHealthClientTest {
         assertThrows(IllegalArgumentException.class, () -> new HttpConsulHealthClient("   "));
         assertThrows(IllegalArgumentException.class, () -> new HttpConsulHealthClient("ftp://10.0.0.11:8500"));
         assertThrows(IllegalArgumentException.class, () -> new HttpConsulHealthClient("http:///missing-host"));
+
+        try (HttpConsulHealthClient client = new HttpConsulHealthClient("http://127.0.0.1:8500///")) {
+            assertEquals("http://127.0.0.1:8500/v1/health/service/tarantino-query",
+                    client.endpointUri(ConsulHealthClient.DEFAULT_SERVICE).toString());
+            client.close();
+        }
     }
 
     private static HttpServer startServer(

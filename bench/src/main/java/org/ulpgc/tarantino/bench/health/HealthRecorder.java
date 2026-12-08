@@ -32,6 +32,7 @@ public final class HealthRecorder implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(HealthRecorder.class);
     private static final String POLL_THREAD = "consul-health";
     private static final Duration FORCE_STOP_WAIT = Duration.ofMillis(500);
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     /** Outcome of a single {@link #pollOnce()} invocation. */
     public enum PollOutcome {
@@ -105,7 +106,7 @@ public final class HealthRecorder implements AutoCloseable {
                     Thread.ofPlatform().daemon().name(POLL_THREAD).factory());
             scheduler = executor;
             executor.scheduleWithFixedDelay(
-                    this::scheduledTick, 0L, interval.toMillis(), TimeUnit.MILLISECONDS);
+                    this::scheduledTick, 0L, interval.toNanos(), TimeUnit.NANOSECONDS);
         }
     }
 
@@ -124,6 +125,10 @@ public final class HealthRecorder implements AutoCloseable {
             Instant sampledAt = clock.instant();
             try {
                 List<ServiceHealth> fetched = client.fetch(serviceName);
+                if (fetched == null) {
+                    throw new ConsulQueryException(
+                            ConsulQueryException.Kind.INVALID_RESPONSE, null, "Consul client returned null instance list");
+                }
                 List<ServiceHealth> ordered = new ArrayList<>(fetched);
                 ordered.sort(ServiceHealth.ORDER);
                 deliverSnapshot(new HealthSnapshot(sampledAt, serviceName, ordered));
@@ -176,7 +181,7 @@ public final class HealthRecorder implements AutoCloseable {
             }
             try {
                 sink.onSnapshot(snapshot);
-            } catch (IOException writeFailure) {
+            } catch (IOException | RuntimeException writeFailure) {
                 LOGGER.warn("Could not write health snapshot at {}: {}", snapshot.instant(), writeFailure.getMessage());
             }
         }
@@ -189,7 +194,7 @@ public final class HealthRecorder implements AutoCloseable {
             }
             try {
                 sink.onError(error);
-            } catch (IOException writeFailure) {
+            } catch (IOException | RuntimeException writeFailure) {
                 LOGGER.warn("Could not record health poll error at {}: {}", error.instant(), writeFailure.getMessage());
             }
         }
@@ -212,12 +217,12 @@ public final class HealthRecorder implements AutoCloseable {
         long deadlineNanos = System.nanoTime() + stopTimeout.toNanos();
         synchronized (pollWaitLock) {
             while (pollInFlight.get()) {
-                long remainingMillis = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
-                if (remainingMillis <= 0L) {
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0L) {
                     return;
                 }
                 try {
-                    pollWaitLock.wait(remainingMillis);
+                    pollWaitLock.wait(remainingNanos / NANOS_PER_MILLI, (int) (remainingNanos % NANOS_PER_MILLI));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     return;
