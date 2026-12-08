@@ -3,6 +3,9 @@
 readonly GIT_IMAGE=alpine/git:v2.56.1
 readonly IMAGE_PREFIX=querytarantino/
 readonly BENCH_IMAGE=${IMAGE_PREFIX}tarantino-bench
+readonly CORPUS_IMAGE=${IMAGE_PREFIX}tarantino-corpus
+readonly CORPUS_CHECKSUMS=workload/corpus.sha256
+readonly CORPUS_TAG_LENGTH=12
 readonly NODE_DIRECTORY=tarantino
 readonly NODE_ENV=node.env
 readonly INVENTORY=cluster/inventory.env
@@ -29,6 +32,10 @@ on_node() {
     local node=$1
     shift
     ssh -o BatchMode=yes "${TARANTINO_SSH_USER:+$TARANTINO_SSH_USER@}$(node_address "$node")" "$@"
+}
+
+corpus_image() {
+    echo "$CORPUS_IMAGE:$(sha256sum "$CORPUS_CHECKSUMS" | cut -c1-"$CORPUS_TAG_LENGTH")"
 }
 
 addresses() {

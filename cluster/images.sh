@@ -43,6 +43,7 @@ load_on_every_node() {
 
 images_of() {
     echo "$BENCH_IMAGE:$1"
+    corpus_image
     sed -n 's/^ *image: *//p' "$NODE_COMPOSE" | sed "s/\${IMAGE_TAG[^}]*}/$1/" | sort -u
 }
 
