@@ -52,6 +52,7 @@ class MongoWorkersTest {
         assertTrue(n1.alive());
         assertFalse(listed.getLast().alive());
         assertEquals(List.of("n1", "10.0.0.1", 7000), List.of(n1.node(), n1.host(), n1.port()));
+        assertEquals(Map.of("http", 250, "index", 1), n1.threads());
         assertEquals(List.of(RoleNames.ALL, List.of(), 1), List.of(n1.rolesAssigned(), n1.rolesActive(), n1.assignment()));
     }
 
@@ -95,7 +96,7 @@ class MongoWorkersTest {
 
     private void register(String workerId, String node) {
         registry().register(new WorkerRegistration(new WorkerIdentity(workerId, node), "10.0.0." + node.substring(1), 7000, "local",
-                Map.of(), "-", RoleNames.ALL));
+                Map.of("http", 250, "index", 1), "-", RoleNames.ALL));
     }
 
     private MongoWorkers mongoWorkers() {

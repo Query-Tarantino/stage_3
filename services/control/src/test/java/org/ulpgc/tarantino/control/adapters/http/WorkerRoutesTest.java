@@ -20,6 +20,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,11 +30,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorkerRoutesTest {
 
-    private static final RegisteredWorker N1_W1 = new RegisteredWorker("n1-w1", "n1", "10.0.0.11", 7000, true,
+    private static final Map<String, Integer> THREADS = threads();
+    private static final RegisteredWorker N1_W1 = new RegisteredWorker("n1-w1", "n1", "10.0.0.11", 7000, THREADS, true,
             List.of("crawler", "indexer", "query"), List.of("crawler", "indexer", "query"), 1,
             Instant.parse("2026-11-21T10:00:00Z"), Instant.parse("2026-11-21T10:06:31Z"));
 
     private final HttpClient client = HttpClient.newHttpClient();
+
+    private static Map<String, Integer> threads() {
+        Map<String, Integer> threads = new LinkedHashMap<>();
+        threads.put("http", 250);
+        threads.put("downloads", 8);
+        threads.put("index", 1);
+        threads.put("grid_executor", 8);
+        return threads;
+    }
     private final List<String> assigned = new ArrayList<>();
     private Javalin app;
 
@@ -54,7 +65,8 @@ class WorkerRoutesTest {
         HttpResponse<String> response = send("GET", "/control/workers", null);
 
         assertEquals(200, response.statusCode());
-        assertEquals("{\"workers\":[{\"worker_id\":\"n1-w1\",\"node\":\"n1\",\"host\":\"10.0.0.11\",\"port\":7000,\"alive\":true,"
+        assertEquals("{\"workers\":[{\"worker_id\":\"n1-w1\",\"node\":\"n1\",\"host\":\"10.0.0.11\",\"port\":7000,"
+                + "\"threads\":{\"http\":250,\"downloads\":8,\"index\":1,\"grid_executor\":8},\"alive\":true,"
                 + "\"roles_assigned\":[\"crawler\",\"indexer\",\"query\"],\"roles_active\":[\"crawler\",\"indexer\",\"query\"],"
                 + "\"assignment\":1,\"started_at\":\"2026-11-21T10:00:00Z\",\"heartbeat_at\":\"2026-11-21T10:06:31Z\"}]}", response.body());
     }
@@ -121,7 +133,7 @@ class WorkerRoutesTest {
                 return Optional.empty();
             }
             assigned.add(workerId + " " + roles);
-            return Optional.of(new RegisteredWorker(workerId, N1_W1.node(), N1_W1.host(), N1_W1.port(), true, roles, N1_W1.rolesActive(),
+            return Optional.of(new RegisteredWorker(workerId, N1_W1.node(), N1_W1.host(), N1_W1.port(), THREADS, true, roles, N1_W1.rolesActive(),
                     N1_W1.assignment() + 1, N1_W1.startedAt(), N1_W1.heartbeatAt()));
         }
     }

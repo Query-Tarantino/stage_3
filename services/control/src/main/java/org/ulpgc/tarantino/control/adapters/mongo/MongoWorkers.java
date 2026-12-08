@@ -14,8 +14,12 @@ import org.ulpgc.tarantino.control.ports.Workers;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ASSIGNED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ASSIGNMENT;
@@ -27,6 +31,7 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.PORT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ROLES_ACTIVE;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ROLES_ASSIGNED;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STARTED_AT;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.THREADS;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.literal;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
@@ -68,14 +73,20 @@ public class MongoWorkers implements Workers {
 
     private Document listed() {
         Document fields = new Document();
-        List.of(NODE, HOST, PORT, ROLES_ASSIGNED, ROLES_ACTIVE, ASSIGNMENT, STARTED_AT, HEARTBEAT_AT)
+        List.of(NODE, HOST, PORT, THREADS, ROLES_ASSIGNED, ROLES_ACTIVE, ASSIGNMENT, STARTED_AT, HEARTBEAT_AT)
                 .forEach(field -> fields.append(field, INCLUDED));
         return fields.append(ALIVE, ServerTime.newerThan(HEARTBEAT_AT, workerTimeout));
     }
 
+    private static Map<String, Integer> threads(Document worker) {
+        Document threads = Optional.ofNullable(worker.get(THREADS, Document.class)).orElseGet(Document::new);
+        return threads.keySet().stream().collect(Collectors.toMap(Function.identity(), threads::getInteger,
+                (first, second) -> first, LinkedHashMap::new));
+    }
+
     private static RegisteredWorker registeredWorker(Document worker) {
         return new RegisteredWorker(worker.getString(ID), worker.getString(NODE), worker.getString(HOST), worker.getInteger(PORT),
-                worker.getBoolean(ALIVE), worker.getList(ROLES_ASSIGNED, String.class), worker.getList(ROLES_ACTIVE, String.class),
+                threads(worker), worker.getBoolean(ALIVE), worker.getList(ROLES_ASSIGNED, String.class), worker.getList(ROLES_ACTIVE, String.class),
                 worker.getInteger(ASSIGNMENT), worker.getDate(STARTED_AT).toInstant(), worker.getDate(HEARTBEAT_AT).toInstant());
     }
 }
