@@ -78,7 +78,7 @@ public final class ManifestTool {
         HostInfo host = HostInfo.of(runner, runsDirectory);
         Manifest manifest = lab
                 .map(session -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host, null, Map.of(),
-                        session.session(), session.nodes(runner), tarantinoVariables, clientConcurrency, List.of()))
+                        session.session(experiment, run.runId()), session.nodes(runner), tarantinoVariables, clientConcurrency, List.of()))
                 .orElseGet(() -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host,
                         DockerState.of(runner), ServiceConfiguration.ofComposeServices(runner), null, List.of(),
                         tarantinoVariables, clientConcurrency, List.of()));
