@@ -274,6 +274,12 @@ class EquivalenceAndDocumentsCliTest {
             assertEquals(1, notReady.size());
             assertEquals("n3-w1", notReady.get(0).get("worker_id").asText());
             assertEquals("n3", notReady.get(0).get("node").asText());
+            assertEquals("127.0.0.1", notReady.get(0).get("host").asText());
+            assertEquals(loadingWorker.getAddress().getPort(), notReady.get(0).get("port").asInt());
+            assertEquals("http://127.0.0.1:" + loadingWorker.getAddress().getPort(), notReady.get(0).get("url").asText());
+            assertEquals(503, notReady.get(0).get("readiness_status").asInt());
+            assertEquals("not_ready", notReady.get(0).get("readiness_state").asText());
+            assertFalse(notReady.get(0).get("participated").asBoolean());
             assertEquals("loading", notReady.get(0).get("reasons").get(0).asText());
         } finally {
             failingWorker.stop(0);
@@ -302,11 +308,14 @@ class EquivalenceAndDocumentsCliTest {
                             "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort(),
                             "TARANTINO_REQUEST_TIMEOUT_SECONDS", "5"
                     ));
-            assertEquals(Main.EXIT_FAILED, exitCode);
+            assertEquals(Main.EXIT_INFRASTRUCTURE_ERROR, exitCode);
             JsonNode report = TarantinoJson.mapper().readTree(output.toFile());
             assertFalse(report.get("passed").asBoolean());
             assertEquals("INFRASTRUCTURE_ERROR", report.get("failure_kind").asText());
             assertEquals(1, report.get("not_ready_workers").size());
+            assertEquals(503, report.get("not_ready_workers").get(0).get("readiness_status").asInt());
+            assertEquals("not_ready", report.get("not_ready_workers").get(0).get("readiness_state").asText());
+            assertFalse(report.get("not_ready_workers").get(0).get("participated").asBoolean());
             assertEquals("grid_degraded", report.get("not_ready_workers").get(0).get("reasons").get(0).asText());
         } finally {
             loadingWorker.stop(0);
@@ -542,6 +551,189 @@ class EquivalenceAndDocumentsCliTest {
         }
     }
 
+    @Test
+    void equivalenceEvaluatesAllTargetsAndQueriesWhenWorkersDisagreeOnIndexVersion() throws Exception {
+        String staleVersion = "g1-b27-11111111";
+        HttpServer freshWorker = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer staleWorker = startQueryWorker("n2-w1", "n2", staleVersion, List.of(1342, 84), 200);
+        HttpServer gateway = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer control = startControlServer(List.of(
+                new WorkerRef("n1-w1", "n1", freshWorker.getAddress().getPort()),
+                new WorkerRef("n2-w1", "n2", staleWorker.getAddress().getPort())), VERSION);
+
+        try {
+            Path oracle = tempDir.resolve("version-disagreement-oracle.json");
+            Files.writeString(oracle,
+                    "{\"queries\":["
+                            + "{\"query\":\"pride\",\"total\":2,\"book_ids\":[1342,84]},"
+                            + "{\"query\":\"whale\",\"total\":2,\"book_ids\":[1342,84]}"
+                            + "]}");
+            Path output = tempDir.resolve("out-version-disagreement.json");
+
+            int exitCode = Main.run(
+                    new String[]{"equivalence", oracle.toString(), "--output", output.toString()},
+                    Map.of(
+                            "TARANTINO_PUBLIC_URL", "http://127.0.0.1:" + gateway.getAddress().getPort(),
+                            "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort(),
+                            "TARANTINO_REQUEST_TIMEOUT_SECONDS", "5"
+                    ));
+
+            assertEquals(Main.EXIT_FAILED, exitCode);
+            JsonNode report = TarantinoJson.mapper().readTree(output.toFile());
+            assertFalse(report.get("passed").asBoolean());
+            assertEquals("FUNCTIONAL_MISMATCH", report.get("failure_kind").asText());
+            assertEquals(VERSION, report.get("index_version").asText());
+            assertEquals(3, report.get("targets").size());
+            assertTrue(report.get("targets").get(0).get("passed").asBoolean());
+            assertEquals(VERSION, report.get("targets").get(0).get("index_version").asText());
+            assertFalse(report.get("targets").get(1).get("passed").asBoolean());
+            assertEquals(staleVersion, report.get("targets").get(1).get("index_version").asText());
+            assertEquals(2, report.get("targets").get(1).get("queries").size());
+            assertTrue(report.get("targets").get(2).get("passed").asBoolean());
+            assertEquals("gateway", report.get("targets").get(2).get("target").asText());
+        } finally {
+            freshWorker.stop(0);
+            staleWorker.stop(0);
+            gateway.stop(0);
+            control.stop(0);
+        }
+    }
+
+    @Test
+    void equivalencePassesWithMultipleNotReadyWorkersAndExcludesThemExplicitly() throws Exception {
+        HttpServer readyWorker = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer roleInactiveWorker = startNotReadyQueryWorker("n2-w1", "n2", List.of("role_not_active"));
+        HttpServer loadingWorker = startNotReadyQueryWorker("n3-w1", "n3", List.of("loading", "lagging"));
+        HttpServer gateway = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer control = startControlServer(List.of(
+                new WorkerRef("n1-w1", "n1", readyWorker.getAddress().getPort()),
+                new WorkerRef("n2-w1", "n2", roleInactiveWorker.getAddress().getPort()),
+                new WorkerRef("n3-w1", "n3", loadingWorker.getAddress().getPort())), VERSION);
+
+        try {
+            Path oracle = tempDir.resolve("not-ready-pass-oracle.json");
+            Files.writeString(oracle, "{\"queries\":[{\"query\":\"pride\",\"total\":2,\"book_ids\":[1342,84]}]}");
+            Path output = tempDir.resolve("out-not-ready-pass.json");
+
+            int exitCode = Main.run(
+                    new String[]{"equivalence", oracle.toString(), "--output", output.toString()},
+                    Map.of(
+                            "TARANTINO_PUBLIC_URL", "http://127.0.0.1:" + gateway.getAddress().getPort(),
+                            "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort()
+                    ));
+
+            assertEquals(Main.EXIT_OK, exitCode);
+            JsonNode report = TarantinoJson.mapper().readTree(output.toFile());
+            assertTrue(report.get("passed").asBoolean());
+            assertEquals(2, report.get("targets").size());
+            JsonNode notReady = report.get("not_ready_workers");
+            assertEquals(2, notReady.size());
+            assertEquals("n2-w1", notReady.get(0).get("worker_id").asText());
+            assertEquals("role_not_active", notReady.get(0).get("reasons").get(0).asText());
+            assertFalse(notReady.get(0).get("participated").asBoolean());
+            assertEquals("n3-w1", notReady.get(1).get("worker_id").asText());
+            assertEquals(2, notReady.get(1).get("reasons").size());
+            assertFalse(notReady.get(1).get("participated").asBoolean());
+        } finally {
+            readyWorker.stop(0);
+            roleInactiveWorker.stop(0);
+            loadingWorker.stop(0);
+            gateway.stop(0);
+            control.stop(0);
+        }
+    }
+
+    @Test
+    void equivalenceStillChecksHealthyTargetsWhenOneWorkerReadinessProbeFailsAndExitsWithCode3() throws Exception {
+        HttpServer healthyWorker = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer deadWorker = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int deadPort = deadWorker.getAddress().getPort();
+        deadWorker.stop(0);
+        HttpServer gateway = startQueryWorker("n1-w1", "n1", VERSION, List.of(1342, 84), 200);
+        HttpServer control = startControlServer(List.of(
+                new WorkerRef("n1-w1", "n1", healthyWorker.getAddress().getPort()),
+                new WorkerRef("n2-w1", "n2", deadPort)), VERSION);
+
+        try {
+            Path oracle = tempDir.resolve("probe-error-oracle.json");
+            Files.writeString(oracle, "{\"queries\":[{\"query\":\"pride\",\"total\":2,\"book_ids\":[1342,84]}]}");
+            Path output = tempDir.resolve("out-probe-error.json");
+
+            int exitCode = Main.run(
+                    new String[]{"equivalence", oracle.toString(), "--output", output.toString()},
+                    Map.of(
+                            "TARANTINO_PUBLIC_URL", "http://127.0.0.1:" + gateway.getAddress().getPort(),
+                            "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort()
+                    ));
+
+            assertEquals(Main.EXIT_INFRASTRUCTURE_ERROR, exitCode);
+            JsonNode report = TarantinoJson.mapper().readTree(output.toFile());
+            assertFalse(report.get("passed").asBoolean());
+            assertEquals("INFRASTRUCTURE_ERROR", report.get("failure_kind").asText());
+            assertEquals(2, report.get("targets").size());
+            assertTrue(report.get("targets").get(0).get("passed").asBoolean());
+            assertTrue(report.get("targets").get(1).get("passed").asBoolean());
+            assertEquals(1, report.get("not_ready_workers").size());
+            assertEquals("n2-w1", report.get("not_ready_workers").get(0).get("worker_id").asText());
+            assertEquals("probe_error", report.get("not_ready_workers").get(0).get("readiness_state").asText());
+            assertFalse(report.get("not_ready_workers").get(0).get("participated").asBoolean());
+        } finally {
+            healthyWorker.stop(0);
+            gateway.stop(0);
+            control.stop(0);
+        }
+    }
+
+    @Test
+    void equivalenceDoesNotRetryPermanentOperationalErrorsAndPrioritizesFunctionalMismatchOverInfrastructureError() throws Exception {
+        AtomicInteger status404Attempts = new AtomicInteger();
+        HttpServer workerMismatch = startQueryWorker("n2-w1", "n2", VERSION, List.of(84, 1342), 200);
+        HttpServer deadWorker = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int deadPort = deadWorker.getAddress().getPort();
+        deadWorker.stop(0);
+        HttpServer control404 = startControlServer(
+                List.of(new WorkerRef("n2-w1", "n2", workerMismatch.getAddress().getPort())),
+                exchange -> {
+                    status404Attempts.incrementAndGet();
+                    sendJson(exchange, 404, "application/problem+json",
+                            "{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404}", Map.of());
+                });
+        HttpServer controlMixed = startControlServer(List.of(
+                new WorkerRef("n1-w1", "n1", deadPort),
+                new WorkerRef("n2-w1", "n2", workerMismatch.getAddress().getPort())), VERSION);
+
+        try {
+            Path oracle = tempDir.resolve("precedence-oracle.json");
+            Files.writeString(oracle, "{\"queries\":[{\"query\":\"pride\",\"total\":2,\"book_ids\":[1342,84]}]}");
+
+            int code404 = Main.run(
+                    new String[]{"equivalence", oracle.toString(), "--output", tempDir.resolve("out-404.json").toString()},
+                    Map.of(
+                            "TARANTINO_PUBLIC_URL", "http://127.0.0.1:" + workerMismatch.getAddress().getPort(),
+                            "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control404.getAddress().getPort(),
+                            "TARANTINO_REQUEST_TIMEOUT_SECONDS", "5"
+                    ));
+            assertEquals(Main.EXIT_INFRASTRUCTURE_ERROR, code404);
+            assertEquals(1, status404Attempts.get());
+
+            Path mixedOut = tempDir.resolve("out-mixed.json");
+            int mixedCode = Main.run(
+                    new String[]{"equivalence", oracle.toString(), "--output", mixedOut.toString()},
+                    Map.of(
+                            "TARANTINO_PUBLIC_URL", "http://127.0.0.1:" + workerMismatch.getAddress().getPort(),
+                            "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + controlMixed.getAddress().getPort(),
+                            "TARANTINO_REQUEST_TIMEOUT_SECONDS", "5"
+                    ));
+            assertEquals(Main.EXIT_FAILED, mixedCode);
+            JsonNode mixedReport = TarantinoJson.mapper().readTree(mixedOut.toFile());
+            assertEquals("FUNCTIONAL_MISMATCH", mixedReport.get("failure_kind").asText());
+        } finally {
+            workerMismatch.stop(0);
+            control404.stop(0);
+            controlMixed.stop(0);
+        }
+    }
+
     private static void assertEquivalenceFailure(
             Path oracle,
             Path output,
@@ -556,7 +748,10 @@ class EquivalenceAndDocumentsCliTest {
                         "TARANTINO_OPERATIONAL_URL", "http://127.0.0.1:" + control.getAddress().getPort(),
                         "TARANTINO_REQUEST_TIMEOUT_SECONDS", "1"
                 ));
-        assertEquals(Main.EXIT_FAILED, exitCode);
+        int expectedExit = "INFRASTRUCTURE_ERROR".equals(expectedFailureKind)
+                ? Main.EXIT_INFRASTRUCTURE_ERROR
+                : Main.EXIT_FAILED;
+        assertEquals(expectedExit, exitCode);
         assertTrue(Files.isRegularFile(output));
         JsonNode report = TarantinoJson.mapper().readTree(output.toFile());
         assertFalse(report.get("passed").asBoolean());

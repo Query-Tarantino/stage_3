@@ -12,9 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.ulpgc.tarantino.checks.ApiNames.INDEX_VERSION_HEADER;
@@ -24,8 +22,9 @@ import static org.ulpgc.tarantino.checks.ApiNames.TOTAL;
 
 /**
  * Implements {@code checks equivalence <expected-queries.json>} (SPEC §9): verifies that every ready query worker
- * and the gateway share the same {@code index_version} and return the exact {@code total} and ordered {@code book_ids}
- * across all pages of {@code limit=100}, writing {@code equivalence.json}.
+ * and the gateway share the published {@code index_version} of {@code GET /index/status} and return the exact
+ * {@code total} and ordered {@code book_ids} across all pages of {@code limit=100}, writing a complete
+ * {@code equivalence.json} covering every target, every query and every alive non-ready worker.
  */
 final class EquivalenceCommand {
 
@@ -57,6 +56,8 @@ final class EquivalenceCommand {
             String url,
             String indexVersion,
             boolean passed,
+            FailureKind failureKind,
+            String detail,
             List<QueryComparison> queries) {
     }
 
@@ -101,10 +102,12 @@ final class EquivalenceCommand {
         List<WorkerDiscovery.ReadyWorker> readyWorkers = discovered.ready();
         List<WorkerDiscovery.NotReadyWorker> notReadyWorkers = discovered.notReady();
         if (readyWorkers.isEmpty()) {
+            String detail = discovered.hasReadinessErrors()
+                    ? String.join("; ", discovered.readinessErrors())
+                    : "No ready query instances reported by /control/workers and /ready/query";
             EquivalenceReport report = new EquivalenceReport(
                     oracleFile.toString(), null, false, FailureKind.INFRASTRUCTURE_ERROR,
-                    "No ready query instances reported by /control/workers and /ready/query",
-                    expectedQueries.size(), notReadyWorkers, List.of());
+                    detail, expectedQueries.size(), notReadyWorkers, List.of());
             writeReport(outputFile, report);
             return report;
         }
@@ -121,68 +124,73 @@ final class EquivalenceCommand {
             return report;
         }
 
-        Set<String> observedVersions = new LinkedHashSet<>();
-        for (WorkerDiscovery.ReadyWorker readyWorker : readyWorkers) {
-            observedVersions.add(readyWorker.indexVersion());
-        }
-        if (observedVersions.size() != 1) {
-            EquivalenceReport report = new EquivalenceReport(
-                    oracleFile.toString(), null, false, FailureKind.FUNCTIONAL_MISMATCH,
-                    "Ready instances disagree on index_version: " + observedVersions
-                            + " (/index/status reports " + publishedVersion + ")",
-                    expectedQueries.size(), notReadyWorkers, List.of());
-            writeReport(outputFile, report);
-            return report;
-        }
-        String expectedIndexVersion = observedVersions.iterator().next();
-        if (!publishedVersion.equals(expectedIndexVersion)) {
-            EquivalenceReport report = new EquivalenceReport(
-                    oracleFile.toString(), expectedIndexVersion, false, FailureKind.FUNCTIONAL_MISMATCH,
-                    "Ready instances index_version " + expectedIndexVersion
-                            + " differs from /index/status index_version " + publishedVersion,
-                    expectedQueries.size(), notReadyWorkers, List.of());
-            writeReport(outputFile, report);
-            return report;
-        }
-
         List<TargetReport> targetReports = new ArrayList<>();
         for (WorkerDiscovery.ReadyWorker readyWorker : readyWorkers) {
             targetReports.add(checkTarget(
                     readyWorker.worker().workerId(),
                     readyWorker.worker().baseUrl(),
-                    expectedIndexVersion,
+                    readyWorker.indexVersion(),
+                    publishedVersion,
                     expectedQueries));
         }
-        targetReports.add(checkTarget("gateway", publicUrl, expectedIndexVersion, expectedQueries));
+        targetReports.add(checkTarget("gateway", publicUrl, null, publishedVersion, expectedQueries));
 
-        boolean allPassed = targetReports.stream().allMatch(TargetReport::passed);
-        if (!allPassed) {
+        boolean allTargetsPassed = targetReports.stream().allMatch(TargetReport::passed);
+        if (!allTargetsPassed || discovered.hasReadinessErrors()) {
             EquivalenceReport failed = failedReport(
-                    oracleFile, expectedIndexVersion, expectedQueries.size(), notReadyWorkers, targetReports);
+                    oracleFile,
+                    publishedVersion,
+                    expectedQueries.size(),
+                    notReadyWorkers,
+                    targetReports,
+                    discovered.readinessErrors());
             writeReport(outputFile, failed);
             return failed;
         }
 
         EquivalenceReport passed = new EquivalenceReport(
-                oracleFile.toString(), expectedIndexVersion, true, FailureKind.NONE, null,
+                oracleFile.toString(), publishedVersion, true, FailureKind.NONE, null,
                 expectedQueries.size(), notReadyWorkers, List.copyOf(targetReports));
         writeReport(outputFile, passed);
         LOGGER.info("Equivalence passed for {} queries across {} ready instance(s) and gateway on {}",
-                expectedQueries.size(), readyWorkers.size(), expectedIndexVersion);
+                expectedQueries.size(), readyWorkers.size(), publishedVersion);
         return passed;
     }
 
     private TargetReport checkTarget(
             String targetName,
             String baseUrl,
-            String expectedIndexVersion,
+            String readyIndexVersion,
+            String publishedIndexVersion,
             List<OracleQueries.ExpectedQuery> expectedQueries) throws InterruptedException {
-        List<QueryComparison> comparisons = new ArrayList<>();
+        List<QueryComparison> comparisons = new ArrayList<>(expectedQueries.size());
         for (OracleQueries.ExpectedQuery expected : expectedQueries) {
-            comparisons.add(compareQuery(targetName, baseUrl, expectedIndexVersion, expected));
+            comparisons.add(compareQuery(targetName, baseUrl, publishedIndexVersion, expected));
         }
-        boolean targetPassed = comparisons.stream().allMatch(QueryComparison::passed);
-        return new TargetReport(targetName, baseUrl, expectedIndexVersion, targetPassed, List.copyOf(comparisons));
+
+        String reportedVersion = readyIndexVersion != null
+                ? readyIndexVersion
+                : firstObservedVersion(comparisons);
+        boolean readyVersionMismatch = readyIndexVersion != null && !publishedIndexVersion.equals(readyIndexVersion);
+        FailureKind targetFailureKind = aggregateQueryFailureKind(comparisons);
+        String targetDetail = firstQueryFailureDetail(comparisons, targetFailureKind);
+
+        if (readyVersionMismatch) {
+            String versionDetail = targetName + " /ready/query index_version " + readyIndexVersion
+                    + " differs from /index/status index_version " + publishedIndexVersion;
+            targetFailureKind = higherPriority(FailureKind.FUNCTIONAL_MISMATCH, targetFailureKind);
+            targetDetail = targetDetail == null ? versionDetail : versionDetail + "; " + targetDetail;
+        }
+
+        boolean targetPassed = targetFailureKind == FailureKind.NONE;
+        return new TargetReport(
+                targetName,
+                baseUrl,
+                reportedVersion,
+                targetPassed,
+                targetFailureKind,
+                targetDetail,
+                List.copyOf(comparisons));
     }
 
     private QueryComparison compareQuery(
@@ -270,29 +278,96 @@ final class EquivalenceCommand {
                             + "': expected " + expected.bookIds().size() + " ids, got " + collectedIds.size()
                             + " (first diff at index " + firstDiffIndex(expected.bookIds(), collectedIds) + ")");
         }
-        return new QueryComparison(expected.query(), true, FailureKind.NONE, expected.total(), reportedTotal, observedVersion, null);
+        return new QueryComparison(
+                expected.query(), true, FailureKind.NONE, expected.total(), reportedTotal, observedVersion, null);
     }
 
     private static EquivalenceReport failedReport(
             Path oracleFile,
-            String expectedVersion,
+            String publishedVersion,
             int queryCount,
             List<WorkerDiscovery.NotReadyWorker> notReadyWorkers,
-            List<TargetReport> targetReports) {
-        QueryComparison firstFailure = targetReports.stream()
-                .flatMap(target -> target.queries().stream())
-                .filter(comparison -> !comparison.passed())
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Expected at least one failing query comparison"));
+            List<TargetReport> targetReports,
+            List<String> readinessErrors) {
+        FailureKind globalKind = FailureKind.NONE;
+        String globalDetail = null;
+
+        for (TargetReport target : targetReports) {
+            if (target.passed()) {
+                continue;
+            }
+            FailureKind candidate = target.failureKind();
+            if (priority(candidate) > priority(globalKind)) {
+                globalKind = candidate;
+                globalDetail = target.detail();
+            }
+        }
+        if (!readinessErrors.isEmpty()) {
+            if (priority(FailureKind.INFRASTRUCTURE_ERROR) > priority(globalKind)) {
+                globalKind = FailureKind.INFRASTRUCTURE_ERROR;
+                globalDetail = String.join("; ", readinessErrors);
+            }
+        }
+        if (globalKind == FailureKind.NONE) {
+            throw new IllegalStateException("Expected at least one failing target or readiness error");
+        }
         return new EquivalenceReport(
                 oracleFile.toString(),
-                expectedVersion,
+                publishedVersion,
                 false,
-                firstFailure.failureKind(),
-                firstFailure.detail(),
+                globalKind,
+                globalDetail,
                 queryCount,
                 notReadyWorkers,
                 List.copyOf(targetReports));
+    }
+
+    private static FailureKind aggregateQueryFailureKind(List<QueryComparison> comparisons) {
+        FailureKind worst = FailureKind.NONE;
+        for (QueryComparison comparison : comparisons) {
+            if (!comparison.passed()) {
+                worst = higherPriority(worst, comparison.failureKind());
+            }
+        }
+        return worst;
+    }
+
+    private static String firstQueryFailureDetail(List<QueryComparison> comparisons, FailureKind targetKind) {
+        if (targetKind == FailureKind.NONE) {
+            return null;
+        }
+        for (QueryComparison comparison : comparisons) {
+            if (!comparison.passed() && comparison.failureKind() == targetKind) {
+                return comparison.detail();
+            }
+        }
+        return comparisons.stream()
+                .filter(comparison -> !comparison.passed())
+                .map(QueryComparison::detail)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static String firstObservedVersion(List<QueryComparison> comparisons) {
+        for (QueryComparison comparison : comparisons) {
+            if (comparison.indexVersion() != null && !comparison.indexVersion().isBlank()) {
+                return comparison.indexVersion();
+            }
+        }
+        return null;
+    }
+
+    private static FailureKind higherPriority(FailureKind first, FailureKind second) {
+        return priority(first) >= priority(second) ? first : second;
+    }
+
+    private static int priority(FailureKind kind) {
+        return switch (kind) {
+            case NONE -> 0;
+            case INFRASTRUCTURE_ERROR -> 1;
+            case HTTP_ERROR -> 2;
+            case FUNCTIONAL_MISMATCH -> 3;
+        };
     }
 
     private static int firstDiffIndex(List<Integer> expected, List<Integer> actual) {

@@ -38,6 +38,8 @@ import static org.ulpgc.tarantino.checks.ApiNames.WORKERS;
 final class WorkerDiscovery {
 
     static final Duration DEFAULT_RETRY_DELAY = Duration.ofMillis(200);
+    static final String STATE_NOT_READY = "not_ready";
+    static final String STATE_PROBE_ERROR = "probe_error";
 
     @FunctionalInterface
     interface Sleeper {
@@ -71,12 +73,24 @@ final class WorkerDiscovery {
             String node,
             String host,
             int port,
-            List<String> reasons) {
+            String url,
+            int readinessStatus,
+            String readinessState,
+            List<String> reasons,
+            boolean participated) {
     }
 
     record DiscoveryResult(
             List<ReadyWorker> ready,
-            List<NotReadyWorker> notReady) {
+            List<NotReadyWorker> notReady,
+            List<String> readinessErrors) {
+
+        boolean hasReadinessErrors() {
+            return !readinessErrors.isEmpty();
+        }
+    }
+
+    private record OperationalAttempt(CheckedClient.Response response, int attempts) {
     }
 
     private final CheckedClient client;
@@ -107,9 +121,12 @@ final class WorkerDiscovery {
     }
 
     List<WorkerEndpoint> listWorkers() throws IOException, InterruptedException {
-        CheckedClient.Response response = getOperationalWithRetry(CONTROL_WORKERS);
+        OperationalAttempt result = getOperationalWithRetry(CONTROL_WORKERS);
+        CheckedClient.Response response = result.response();
         if (response.status() != HTTP_OK) {
-            throw new IOException("GET " + CONTROL_WORKERS + " returned HTTP " + response.status());
+            throw new IOException(
+                    "GET " + CONTROL_WORKERS + " returned HTTP " + response.status()
+                            + " after " + result.attempts() + " attempt(s)");
         }
         JsonNode json = response.json();
         if (json == null || !json.has(WORKERS) || !json.get(WORKERS).isArray()) {
@@ -139,12 +156,31 @@ final class WorkerDiscovery {
     DiscoveryResult discoverQueryWorkers() throws IOException, InterruptedException {
         List<ReadyWorker> ready = new ArrayList<>();
         List<NotReadyWorker> notReady = new ArrayList<>();
+        List<String> readinessErrors = new ArrayList<>();
         for (WorkerEndpoint worker : listWorkers()) {
             if (!worker.alive()) {
                 continue;
             }
-            CheckedClient.Response readiness = client.getRaw(worker.baseUrl() + READY_QUERY);
-            Stage3HeaderChecks.assertReadinessResponse(readiness, worker.workerId());
+            CheckedClient.Response readiness = null;
+            try {
+                readiness = client.getRaw(worker.baseUrl() + READY_QUERY);
+                Stage3HeaderChecks.assertReadinessResponse(readiness, worker.workerId());
+            } catch (IOException | AssertionError failure) {
+                String message = worker.workerId() + " readiness probe failed: " + failure.getMessage();
+                int observedStatus = readiness != null ? readiness.status() : 0;
+                readinessErrors.add(message);
+                notReady.add(new NotReadyWorker(
+                        worker.workerId(),
+                        worker.node(),
+                        worker.host(),
+                        worker.port(),
+                        worker.baseUrl(),
+                        observedStatus,
+                        STATE_PROBE_ERROR,
+                        List.of(message),
+                        false));
+                continue;
+            }
             JsonNode body = readiness.json();
             if (readiness.status() == HTTP_OK) {
                 ready.add(new ReadyWorker(
@@ -165,13 +201,17 @@ final class WorkerDiscovery {
                         worker.node(),
                         worker.host(),
                         worker.port(),
-                        List.copyOf(reasons)
+                        worker.baseUrl(),
+                        readiness.status(),
+                        STATE_NOT_READY,
+                        List.copyOf(reasons),
+                        false
                 ));
             }
         }
         ready.sort(Comparator.comparing(entry -> entry.worker().workerId()));
         notReady.sort(Comparator.comparing(NotReadyWorker::workerId));
-        return new DiscoveryResult(List.copyOf(ready), List.copyOf(notReady));
+        return new DiscoveryResult(List.copyOf(ready), List.copyOf(notReady), List.copyOf(readinessErrors));
     }
 
     List<ReadyWorker> readyQueryWorkers() throws IOException, InterruptedException {
@@ -184,9 +224,12 @@ final class WorkerDiscovery {
      * @throws IOException if the request fails, returns a non-200 status, or omits/malforms {@code index_version}
      */
     String requirePublishedIndexVersion() throws IOException, InterruptedException {
-        CheckedClient.Response response = getOperationalWithRetry(INDEX_STATUS);
+        OperationalAttempt result = getOperationalWithRetry(INDEX_STATUS);
+        CheckedClient.Response response = result.response();
         if (response.status() != HTTP_OK) {
-            throw new IOException("GET " + INDEX_STATUS + " returned HTTP " + response.status());
+            throw new IOException(
+                    "GET " + INDEX_STATUS + " returned HTTP " + response.status()
+                            + " after " + result.attempts() + " attempt(s)");
         }
         JsonNode body = response.json();
         if (body == null || !body.isObject() || !body.hasNonNull(INDEX_VERSION)) {
@@ -203,32 +246,33 @@ final class WorkerDiscovery {
         return version;
     }
 
-    private CheckedClient.Response getOperationalWithRetry(String path) throws IOException, InterruptedException {
+    private OperationalAttempt getOperationalWithRetry(String path) throws IOException, InterruptedException {
         long deadlineNanos = nanoTime.getAsLong() + retryBudget.toNanos();
         String url = operationalUrl + path;
+        int attempts = 0;
         while (true) {
+            attempts++;
             try {
                 CheckedClient.Response response = client.getRaw(url);
                 if (response.status() != HTTP_UNAVAILABLE) {
-                    return response;
+                    return new OperationalAttempt(response, attempts);
                 }
                 Duration delay = parseRetryAfter(response.header(RETRY_AFTER), defaultRetryDelay);
                 long remainingNanos = deadlineNanos - nanoTime.getAsLong();
-                if (remainingNanos <= 0L || delay.toNanos() > remainingNanos) {
-                    return response;
+                if (remainingNanos <= 0L || delay.compareTo(Duration.ofNanos(remainingNanos)) > 0) {
+                    return new OperationalAttempt(response, attempts);
                 }
                 sleeper.sleep(delay);
             } catch (JsonProcessingException invalidJson) {
                 throw new IOException("GET " + path + " returned invalid JSON: " + invalidJson.getOriginalMessage(), invalidJson);
             } catch (IOException transportError) {
                 long remainingNanos = deadlineNanos - nanoTime.getAsLong();
-                if (remainingNanos <= 0L) {
-                    throw transportError;
+                if (remainingNanos <= 0L || defaultRetryDelay.toNanos() > remainingNanos) {
+                    throw new IOException(
+                            "GET " + path + " failed after " + attempts + " attempt(s): " + transportError.getMessage(),
+                            transportError);
                 }
-                Duration delay = defaultRetryDelay.toNanos() < remainingNanos
-                        ? defaultRetryDelay
-                        : Duration.ofNanos(remainingNanos);
-                sleeper.sleep(delay);
+                sleeper.sleep(defaultRetryDelay);
             }
         }
     }

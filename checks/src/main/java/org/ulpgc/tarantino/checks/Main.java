@@ -21,6 +21,7 @@ public class Main {
     static final int EXIT_OK = 0;
     static final int EXIT_FAILED = 1;
     static final int EXIT_USAGE = 2;
+    static final int EXIT_INFRASTRUCTURE_ERROR = 3;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
     private static final String GENERATE_EXPECTED = "--generate-expected";
@@ -122,9 +123,15 @@ public class Main {
         EquivalenceCommand.EquivalenceReport report = command.run(oracleFile, outputFile);
         if (!report.passed()) {
             LOGGER.error("Equivalence failed ({}): {}", report.failureKind(), report.failureDetail());
-            return EXIT_FAILED;
+            return exitCodeFor(report.failureKind());
         }
         return EXIT_OK;
+    }
+
+    private static int exitCodeFor(EquivalenceCommand.FailureKind failureKind) {
+        return failureKind == EquivalenceCommand.FailureKind.INFRASTRUCTURE_ERROR
+                ? EXIT_INFRASTRUCTURE_ERROR
+                : EXIT_FAILED;
     }
 
     private static int runDocuments(String[] args, ChecksConfig config, CheckedClient client)
@@ -149,7 +156,7 @@ public class Main {
         DocumentsCommand.DocumentsReport report = command.run(runDir, outputFile);
         if (!report.passed()) {
             LOGGER.error("Documents check failed ({}): {}", report.failureKind(), report.failureDetail());
-            return EXIT_FAILED;
+            return exitCodeFor(report.failureKind());
         }
         return EXIT_OK;
     }
