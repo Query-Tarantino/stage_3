@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/lib.sh"
 
-run_recovery 1 recover_from_crash indexer after-mark
+run_recovery recover_from_crash indexer:after-mark

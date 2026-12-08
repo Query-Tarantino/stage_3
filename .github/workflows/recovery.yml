@@ -76,13 +76,15 @@ jobs:
           name: recovery-jars
           path: |
             services/*/target/*-1.0-SNAPSHOT.jar
+            worker/target/worker-1.0-SNAPSHOT.jar
             bench/target/bench-1.0-SNAPSHOT.jar
+            checks/target/checks-1.0-SNAPSHOT.jar
             !**/target/original-*.jar
           if-no-files-found: error
           retention-days: 1
 
   recover:
-    name: Recover ${{ matrix.row }} with ${{ matrix.replicas }} replicas
+    name: Recover ${{ matrix.row }} in ${{ matrix.design }} with the ${{ matrix.take }} take
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -92,21 +94,24 @@ jobs:
         row:
           - 01-crawler-after-claim
           - 02-crawler-after-datalake-write
-          - 03-crawler-after-downloaded
-          - 04-crawler-after-dequeue
-          - 05-indexer-after-dequeue
-          - 06-indexer-during-batch-write
-          - 07-indexer-after-publish
-          - 08-indexer-after-mark
-          - 09-crawler-paused
-          - 10-indexer-paused
-          - 11-control-killed
-          - 13-mongo-stopped
-          - 14-query-replica-killed
-        replicas: [1, 2, 3]
-        exclude:
-          - row: 14-query-replica-killed
-            replicas: 1
+          - 03-crawler-after-replication
+          - 04-crawler-after-downloaded
+          - 05-crawler-after-dequeue
+          - 06-indexer-after-dequeue
+          - 07-indexer-during-batch-write
+          - 08-indexer-after-publish
+          - 09-indexer-after-mark
+          - 10-worker-paused
+          - 11-control-leader-killed
+          - 12-mongo-stopped
+          - 13-query-worker-killed
+        design: [local, grid]
+        take: [transactional]
+        include:
+          - { row: 05-crawler-after-dequeue, design: local, take: plain }
+          - { row: 05-crawler-after-dequeue, design: grid, take: plain }
+          - { row: 06-indexer-after-dequeue, design: local, take: plain }
+          - { row: 06-indexer-after-dequeue, design: grid, take: plain }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -135,16 +140,17 @@ jobs:
       - name: Run the recovery
         env:
           ROW: ${{ matrix.row }}
-          REPLICAS: ${{ matrix.replicas }}
+          TARANTINO_INDEX_DESIGN: ${{ matrix.design }}
+          TARANTINO_QUEUE_TAKE: ${{ matrix.take }}
         run: |
           mkdir -p benchmarks/runs
-          "scripts/recovery/$ROW.sh" "$REPLICAS"
+          "scripts/recovery/$ROW.sh"
 
       - name: Keep the run
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: recovery-${{ matrix.row }}-r${{ matrix.replicas }}
+          name: recovery-${{ matrix.row }}-${{ matrix.design }}-${{ matrix.take }}
           path: benchmarks/runs/
           if-no-files-found: warn
           retention-days: 14
