@@ -65,6 +65,9 @@ import java.util.stream.Stream;
  */
 public final class ControlFactory {
 
+    /** The {@code TARANTINO_CANDIDATES} value that seeds nothing (SPEC §4.7). */
+    public static final String NO_CANDIDATES = "none";
+
     private ControlFactory() {
     }
 
@@ -114,8 +117,11 @@ public final class ControlFactory {
         return new WorkerRoutes(new MongoWorkers(connections.database(), config.workerTimeout()));
     }
 
-    /** The books to seed (SPEC §4.7): every book of the local mirror, or the ids of a workload file in its order. */
+    /** The books to seed (SPEC §4.7): none, every book of the local mirror, or the ids of a workload file in its order. */
     public static List<Integer> candidates(TarantinoConfig config) {
+        if (NO_CANDIDATES.equals(config.candidates())) {
+            return List.of();
+        }
         if (TarantinoConfig.MIRROR_CANDIDATES.equals(config.candidates())) {
             return new LocalMirror(config.mirror().orElseThrow()).bookIds();
         }
