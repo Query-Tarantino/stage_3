@@ -129,8 +129,8 @@ await_crash() {
 
 first_crash() {
     "${COMPOSE[@]}" ps --all --quiet worker \
-        | xargs docker inspect --format "{{if and (eq .State.Status \"exited\") (eq .State.ExitCode $CRASH_EXIT_CODE)}}{{.Id}} {{.State.FinishedAt}}{{end}}" \
-        | sed -n '/./{p;q;}'
+        | xargs docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.Id}} {{.State.FinishedAt}}' \
+        | awk -v code="$CRASH_EXIT_CODE" '$1 == "exited" && $2 == code { print $3, $4; exit }'
 }
 
 first_worker() {
