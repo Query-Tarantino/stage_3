@@ -1,0 +1,84 @@
+name: Corpus
+
+on:
+  push:
+    branches: [dev, main]
+    paths: [workload/corpus.sha256]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USER: querytarantino
+  CHECKSUMS: workload/corpus.sha256
+  CANDIDATES: target/corpus-candidates.txt
+  RELEASE_BOOKS: target/release-books
+  MIRROR: benchmarks/mirror
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  push:
+    name: Push the corpus image of workload/corpus.sha256
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Name the image and the release after workload/corpus.sha256
+        run: |
+          tag=$(sha256sum "$CHECKSUMS" | cut -c1-12)
+          echo "IMAGE=$REGISTRY_USER/tarantino-corpus:$tag" >> "$GITHUB_ENV"
+          echo "RELEASE=corpus-$tag" >> "$GITHUB_ENV"
+
+      - name: Download the books of the release and list the rest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RELEASE_BOOKS"
+          if gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release download "$RELEASE" --pattern '*.txt' --dir "$RELEASE_BOOKS"
+          else
+            echo "No release $RELEASE: every book comes from the mirror"
+          fi
+          find "$RELEASE_BOOKS" -name '*.txt' -printf '%f\n' | sed 's/\.txt$//' > target/release-ids.txt
+          cut -d ' ' -f 1 "$CHECKSUMS" | grep -vxF -f target/release-ids.txt > "$CANDIDATES"
+
+      - uses: ./.github/actions/mirror
+        with:
+          candidates: ${{ env.CANDIDATES }}
+
+      - name: Lay the books of the release over the mirror
+        run: |
+          find "$RELEASE_BOOKS" -name '*.txt' | while IFS= read -r book; do
+            id=$(basename "$book" .txt)
+            install -D -m 644 "$book" "$MIRROR/$id/pg$id.txt"
+          done
+
+      - name: Build tarantino-corpus
+        run: docker build --platform linux/amd64 --file cluster/corpus/Dockerfile --tag "$IMAGE" "$MIRROR"
+
+      - name: Check every book of the image against workload/corpus.sha256
+        run: docker run --rm --volume "$PWD:/repo:ro" "$IMAGE" sh /repo/cluster/corpus/check-mirror.sh /corpus "/repo/$CHECKSUMS"
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login --username "$REGISTRY_USER" --password-stdin <<< "$DOCKERHUB_TOKEN"
+
+      - name: Push tarantino-corpus
+        run: docker push "$IMAGE"
+
+      - name: Log out of Docker Hub
+        if: ${{ always() }}
+        run: docker logout
