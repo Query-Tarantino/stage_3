@@ -11,6 +11,7 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.BATCH_ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ENQUEUED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.GENERATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.LOCATIONS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM;
 
@@ -26,7 +27,8 @@ public final class MongoIndexes {
                 new IndexModel(Indexes.ascending(STATUS, ENQUEUED_AT)),
                 new IndexModel(Indexes.ascending(STATUS, LEASE_UNTIL)),
                 new IndexModel(Indexes.ascending(BATCH_ID)),
-                new IndexModel(Indexes.ascending(GENERATION, STATUS))));
+                new IndexModel(Indexes.ascending(GENERATION, STATUS)),
+                new IndexModel(Indexes.ascending(LOCATIONS, STATUS))));
     }
 
     /** The index of {@code batches_g<generation>}, in both designs, before the first batch of that generation. */
