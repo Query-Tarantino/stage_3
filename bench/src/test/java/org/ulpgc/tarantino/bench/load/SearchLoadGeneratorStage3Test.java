@@ -154,6 +154,32 @@ class SearchLoadGeneratorStage3Test {
     }
 
     @Test
+    void staggersInitialQueryOffsetPerClientAndWrapsAroundQueryList() throws Exception {
+        List<String> observedPaths = new CopyOnWriteArrayList<>();
+        HttpServer gw = startGateway("n1-w1", "n1", new AtomicInteger(), new AtomicInteger(), observedPaths, new CopyOnWriteArrayList<>());
+        try {
+            RunContext context = RunContext.of("staggered-offsets", "abcdef1", tempDir);
+            SearchLoadGenerator generator = new SearchLoadGenerator(
+                    List.of("http://127.0.0.1:" + gw.getAddress().getPort()),
+                    List.of("alpha", "beta", "gamma"),
+                    context,
+                    Duration.ofSeconds(5),
+                    100);
+
+            LoadSummary summary = generator.runFixedRequests(5, 1, "staggered-clients-5");
+
+            assertEquals(5L, summary.totalRequests());
+            assertEquals(5L, summary.okRequests());
+            assertEquals(Set.of("/documents/alpha", "/documents/beta", "/documents/gamma"), Set.copyOf(observedPaths));
+            assertEquals(2L, observedPaths.stream().filter("/documents/alpha"::equals).count());
+            assertEquals(2L, observedPaths.stream().filter("/documents/beta"::equals).count());
+            assertEquals(1L, observedPaths.stream().filter("/documents/gamma"::equals).count());
+        } finally {
+            gw.stop(0);
+        }
+    }
+
+    @Test
     void toleratesAbsentOptionalHeadersOn200Responses() throws Exception {
         HttpServer bare = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         bare.createContext("/documents/", exchange -> {

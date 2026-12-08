@@ -380,7 +380,7 @@ public class SearchLoadGenerator {
 
         private void sendUntilStopped(int clientIndex) {
             String gateway = gatewayUrls.get(clientIndex % gatewayUrls.size());
-            int nextQuery = 0;
+            int nextQuery = clientIndex % paths.size();
             while (!stop.get() && !Thread.currentThread().isInterrupted() && writeFailure.get() == null) {
                 String path = paths.get(nextQuery);
                 nextQuery = (nextQuery + 1) % paths.size();
@@ -390,7 +390,7 @@ public class SearchLoadGenerator {
 
         private void sendFixedCount(int clientIndex, int count) {
             String gateway = gatewayUrls.get(clientIndex % gatewayUrls.size());
-            int nextQuery = 0;
+            int nextQuery = clientIndex % paths.size();
             for (int sent = 0; sent < count && !Thread.currentThread().isInterrupted() && writeFailure.get() == null; sent++) {
                 String path = paths.get(nextQuery);
                 nextQuery = (nextQuery + 1) % paths.size();
