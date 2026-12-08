@@ -20,7 +20,7 @@ class RecoveryDelayToolTest {
     Path runs;
 
     @Test
-    void takesEachRecoveryRunAsOneRepetitionOfItsModeAndReplicas() throws IOException {
+    void takesEachRecoveryRunAsOneRepetitionOfItsRowModeAndReplicas() throws IOException {
         Path row04 = recoveryRun("20261103-091919-recovery-04-r1-05e4b5a", List.of(
                 line("control", 1342, "QUEUED", "QUEUED", "2026-11-03T09:19:28Z"),
                 line("crawler", 1342, "QUEUED", "DOWNLOADING", "2026-11-03T09:19:29Z")));
@@ -34,8 +34,9 @@ class RecoveryDelayToolTest {
         assertEquals(0, RecoveryDelayTool.run(List.of(output.toString(), row04.toString(), row05.toString())));
 
         String summary = Files.readString(output.resolve("summary.csv"));
-        assertTrue(summary.contains("requeue_delay,\"mode=hazelcast,replicas=1\",11500.00,2121.32,19059.31,12000.00,14000.00,14000.00,ms"), summary);
-        assertTrue(summary.contains("reclaim_delay,\"mode=hazelcast,replicas=1\",12500.00,2121.32,19059.31,13000.00,15000.00,15000.00,ms"), summary);
+        assertTrue(summary.contains("requeue_delay,\"row=04,mode=hazelcast,replicas=1\",10000.00"), summary);
+        assertTrue(summary.contains("requeue_delay,\"row=05,mode=hazelcast,replicas=1\",13000.00"), summary);
+        assertTrue(summary.contains("reclaim_delay,\"row=05,mode=hazelcast,replicas=1\",14000.00"), summary);
     }
 
     @Test
@@ -48,7 +49,7 @@ class RecoveryDelayToolTest {
 
         String summary = Files.readString(output.resolve("summary.csv"));
         assertFalse(summary.contains("requeue_delay"), summary);
-        assertTrue(summary.contains("reclaim_delay,\"mode=activemq-persistent,replicas=1\",3000.00"), summary);
+        assertTrue(summary.contains("reclaim_delay,\"row=05,mode=activemq-persistent,replicas=1\",3000.00"), summary);
     }
 
     private Path recoveryRun(String runId, List<String> logLines) throws IOException {
