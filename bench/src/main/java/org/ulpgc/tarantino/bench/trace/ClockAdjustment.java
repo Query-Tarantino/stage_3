@@ -12,9 +12,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Immutable per-node clock-offset map for converting node timestamps to the operator machine's clock (SPEC §9).
@@ -27,9 +29,9 @@ import java.util.Optional;
  * the instant unchanged), while {@link #requireOperatorTime(String, Instant)} fails fast. Callers can inspect offset
  * availability explicitly via {@link #offsetOf(String)} or {@link #hasOffset(String)}.</p>
  *
- * <p>{@link #readManifestOffsets(Path)} reads raw {@code clockOffsetAtStart} and {@code clockOffsetAtEnd} values from
- * {@code manifest.json} via Jackson {@link JsonNode} without selecting or interpolating between them, because SPEC §9
- * does not yet fix a selection policy when start and end offsets differ.</p>
+ * <p>{@link #fromManifest(Path)} applies the agreed run clock policy: {@code clockOffsetAtStart} shifts all instants of
+ * the run, {@code clockOffsetAtEnd} is used as a fallback only when a node lacks a start offset, offsets are never
+ * interpolated, and {@code drift = clockOffsetAtEnd - clockOffsetAtStart} is reported when both offsets exist.</p>
  */
 public final class ClockAdjustment {
 
@@ -48,6 +50,38 @@ public final class ClockAdjustment {
         public NodeManifestOffsets {
             Objects.requireNonNull(atStart, "atStart must not be null");
             Objects.requireNonNull(atEnd, "atEnd must not be null");
+        }
+
+        /** {@code atEnd - atStart} when both offsets exist, representing clock drift over the run without interpolation. */
+        public Optional<Duration> drift() {
+            if (atStart.isEmpty() || atEnd.isEmpty()) {
+                return Optional.empty();
+            }
+            return Optional.of(atEnd.get().minus(atStart.get()));
+        }
+    }
+
+    /**
+     * Resolved manifest clock policy: the {@link ClockAdjustment} applied across the run ({@code atStart}, or
+     * {@code atEnd} only when {@code atStart} is absent), per-node {@code drift = atEnd - atStart} for reporting, and
+     * the set of nodes that fell back to {@code atEnd}.
+     */
+    public record ManifestClockResolution(
+            ClockAdjustment adjustment,
+            Map<String, Duration> driftsByNode,
+            Set<String> endOffsetFallbackNodes) {
+
+        public ManifestClockResolution {
+            Objects.requireNonNull(adjustment, "adjustment must not be null");
+            Objects.requireNonNull(driftsByNode, "driftsByNode must not be null");
+            Objects.requireNonNull(endOffsetFallbackNodes, "endOffsetFallbackNodes must not be null");
+            driftsByNode = Collections.unmodifiableMap(new LinkedHashMap<>(driftsByNode));
+            endOffsetFallbackNodes = Collections.unmodifiableSet(new LinkedHashSet<>(endOffsetFallbackNodes));
+        }
+
+        /** Returns {@code atEnd - atStart} for {@code node} when both offsets were recorded. */
+        public Optional<Duration> driftOf(String node) {
+            return Optional.ofNullable(driftsByNode.get(validateNode(node)));
         }
     }
 
@@ -120,6 +154,39 @@ public final class ClockAdjustment {
             result.put(name, new NodeManifestOffsets(start, end));
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Resolves manifest clock offsets using {@code atStart} for all shifts, falling back to {@code atEnd} only for a
+     * node without {@code atStart}, never interpolating, and computing {@code drift = atEnd - atStart} when both exist.
+     */
+    public static ManifestClockResolution fromManifest(Path manifestJson) throws IOException {
+        return resolveManifestOffsets(readManifestOffsets(manifestJson));
+    }
+
+    /** Variant of {@link #fromManifest(Path)} using an explicitly provided {@link ObjectMapper}. */
+    public static ManifestClockResolution fromManifest(Path manifestJson, ObjectMapper mapper) throws IOException {
+        return resolveManifestOffsets(readManifestOffsets(manifestJson, mapper));
+    }
+
+    /** Applies the agreed start-offset and drift policy over pre-read {@link NodeManifestOffsets}. */
+    public static ManifestClockResolution resolveManifestOffsets(Map<String, NodeManifestOffsets> rawOffsets) {
+        Objects.requireNonNull(rawOffsets, "rawOffsets must not be null");
+        Map<String, Duration> selected = new LinkedHashMap<>();
+        Map<String, Duration> drifts = new LinkedHashMap<>();
+        Set<String> fallbacks = new LinkedHashSet<>();
+        for (Map.Entry<String, NodeManifestOffsets> entry : rawOffsets.entrySet()) {
+            String node = validateNode(entry.getKey());
+            NodeManifestOffsets offsets = Objects.requireNonNull(entry.getValue(), "offsets for node " + node + " must not be null");
+            if (offsets.atStart().isPresent()) {
+                selected.put(node, offsets.atStart().get());
+                offsets.drift().ifPresent(drift -> drifts.put(node, drift));
+            } else if (offsets.atEnd().isPresent()) {
+                selected.put(node, offsets.atEnd().get());
+                fallbacks.add(node);
+            }
+        }
+        return new ManifestClockResolution(ClockAdjustment.of(selected), drifts, fallbacks);
     }
 
     /** Returns an unmodifiable view of all configured node offsets. */

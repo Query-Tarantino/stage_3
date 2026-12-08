@@ -142,4 +142,57 @@ class ClockAdjustmentTest {
         assertEquals(Optional.of(Duration.ofNanos(-7_250_000L)), pr34Offsets.get("n3").atStart());
         assertEquals(Optional.empty(), pr34Offsets.get("n3").atEnd());
     }
+
+    @Test
+    void resolvesStartOffsetAsPrimaryEndOnlyAsFallbackAndComputesDriftWithoutInterpolation(@TempDir Path tempDir)
+            throws IOException {
+        Path manifest = tempDir.resolve("manifest-policy.json");
+        Files.writeString(manifest, """
+                {
+                  "run_id": "20261208-140000-routing-trace-grid-ce42911",
+                  "nodes": [
+                    {
+                      "name": "n1",
+                      "clock_offset_at_start": { "offset_ms": 12.5 },
+                      "clock_offset_at_end": { "offset_ms": 15.0 }
+                    },
+                    {
+                      "name": "n2",
+                      "clock_offset_at_start": { "offset_ms": 5.0 },
+                      "clock_offset_at_end": { "offset_ms": 3.5 }
+                    },
+                    {
+                      "name": "n3",
+                      "clock_offset_at_start": { "offset_ms": -4.0 }
+                    },
+                    {
+                      "name": "n4",
+                      "clock_offset_at_end": { "offset_ms": 9.0 }
+                    },
+                    {
+                      "name": "n5"
+                    }
+                  ]
+                }
+                """);
+
+        ClockAdjustment.ManifestClockResolution resolved = ClockAdjustment.fromManifest(manifest);
+
+        assertEquals(Optional.of(Duration.ofNanos(12_500_000L)), resolved.adjustment().offsetOf("n1"));
+        assertEquals(Optional.of(Duration.ofNanos(5_000_000L)), resolved.adjustment().offsetOf("n2"));
+        assertEquals(Optional.of(Duration.ofNanos(-4_000_000L)), resolved.adjustment().offsetOf("n3"));
+        assertEquals(Optional.of(Duration.ofNanos(9_000_000L)), resolved.adjustment().offsetOf("n4"));
+        assertEquals(Optional.empty(), resolved.adjustment().offsetOf("n5"));
+
+        assertEquals(Optional.of(Duration.ofNanos(2_500_000L)), resolved.driftOf("n1"));
+        assertEquals(Optional.of(Duration.ofNanos(-1_500_000L)), resolved.driftOf("n2"));
+        assertEquals(Optional.empty(), resolved.driftOf("n3"));
+        assertEquals(Optional.empty(), resolved.driftOf("n4"));
+        assertEquals(Optional.empty(), resolved.driftOf("n5"));
+        assertEquals(java.util.Set.of("n4"), resolved.endOffsetFallbackNodes());
+
+        assertEquals(BASE.minusNanos(12_500_000L), resolved.adjustment().toOperatorTime("n1", BASE));
+        assertThrows(UnsupportedOperationException.class, () -> resolved.driftsByNode().put("n5", Duration.ZERO));
+        assertThrows(UnsupportedOperationException.class, () -> resolved.endOffsetFallbackNodes().add("n1"));
+    }
 }
