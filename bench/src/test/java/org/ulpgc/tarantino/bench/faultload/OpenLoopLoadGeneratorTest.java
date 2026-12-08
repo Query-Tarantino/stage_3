@@ -570,6 +570,140 @@ class OpenLoopLoadGeneratorTest {
         }
     }
 
+    @Test
+    void sinkRuntimeExceptionsDoNotDoubleCountOrBreakSubsequentTicksAndClientStillCloses() throws Exception {
+        FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
+                50.0, Optional.empty(), Duration.ofSeconds(2), 4);
+        MutableClock clock = new MutableClock(T0);
+        ManualTickScheduler scheduler = new ManualTickScheduler();
+        AtomicInteger clientClosed = new AtomicInteger();
+        AtomicInteger sinkCalls = new AtomicInteger();
+        CountDownLatch twoSinkCalls = new CountDownLatch(2);
+
+        FaultLoadClient client = new FaultLoadClient() {
+            @Override
+            public Response execute(String path, Duration timeout) {
+                return new HttpReply(200, Optional.of("ok"), Optional.empty(), Optional.empty(), Optional.empty());
+            }
+
+            @Override
+            public void close() {
+                clientClosed.incrementAndGet();
+            }
+        };
+
+        FaultLoadSampleSink failingSink = new FaultLoadSampleSink() {
+            @Override
+            public void onSample(FaultLoadSample sample) {
+                sinkCalls.incrementAndGet();
+                twoSinkCalls.countDown();
+                throw new IllegalStateException("simulated sink write failure");
+            }
+
+            @Override
+            public void close() {
+                throw new IllegalStateException("simulated sink close failure");
+            }
+        };
+
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                    config, List.of("/documents/sink-err"), client, failingSink, clock, scheduler, executor);
+            generator.start();
+            scheduler.fireTick();
+            scheduler.fireTick();
+            assertTrue(twoSinkCalls.await(2, TimeUnit.SECONDS));
+
+            IllegalStateException closeFailure = assertThrows(IllegalStateException.class, generator::stop);
+            assertTrue(closeFailure.getMessage().contains("simulated sink close failure"));
+            OpenLoopLoadGenerator.RunSummary summary = generator.summary();
+            assertEquals(2L, summary.scheduledCount());
+            assertEquals(2L, summary.completedCount());
+            assertEquals(0L, summary.connectionErrorCount());
+            assertEquals(2L, summary.accountedCount());
+            assertEquals(2, sinkCalls.get());
+            assertEquals(1, clientClosed.get());
+        }
+    }
+
+    @Test
+    void clientRuntimeExceptionAndNullResponseClassifyOnceAsConnectionErrorWithoutPermitLeak() {
+        FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
+                50.0, Optional.empty(), Duration.ofSeconds(2), 1);
+        MutableClock clock = new MutableClock(T0);
+        ManualTickScheduler scheduler = new ManualTickScheduler();
+        RecordingSink sink = new RecordingSink();
+        AtomicInteger calls = new AtomicInteger();
+
+        FaultLoadClient erraticClient = (path, timeout) -> switch (calls.incrementAndGet()) {
+            case 1 -> throw new IllegalStateException("unexpected client failure");
+            case 2 -> null;
+            default -> new FaultLoadClient.HttpReply(200, Optional.of("ok-3"), Optional.empty(), Optional.empty(), Optional.empty());
+        };
+
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                     config, List.of("/documents/erratic"), erraticClient, sink, clock, scheduler, executor)) {
+            generator.start();
+            scheduler.fireTick();
+            assertTrue(sink.awaitCount(1, Duration.ofSeconds(2)));
+            scheduler.fireTick();
+            assertTrue(sink.awaitCount(2, Duration.ofSeconds(2)));
+            scheduler.fireTick();
+            assertTrue(sink.awaitCount(3, Duration.ofSeconds(2)));
+
+            OpenLoopLoadGenerator.RunSummary summary = generator.stop();
+            assertEquals(3L, summary.scheduledCount());
+            assertEquals(1L, summary.completedCount());
+            assertEquals(2L, summary.connectionErrorCount());
+            assertEquals(3L, summary.accountedCount());
+        }
+
+        List<FaultLoadSample> samples = sink.sortedSamples();
+        assertEquals(FaultLoadSample.Outcome.CONNECTION_ERROR, samples.get(0).outcome());
+        assertEquals(FaultLoadSample.Outcome.CONNECTION_ERROR, samples.get(1).outcome());
+        assertEquals(FaultLoadSample.Outcome.COMPLETED, samples.get(2).outcome());
+    }
+
+    @Test
+    void cancelsQueuedBoundedWaitAndInFlightTasksWithExactAccounting() throws Exception {
+        FaultLoadConfig config = FaultLoadConfig.boundedWaitOnSaturation(
+                50.0, Optional.empty(), Duration.ofSeconds(5), 1, Duration.ofSeconds(5), 1);
+        MutableClock clock = new MutableClock(T0);
+        ManualTickScheduler scheduler = new ManualTickScheduler();
+        RecordingSink sink = new RecordingSink();
+        CountDownLatch inFlightStarted = new CountDownLatch(1);
+
+        FaultLoadClient blockingClient = (path, timeout) -> {
+            inFlightStarted.countDown();
+            new CountDownLatch(1).await();
+            return new FaultLoadClient.HttpReply(200, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        };
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            OpenLoopLoadGenerator generator = new OpenLoopLoadGenerator(
+                    config, List.of("/documents/wait-cancel"), blockingClient, sink, clock, scheduler, executor);
+            generator.start();
+            scheduler.fireTick();
+            assertTrue(inFlightStarted.await(2, TimeUnit.SECONDS));
+
+            scheduler.fireTick();
+            OpenLoopLoadGenerator.RunSummary summary = generator.cancel();
+
+            assertEquals(2L, summary.scheduledCount());
+            assertEquals(2L, summary.cancelledCount());
+            assertEquals(2L, summary.accountedCount());
+            assertEquals(0, generator.activeTaskCount());
+        }
+
+        List<FaultLoadSample> samples = sink.sortedSamples();
+        assertEquals(2, samples.size());
+        assertTrue(samples.get(0).startedAt().isPresent());
+        assertTrue(samples.get(0).latencyMicros().isPresent());
+        assertTrue(samples.get(1).startedAt().isEmpty());
+        assertTrue(samples.get(1).latencyMicros().isEmpty());
+    }
+
     private static final class ManualTickScheduler implements OpenLoopLoadGenerator.TickScheduler {
 
         private volatile Runnable tickAction;

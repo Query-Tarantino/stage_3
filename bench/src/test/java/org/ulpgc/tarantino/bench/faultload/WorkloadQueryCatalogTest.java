@@ -101,4 +101,13 @@ class WorkloadQueryCatalogTest {
         Files.createDirectories(directoryPath);
         assertThrows(IOException.class, () -> WorkloadQueryCatalog.load(directoryPath));
     }
+
+    @Test
+    void stripsLeadingUtf8BomBeforeCommentOrFirstQuery() {
+        WorkloadQueryCatalog withBomComment = WorkloadQueryCatalog.parse("\uFEFF# header\nfrequent: love\n");
+        assertEquals(List.of("/documents/love"), withBomComment.paths());
+
+        WorkloadQueryCatalog withBomQuery = WorkloadQueryCatalog.parse("\uFEFFwhale\n");
+        assertEquals(List.of("/documents/whale"), withBomQuery.paths());
+    }
 }

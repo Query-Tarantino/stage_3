@@ -133,4 +133,28 @@ class HttpFaultLoadClientTest {
         assertThrows(IllegalArgumentException.class, () -> new HttpFaultLoadClient("/relative", Duration.ofSeconds(1)));
         assertThrows(IllegalArgumentException.class, () -> new HttpFaultLoadClient("http://127.0.0.1:80", Duration.ZERO));
     }
+
+    @Test
+    void doesNotFollowRedirectsAndTrimsMultipleTrailingSlashes() throws Exception {
+        AtomicInteger redirectCalls = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/documents/moved", exchange -> {
+            redirectCalls.incrementAndGet();
+            exchange.getResponseHeaders().add("Location", "/documents/target");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.start();
+
+        try (HttpFaultLoadClient client = new HttpFaultLoadClient(
+                "http://127.0.0.1:" + server.getAddress().getPort() + "///",
+                Duration.ofSeconds(2))) {
+            FaultLoadClient.Response response = client.execute("/documents/moved", Duration.ofSeconds(2));
+            FaultLoadClient.HttpReply reply = assertInstanceOf(FaultLoadClient.HttpReply.class, response);
+            assertEquals(302, reply.status());
+            assertEquals(1, redirectCalls.get());
+        } finally {
+            server.stop(0);
+        }
+    }
 }

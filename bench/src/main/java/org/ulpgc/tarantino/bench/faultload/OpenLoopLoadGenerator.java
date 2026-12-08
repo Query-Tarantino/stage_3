@@ -1,5 +1,8 @@
 package org.ulpgc.tarantino.bench.faultload;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,6 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class OpenLoopLoadGenerator implements AutoCloseable {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(OpenLoopLoadGenerator.class);
     private static final int HTTP_OK = 200;
     private static final long NANOS_PER_MICRO = 1_000L;
     private static final long NANOS_PER_MILLI = 1_000_000L;
@@ -79,7 +83,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
 
     private final Semaphore inFlightPermits;
     private final Semaphore pendingWaiterPermits;
-    private final Set<Future<?>> activeFutures = ConcurrentHashMap.newKeySet();
+    private final Set<TrackedTask> activeTasks = ConcurrentHashMap.newKeySet();
 
     private final Object scheduleLock = new Object();
     private final Object activeTasksLock = new Object();
@@ -323,32 +327,32 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 });
     }
 
-    private void submitTrackedTask(Runnable body, Runnable onRejected) {
+    private void submitTrackedTask(Runnable body, Runnable onNotStarted) {
         incrementActiveTask();
-        AtomicReference<Future<?>> futureRef = new AtomicReference<>();
+        TrackedTask task = new TrackedTask(onNotStarted);
         try {
             Future<?> future = requestExecutor.submit(() -> {
+                if (!task.claim()) {
+                    return;
+                }
                 try {
                     body.run();
                 } finally {
-                    Future<?> submitted = futureRef.get();
-                    if (submitted != null) {
-                        activeFutures.remove(submitted);
-                    }
+                    activeTasks.remove(task);
                     decrementActiveTask();
                 }
             });
-            futureRef.set(future);
-            activeFutures.add(future);
+            task.attachFuture(future);
+            activeTasks.add(task);
             if (cancelRequested.get()) {
-                future.cancel(true);
+                cancelTask(task);
             }
-            if (future.isDone()) {
-                activeFutures.remove(future);
+            if (future.isDone() && task.isClaimed()) {
+                activeTasks.remove(task);
             }
         } catch (RejectedExecutionException e) {
             decrementActiveTask();
-            onRejected.run();
+            onNotStarted.run();
         }
     }
 
@@ -404,14 +408,22 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             long sequence,
             WorkloadSelector.ScheduledRequest scheduledRequest,
             Instant scheduledAt) {
+        if (cancelRequested.get() || Thread.currentThread().isInterrupted()) {
+            recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
+            return;
+        }
         Instant startedAt = clock.instant();
         String path = scheduledRequest.path();
+        FaultLoadSample sample;
         try {
             FaultLoadClient.Response response = client.execute(
                     path, config.requestTimeout(), scheduledRequest.isProbe());
+            if (response == null) {
+                throw new IllegalStateException("FaultLoadClient returned null response");
+            }
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
-            FaultLoadSample sample = switch (response) {
+            sample = switch (response) {
                 case FaultLoadClient.HttpReply reply -> buildHttpReplySample(
                         sequence, scheduledRequest, scheduledAt, startedAt, completedAt, latencyMicros, reply);
                 case FaultLoadClient.TimedOut ignored -> new FaultLoadSample(
@@ -445,14 +457,13 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                         scheduledRequest.kind(),
                         ProbeValidationResult.notApplicable());
             };
-            recordSample(sample);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.of(startedAt), clock.instant()));
+            sample = cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.of(startedAt), clock.instant());
         } catch (RuntimeException e) {
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
-            recordSample(new FaultLoadSample(
+            sample = new FaultLoadSample(
                     sequence,
                     path,
                     scheduledAt,
@@ -466,8 +477,9 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                     Optional.empty(),
                     FaultLoadSample.Outcome.CONNECTION_ERROR,
                     scheduledRequest.kind(),
-                    ProbeValidationResult.notApplicable()));
+                    ProbeValidationResult.notApplicable());
         }
+        recordSample(sample);
     }
 
     private FaultLoadSample buildHttpReplySample(
@@ -514,7 +526,12 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
         }
         synchronized (sinkLock) {
             if (!sinkClosed) {
-                sink.onSample(sample);
+                try {
+                    sink.onSample(sample);
+                } catch (RuntimeException failure) {
+                    LOGGER.warn("FaultLoadSampleSink failed for sequence {}: {}",
+                            sample.sequenceNumber(), failure.getMessage());
+                }
             }
         }
     }
@@ -546,19 +563,81 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             requestExecutor.shutdownNow();
         }
 
+        RuntimeException closeFailure = null;
         synchronized (sinkLock) {
             if (!sinkClosed) {
                 sinkClosed = true;
-                sink.close();
+                try {
+                    sink.close();
+                } catch (RuntimeException failure) {
+                    closeFailure = failure;
+                }
             }
         }
-        client.close();
+        try {
+            client.close();
+        } catch (RuntimeException failure) {
+            if (closeFailure == null) {
+                closeFailure = failure;
+            } else {
+                closeFailure.addSuppressed(failure);
+            }
+        }
+        if (closeFailure != null) {
+            throw closeFailure;
+        }
         return summary();
     }
 
     private void cancelAllActiveFutures() {
-        for (Future<?> future : activeFutures) {
+        for (TrackedTask task : activeTasks) {
+            cancelTask(task);
+        }
+    }
+
+    private void cancelTask(TrackedTask task) {
+        Future<?> future = task.future();
+        if (future != null) {
             future.cancel(true);
+        }
+        if (task.claim()) {
+            try {
+                task.runNotStarted();
+            } finally {
+                activeTasks.remove(task);
+                decrementActiveTask();
+            }
+        }
+    }
+
+    private static final class TrackedTask {
+
+        private final Runnable onNotStarted;
+        private final AtomicBoolean claimed = new AtomicBoolean(false);
+        private final AtomicReference<Future<?>> future = new AtomicReference<>();
+
+        TrackedTask(Runnable onNotStarted) {
+            this.onNotStarted = onNotStarted;
+        }
+
+        void attachFuture(Future<?> submitted) {
+            future.set(submitted);
+        }
+
+        Future<?> future() {
+            return future.get();
+        }
+
+        boolean claim() {
+            return claimed.compareAndSet(false, true);
+        }
+
+        boolean isClaimed() {
+            return claimed.get();
+        }
+
+        void runNotStarted() {
+            onNotStarted.run();
         }
     }
 

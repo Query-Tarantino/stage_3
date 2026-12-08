@@ -135,7 +135,10 @@ public final class HttpFaultLoadClient implements FaultLoadClient {
                 || uri.getHost() == null || uri.getHost().isBlank()) {
             throw new IllegalArgumentException("gatewayBaseUrl must be an absolute http/https URL with host: " + rawUrl);
         }
-        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 
     private static String messageOrClass(Exception e) {

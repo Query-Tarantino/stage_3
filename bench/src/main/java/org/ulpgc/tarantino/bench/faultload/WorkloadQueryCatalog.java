@@ -19,6 +19,7 @@ import java.util.Objects;
 public final class WorkloadQueryCatalog {
 
     private static final String COMMENT_PREFIX = "#";
+    private static final char UTF8_BOM = '\uFEFF';
 
     /** One parsed entry from {@code workload/queries.txt}, preserving its normalized query text and gateway path. */
     public record QueryEntry(String query, String path) {
@@ -87,7 +88,11 @@ public final class WorkloadQueryCatalog {
         List<QueryEntry> parsed = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             int lineNumber = i + 1;
-            String trimmed = lines.get(i).strip();
+            String rawLine = lines.get(i);
+            if (i == 0 && !rawLine.isEmpty() && rawLine.charAt(0) == UTF8_BOM) {
+                rawLine = rawLine.substring(1);
+            }
+            String trimmed = rawLine.strip();
             if (trimmed.isEmpty() || trimmed.startsWith(COMMENT_PREFIX)) {
                 continue;
             }
