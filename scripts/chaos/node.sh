@@ -71,7 +71,7 @@ on_process() {
 
 lab_defaults() {
     bash -c 'source cluster/lib.sh && export_lab_defaults && export -p' \
-        | sed -n 's/^declare -x \(TARANTINO_[A-Z0-9_]*=\)/export \1/p'
+        | sed -nE 's/^declare -x (TARANTINO_(PUBLIC_URL|OPERATIONAL_URL|CONSUL|MONGO_URI)=)/export \1/p'
 }
 
 export_cluster_environment() {
