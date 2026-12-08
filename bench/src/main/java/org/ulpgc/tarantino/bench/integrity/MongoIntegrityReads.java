@@ -9,11 +9,13 @@ import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,9 +33,9 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM_COUNT;
 
 /** What {@code bench integrity} reads from {@code book_states} and {@code batches_g<n>} (SPEC §4.3 and §8.5). */
-public final class MongoIntegrityReads {
+public final class MongoIntegrityReads implements WorkReads {
 
-    private static final List<String> WITH_DOCUMENTS =
+    static final List<String> WITH_DOCUMENTS =
             Stream.of(BookStatus.DOWNLOADED, BookStatus.INDEXING, BookStatus.PUBLISHED).map(BookStatus::name).toList();
     private static final String FIELD = "$";
     private static final String TIMES = "times";
@@ -106,6 +108,23 @@ public final class MongoIntegrityReads {
         }
         return new PublishedTotals(totals.get(TERM_COUNT, Number.class).longValue(), totals.get(POSTING_COUNT, Number.class).longValue(),
                 totals.get(BOOK_IDS, Number.class).longValue());
+    }
+
+    @Override
+    public Map<Integer, String> statusesOf(Collection<Integer> bookIds) {
+        return states.find(Filters.in(ID, bookIds))
+                .projection(Projections.include(ID, STATUS))
+                .into(new ArrayList<>()).stream()
+                .collect(Collectors.toMap(state -> state.getInteger(ID), state -> state.getString(STATUS)));
+    }
+
+    @Override
+    public Map<String, List<Integer>> bookIdsOfBatches(int generation, Collection<String> batchIds) {
+        List<ObjectId> ids = batchIds.stream().filter(ObjectId::isValid).map(ObjectId::new).toList();
+        return batches(generation).find(Filters.in(ID, ids))
+                .projection(Projections.include(ID, BOOK_IDS))
+                .into(new ArrayList<>()).stream()
+                .collect(Collectors.toMap(batch -> batch.getObjectId(ID).toHexString(), batch -> batch.getList(BOOK_IDS, Integer.class, List.of())));
     }
 
     private Set<Object> publishedBatchIds(int generation) {
