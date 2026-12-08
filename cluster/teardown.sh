@@ -5,7 +5,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source cluster/lib.sh
 
 readonly WRONG_USAGE=2
-readonly DEPLOYMENT=cluster/deployment.env
 
 tear_down() {
     on_node "$1" "if [ -f $NODE_DIRECTORY/$NODE_ENV ]; then $(compose_command --profile "'*'" down --volumes --remove-orphans); fi"

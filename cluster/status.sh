@@ -5,7 +5,6 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source cluster/lib.sh
 
 readonly WRONG_USAGE=2
-readonly SERVER_COUNT=3
 readonly CONTROL_WORKERS=http://localhost:7004/control/workers
 readonly MEMBER_LINES=64
 readonly UNREACHABLE='  no answer'

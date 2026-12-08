@@ -5,15 +5,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source cluster/lib.sh
 
 readonly WRONG_USAGE=2
-readonly RESOURCES=cluster/resources.env
-readonly TIMING=cluster/timing.env
-readonly DEPLOYMENT=cluster/deployment.env
 readonly VARIANTS=(TARANTINO_CANDIDATES TARANTINO_INDEX_BATCH TARANTINO_GRID_BACKUPS TARANTINO_DOCUMENT_REPLICAS
     TARANTINO_ROUTING TARANTINO_GATEWAY_RETRY)
-readonly SERVER_COUNT=3
 readonly GATEWAY_COUNT=2
 readonly SECOND_WORKER_NODES=2
-readonly MONGO_PORT=27017
 readonly HAZELCAST_PORT=5701
 readonly SECOND_HAZELCAST_PORT=5702
 readonly CONTROL_URL=http://localhost:7004/control
@@ -87,17 +82,6 @@ plan_profiles() {
     done
 }
 
-addresses() {
-    local node
-    for node in "$@"; do
-        node_address "$node"
-    done
-}
-
-with_port() {
-    sed "s/\$/:$1/" | paste -s -d , -
-}
-
 plan_shared() {
     local servers=("${NODES[@]:0:SERVER_COUNT}") first second
     first=$(addresses "${NODES[@]}" | with_port "$HAZELCAST_PORT")
@@ -106,7 +90,7 @@ plan_shared() {
     SHARED[COMPOSE_PROJECT_NAME]=tarantino
     SHARED[IMAGE_TAG]=$(repository_commit "$PWD")
     SHARED[TARANTINO_HAZELCAST]=$first,$second
-    SHARED[TARANTINO_MONGO_URI]="mongodb://$(addresses "${servers[@]}" | with_port "$MONGO_PORT")/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary"
+    SHARED[TARANTINO_MONGO_URI]=$(mongo_uri "${servers[@]}")
     SHARED[CONSUL_JOIN]=$(addresses "${servers[@]}" | paste -s -d , -)
 }
 

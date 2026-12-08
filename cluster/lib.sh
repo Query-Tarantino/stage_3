@@ -5,9 +5,17 @@ readonly IMAGE_PREFIX=querytarantino/
 readonly BENCH_IMAGE=${IMAGE_PREFIX}tarantino-bench
 readonly NODE_DIRECTORY=tarantino
 readonly NODE_ENV=node.env
+readonly INVENTORY=cluster/inventory.env
+readonly RESOURCES=cluster/resources.env
+readonly TIMING=cluster/timing.env
+readonly DEPLOYMENT=cluster/deployment.env
+readonly SERVER_COUNT=3
+readonly MONGO_PORT=27017
+readonly OPERATIONS_PORT=8081
+readonly DEFAULT_PUBLIC_PORT=80
 
 read_inventory() {
-    source cluster/inventory.env
+    source "$INVENTORY"
 }
 
 node_address() {
@@ -19,6 +27,21 @@ on_node() {
     local node=$1
     shift
     ssh -o BatchMode=yes "$(node_address "$node")" "$@"
+}
+
+addresses() {
+    local node
+    for node in "$@"; do
+        node_address "$node"
+    done
+}
+
+with_port() {
+    sed "s/\$/:$1/" | paste -s -d , -
+}
+
+mongo_uri() {
+    echo "mongodb://$(addresses "$@" | with_port "$MONGO_PORT")/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary"
 }
 
 compose_command() {
@@ -57,9 +80,51 @@ repository_commit() {
     fi
 }
 
+file_value() {
+    sed -n "s/^$2=//p" "$1"
+}
+
+export_if_unset() {
+    if [[ -z ${!1+set} ]]; then
+        export "$1=$2"
+    fi
+}
+
+export_unset_from() {
+    local key value
+    while IFS='=' read -r key value; do
+        if [[ $key == TARANTINO_* ]]; then
+            export_if_unset "$key" "$value"
+        fi
+    done < "$1"
+}
+
+export_lab_defaults() {
+    local nodes first file files=() port=$DEFAULT_PUBLIC_PORT
+    if [[ -f $DEPLOYMENT ]]; then
+        files=("$DEPLOYMENT" "cluster/designs/$(file_value "$DEPLOYMENT" DESIGN).env")
+    fi
+    for file in "${files[@]}" "$TIMING"; do
+        export_unset_from "$file"
+    done
+    if [[ ! -f $INVENTORY ]]; then
+        return
+    fi
+    read_inventory
+    read -r -a nodes <<< "$TARANTINO_NODES"
+    first=$(node_address "${nodes[0]}")
+    if [[ -f $RESOURCES ]]; then
+        port=$(file_value "$RESOURCES" TARANTINO_PUBLIC_PORT)
+    fi
+    export_if_unset TARANTINO_PUBLIC_URL "http://$first:$port"
+    export_if_unset TARANTINO_OPERATIONAL_URL "http://$first:$OPERATIONS_PORT"
+    export_if_unset TARANTINO_MONGO_URI "$(mongo_uri "${nodes[@]:0:SERVER_COUNT}")"
+}
+
 run_from_bench_image() {
     local jar=$1 variable
     shift
+    export_lab_defaults
     local arguments=(run --rm --pull never --network host
         --user "$(id -u):$(id -g)"
         --volume /etc/passwd:/etc/passwd:ro
