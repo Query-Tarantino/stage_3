@@ -3,6 +3,7 @@ set -euo pipefail
 
 readonly WRONG_USAGE=2
 readonly FULL_COMMIT='^[0-9a-f]{40}$'
+readonly SHORT_COMMIT_LENGTH=7
 readonly REPOSITORY=Query-Tarantino/stage_3
 readonly REPOSITORY_URL=https://github.com/$REPOSITORY.git
 readonly RAW_URL=https://raw.githubusercontent.com/$REPOSITORY
@@ -27,6 +28,8 @@ readonly COMPOSE_SHA256=6395dbb256db6ea28d5c6695bc9bc33866c07ad1c93792f8d85857f1
 readonly COMPOSE_URL=https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64
 readonly COMPOSE_PLUGIN=.docker/cli-plugins/docker-compose
 readonly NODE_FACTS=cluster/node-facts.sh
+readonly NODE_FILES=(cluster workload)
+readonly RUNS=benchmarks/runs
 
 NODES=()
 ADDRESSES=()
@@ -227,9 +230,34 @@ check_nodes() {
     install_compose
 }
 
+write_inventory() {
+    local index
+    {
+        echo "TARANTINO_NODES=\"${NODES[*]}\""
+        for index in "${!NODES[@]}"; do
+            echo "TARANTINO_ADDRESS_${NODES[index]}=${ADDRESSES[index]}"
+            echo "TARANTINO_INTERFACE_${NODES[index]}=$(fact "${NODES[index]}" interface)"
+        done
+    } > "$INVENTORY"
+}
+
+copy_to_node() {
+    tar -C "$CLONE" -czf - "${NODE_FILES[@]}" |
+        on_node "$1" "rm -rf $NODE_DIRECTORY/$NODE_CLONE && mkdir -p $NODE_DIRECTORY/$NODE_CLONE && tar -C $NODE_DIRECTORY/$NODE_CLONE -xzf -"
+}
+
+measure_network() {
+    local commit=$1 session_id=$2 run_id
+    run_id=$session_id-lab-network-${commit:0:SHORT_COMMIT_LENGTH}
+    printf 'SESSION_ID=%s\nLAB_NETWORK_RUN_ID=%s\nDOCKER_ROOTLESS=%s\n' "$session_id" "$run_id" "$(fact "${NODES[0]}" rootless)" > "$SESSION_ENV_FILE"
+    mkdir -p "$RUNS/$run_id"
+    cluster/bench.sh network "$RUNS/$run_id"
+}
+
 start() {
-    local commit=$1 index
+    local commit=$1 session_id index
     shift
+    session_id=$(date +%Y%m%d-%H%M%S)
     check_operator
     if ! running_from_clone; then
         clone "$commit"
@@ -247,7 +275,13 @@ start() {
     FACTS=$(mktemp -d)
     trap 'rm -rf "$FACTS"' EXIT
     check_nodes
-    echo "Every computer can be a node of a session at $commit: ${NODES[*]}"
+    write_inventory
+    read_inventory
+    on_each_node copy_to_node "${NODES[@]}"
+    cluster/images.sh "$commit"
+    cluster/sync-mirror.sh
+    measure_network "$commit" "$session_id"
+    echo "Session $session_id is ready at $commit on ${NODES[*]}"
 }
 
 main() {

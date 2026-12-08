@@ -9,6 +9,7 @@ readonly CORPUS_TAG_LENGTH=12
 readonly NODE_DIRECTORY=tarantino
 readonly NODE_CLONE=stage_3
 readonly NODE_ENV=node.env
+readonly SESSION_ENV_FILE=$HOME/$NODE_DIRECTORY/session.env
 readonly INVENTORY=cluster/inventory.env
 readonly RESOURCES=cluster/resources.env
 readonly TIMING=cluster/timing.env
@@ -150,6 +151,9 @@ run_from_bench_image() {
         --volume /etc/group:/etc/group:ro
         --volume "$HOME/.ssh:$HOME/.ssh:ro"
         --volume "$PWD:/repo")
+    if [[ -f $SESSION_ENV_FILE ]]; then
+        arguments+=(--volume "$SESSION_ENV_FILE:$SESSION_ENV_FILE:ro")
+    fi
     for variable in $(compgen -e); do
         if [[ $variable == TARANTINO_* ]]; then
             arguments+=(--env "$variable")
