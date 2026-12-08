@@ -61,25 +61,25 @@ public class RepairDocumentsCommand {
         Instant deadline = clock.instant().plus(budget);
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
-        Set<WorkerAddress> unavailableHolders = new HashSet<>();
+        Set<WorkerAddress> silentHolders = new HashSet<>();
         copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
                 .stream()
                 .takeWhile(book -> clock.instant().isBefore(deadline))
-                .forEach(book -> repair(book, nodes, aliveByNode, unavailableHolders));
+                .forEach(book -> repair(book, nodes, aliveByNode, silentHolders));
     }
 
     private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode,
-                        Set<WorkerAddress> unavailableHolders) {
+                        Set<WorkerAddress> silentHolders) {
         List<WorkerAddress> holders = book.locations().stream()
                 .filter(nodes::contains)
                 .flatMap(node -> aliveByNode.getOrDefault(node, List.of()).stream().limit(1))
-                .filter(holder -> !unavailableHolders.contains(holder))
+                .filter(holder -> !silentHolders.contains(holder))
                 .toList();
         List<String> targets = placement.order(book.bookId(), nodes).stream()
                 .filter(node -> !book.locations().contains(node))
                 .toList();
         for (String target : targets) {
-            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target, unavailableHolders);
+            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target, silentHolders);
             if (outcome == ReplicationOutcome.COPIED) {
                 record(book, target);
                 return;
@@ -91,14 +91,14 @@ public class RepairDocumentsCommand {
     }
 
     private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target,
-                                               Set<WorkerAddress> unavailableHolders) {
+                                               Set<WorkerAddress> silentHolders) {
         for (WorkerAddress holder : holders) {
             ReplicationOutcome outcome = replicator.replicate(holder, bookId, target);
             if (outcome == ReplicationOutcome.COPIED || outcome == ReplicationOutcome.TARGET_WITHOUT_WORKER) {
                 return outcome;
             }
-            if (outcome == ReplicationOutcome.UNAVAILABLE) {
-                unavailableHolders.add(holder);
+            if (outcome == ReplicationOutcome.NO_ANSWER) {
+                silentHolders.add(holder);
             }
         }
         return ReplicationOutcome.UNAVAILABLE;

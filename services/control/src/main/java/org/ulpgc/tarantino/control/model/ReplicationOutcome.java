@@ -13,8 +13,14 @@ public enum ReplicationOutcome {
     NOT_HELD,
 
     /**
-     * {@code 503}, no answer in time or anything else: another node that holds the book is asked, and if none copies it,
-     * the repair tries again on its next pass.
+     * {@code 503}, which may come from the target as well as from this worker, or any other answer: another node that
+     * holds the book is asked, and if none copies it, the repair tries again on its next pass.
      */
-    UNAVAILABLE
+    UNAVAILABLE,
+
+    /**
+     * No answer at all, in time or otherwise: as {@code UNAVAILABLE}, and this worker is not asked again for the rest of
+     * the pass, so a hung worker costs one timeout and not one per book.
+     */
+    NO_ANSWER
 }

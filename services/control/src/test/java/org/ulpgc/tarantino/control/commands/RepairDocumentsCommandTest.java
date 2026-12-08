@@ -74,14 +74,25 @@ class RepairDocumentsCommandTest {
     }
 
     @Test
-    void asksAHolderThatCannotServeACopyNoMoreInThatPass() {
+    void asksAHolderThatGaveNoAnswerNoMoreInThatPass() {
         copies.books = List.of(new UnderReplicatedBook(11, DIGEST, List.of("n1", "n2")), new UnderReplicatedBook(12, DIGEST, List.of("n1", "n2")));
-        replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
+        replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.NO_ANSWER);
 
         repair(List.of("n1", "n2", "n4"), worker("n1"), worker("n2"), worker("n4"));
 
         assertEquals(List.of("n1-w1 -> n4", "n2-w1 -> n4", "n2-w1 -> n4"), replicator.asked);
         assertEquals(List.of("11 " + DIGEST + " n4", "12 " + DIGEST + " n4"), copies.added);
+    }
+
+    @Test
+    void keepsAskingAHolderWhoseCopyATargetDidNotAcknowledge() {
+        copies.books = List.of(new UnderReplicatedBook(11, DIGEST, List.of("n1", "n2")), new UnderReplicatedBook(12, DIGEST, List.of("n1", "n2")));
+        replicator.answers.put("n1-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
+        replicator.answers.put("n2-w1 -> n4", ReplicationOutcome.UNAVAILABLE);
+
+        repair(List.of("n1", "n2", "n4"), worker("n1"), worker("n2"), worker("n4"));
+
+        assertEquals(List.of("n1-w1 -> n4", "n2-w1 -> n4", "n1-w1 -> n4", "n2-w1 -> n4"), replicator.asked);
     }
 
     @Test
