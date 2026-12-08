@@ -47,6 +47,18 @@ jobs:
             exit 1
           fi
 
+      - name: Fail if the Gateway Docker test was skipped
+        run: |
+          report="checks/target/surefire-reports/TEST-org.ulpgc.tarantino.checks.GatewayConsulDockerTest.xml"
+          if [[ ! -f "$report" ]]; then
+            echo "::error::GatewayConsulDockerTest Surefire report was not generated ($report)"
+            exit 1
+          fi
+          if grep -Fq 'Docker daemon is unavailable' "$report" || grep -Eq '<skipped([[:space:]>])' "$report"; then
+            echo "::error::GatewayConsulDockerTest was skipped instead of running against Docker"
+            exit 1
+          fi
+
       - name: Publish the test report
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@4a26df3e2ae132254ba12a53f65a388d0961e786
@@ -128,4 +140,4 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
       - name: Lint the shell scripts
-        run: find scripts -name '*.sh' -print0 | xargs -0 docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 --severity=error
+        run: find scripts cluster -name '*.sh' -print0 | xargs -0 docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 --severity=error

@@ -30,6 +30,7 @@ import org.ulpgc.tarantino.crawler.commands.DownloadBookCommand;
 import org.ulpgc.tarantino.crawler.commands.DownloadWorker;
 import org.ulpgc.tarantino.crawler.commands.IngestBookCommand;
 import org.ulpgc.tarantino.crawler.commands.ReplicateDocumentCommand;
+import org.ulpgc.tarantino.crawler.model.book.StoredDocuments;
 import org.ulpgc.tarantino.crawler.ports.AliveWorkers;
 import org.ulpgc.tarantino.crawler.ports.BookDownloader;
 import org.ulpgc.tarantino.crawler.ports.DatalakeStorage;
@@ -39,6 +40,7 @@ import java.time.Clock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Builds the role, the download workers and the HTTP routes of {@code crawler} over its connections (SPEC §2.2). */
 public final class CrawlerFactory {
@@ -104,6 +106,11 @@ public final class CrawlerFactory {
 
     public static BookDownloader downloader(TarantinoConfig config) {
         return config.mirror().<BookDownloader>map(LocalMirrorDownloader::new).orElseGet(GutenbergHttpDownloader::new);
+    }
+
+    /** The books of this node's datalake and their bytes, read on each call, for {@code GET /internal/placement} (SPEC §6.8). */
+    public static Supplier<StoredDocuments> storedDocuments(TarantinoConfig config) {
+        return new BatchBasedDatalakeAdapter(config.datalake())::stored;
     }
 
     public static DatalakeStorage datalake(TarantinoConfig config) {
