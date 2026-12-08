@@ -17,6 +17,7 @@ readonly DEPLOYMENT=cluster/deployment.env
 readonly SERVER_COUNT=3
 readonly MONGO_PORT=27017
 readonly OPERATIONS_PORT=8081
+readonly CONSUL_HTTP_PORT=8500
 readonly DEFAULT_PUBLIC_PORT=80
 
 read_inventory() {
@@ -138,6 +139,7 @@ export_lab_defaults() {
     fi
     export_if_unset TARANTINO_PUBLIC_URL "http://$first:${port:-$DEFAULT_PUBLIC_PORT}"
     export_if_unset TARANTINO_OPERATIONAL_URL "http://$first:$OPERATIONS_PORT"
+    export_if_unset TARANTINO_CONSUL "http://$first:$CONSUL_HTTP_PORT"
     export_if_unset TARANTINO_MONGO_URI "$(mongo_uri "${nodes[@]:0:SERVER_COUNT}")"
 }
 
