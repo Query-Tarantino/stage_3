@@ -33,6 +33,7 @@ public final class FaultLoadFile {
     private static final String STARTED_AT_COLUMN = "started_at";
     private static final String STATUS_COLUMN = "status";
     private static final String LATENCY_US_COLUMN = "latency_us";
+    private static final String REQUEST_ID_COLUMN = "request_id";
     private static final String WORKER_COLUMN = "worker";
     private static final String NODE_COLUMN = "node";
     private static final String INDEX_VERSION_COLUMN = "index_version";
@@ -98,6 +99,7 @@ public final class FaultLoadFile {
                         .map(text -> OptionalInt.of(Integer.parseInt(text))).orElse(OptionalInt.empty()),
                 Optional.of(field.apply(LATENCY_US_COLUMN)).filter(text -> !text.isEmpty())
                         .map(text -> OptionalLong.of(Long.parseLong(text))).orElse(OptionalLong.empty()),
+                field.apply(REQUEST_ID_COLUMN),
                 field.apply(WORKER_COLUMN),
                 field.apply(NODE_COLUMN),
                 field.apply(INDEX_VERSION_COLUMN),

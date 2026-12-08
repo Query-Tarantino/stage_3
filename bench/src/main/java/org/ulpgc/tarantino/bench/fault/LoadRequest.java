@@ -12,7 +12,7 @@ import java.util.OptionalLong;
  * answer, and the verdict on a probe. A {@code saturated} or {@code cancelled} request was never sent, or was cut by the
  * end of the load, so it is neither an answer nor a failure (§8.4).
  */
-public record LoadRequest(long sequence, Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros,
+public record LoadRequest(long sequence, Instant scheduledAt, Optional<Instant> startedAt, OptionalInt status, OptionalLong latencyMicros, String requestId,
                    String workerId, String node, String indexVersion, String errorKind, String probe) {
 
     static final String SATURATED = "saturated";
