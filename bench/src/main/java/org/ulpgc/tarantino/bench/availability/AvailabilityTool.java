@@ -13,29 +13,36 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * {@code bench availability <run dir>} (SPEC §8.4, step 8): the availability of a fault run from its {@code fault.json}
  * and {@code load/fault-load.csv.gz}, per period into {@code summary.csv} and per second into {@code timeline.csv}, with
- * the recovery time and the first answer of a restored worker. It
- * refuses a run without the compressed load, which only a load that stopped cleanly writes.
+ * the recovery time and the first answer of a restored worker, and from the log of the gateway of {@code n1}, which the
+ * load goes through, its retries and the instant its routing left out every worker of the stopped nodes. It refuses a
+ * run without the compressed load, which only a load that stopped cleanly writes.
  */
 public final class AvailabilityTool {
 
     static final String TIMELINE = "timeline.csv";
     static final String RECOVERY_SECONDS = "recovery_seconds";
     static final String REJOIN_SEARCH_SECONDS = "rejoin_search_seconds";
+    static final String GATEWAY_RETRIES = "gateway_retries";
+    static final String DETECTION_SECONDS = "detection_seconds";
+    static final String LOAD_GATEWAY = "n1";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AvailabilityTool.class);
     private static final int DONE = 0;
     private static final int REFUSED = 1;
     private static final int WRONG_USAGE = 2;
-    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses";
+    private static final String TIMELINE_HEADER = "second,period,requests_ok,requests_failed,requests_timeout,requests_saturated,incorrect_responses,gateway_retries";
     private static final String SEPARATOR = ",";
     private static final String LINE_END = "\n";
     private static final double MILLISECONDS_PER_SECOND = 1000;
@@ -67,9 +74,32 @@ public final class AvailabilityTool {
                 () -> LOGGER.warn("{} never reached its recovery condition: no {}", runDirectory, RECOVERY_SECONDS));
         rejoinSearchSeconds(requests, fault).ifPresentOrElse(seconds -> append(summary, REJOIN_SEARCH_SECONDS, configuration, new Figure(seconds, PeriodFigures.SECONDS)),
                 () -> LOGGER.warn("No worker of {} answered the load after the restore: no {}", fault.stoppedNodes(), REJOIN_SEARCH_SECONDS));
-        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault);
+        Optional<GatewayLog> gateway = GatewayLog.read(runDirectory, LOAD_GATEWAY);
+        gateway.ifPresentOrElse(log -> appendGatewayFigures(summary, configuration, requests, fault, log, RunNodes.of(runDirectory)),
+                () -> LOGGER.warn("{} has no log of the gateway of {}: no {} and no {}", runDirectory, LOAD_GATEWAY, GATEWAY_RETRIES, DETECTION_SECONDS));
+        Predicate<LoadRequest> retried = request -> gateway.map(log -> log.retried(request.requestId())).orElse(false);
+        writeTimeline(runDirectory.resolve(TIMELINE), LoadSecond.of(requests), fault, retried);
         LOGGER.info("Wrote the availability of {} requests of {} into {} and {}", requests.size(), runDirectory, SummaryStats.FILE_NAME, TIMELINE);
         return DONE;
+    }
+
+    private static void appendGatewayFigures(Path summary, String configuration, List<LoadRequest> requests, FaultRun fault,
+                                             GatewayLog gateway, RunNodes nodes) {
+        Arrays.stream(Period.values()).forEach(period -> append(summary, GATEWAY_RETRIES, configuration + ",period=" + period.value(),
+                new Figure(inPeriod(requests, period, fault).stream().filter(request -> gateway.retried(request.requestId())).count(),
+                        PeriodFigures.REQUESTS)));
+        Set<String> stoppedAddresses = fault.stoppedNodes().stream().map(nodes::address).flatMap(Optional::stream).collect(Collectors.toSet());
+        gateway.renders().stream()
+                .filter(render -> render.withoutAnyOf(stoppedAddresses))
+                .map(render -> nodes.onOperator(LOAD_GATEWAY, render.at()))
+                .filter(at -> !at.isBefore(fault.failedAt()))
+                .findFirst()
+                .ifPresentOrElse(at -> append(summary, DETECTION_SECONDS, configuration, new Figure(seconds(fault.failedAt(), at), PeriodFigures.SECONDS)),
+                        () -> LOGGER.warn("The gateway of {} never routed without {} after the fault: no {}", LOAD_GATEWAY, fault.stoppedNodes(), DETECTION_SECONDS));
+    }
+
+    private static double seconds(Instant from, Instant to) {
+        return Duration.between(from, to).toMillis() / MILLISECONDS_PER_SECOND;
     }
 
     private static List<LoadRequest> inPeriod(List<LoadRequest> requests, Period period, FaultRun fault) {
@@ -98,14 +128,15 @@ public final class AvailabilityTool {
         }
     }
 
-    private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault) {
+    private static void writeTimeline(Path file, List<LoadSecond> seconds, FaultRun fault, Predicate<LoadRequest> retried) {
         Stream<String> rows = seconds.stream().map(second -> Stream.of(second.second().toString(),
                         Period.of(second.second(), fault).value(),
                         String.valueOf(second.count(LoadRequest::answered)),
                         String.valueOf(second.count(LoadRequest::failed)),
                         String.valueOf(second.count(LoadRequest::timedOut)),
                         String.valueOf(second.count(request -> !request.sent())),
-                        String.valueOf(second.count(LoadRequest::incorrect)))
+                        String.valueOf(second.count(LoadRequest::incorrect)),
+                        String.valueOf(second.count(retried)))
                 .collect(Collectors.joining(SEPARATOR)));
         try {
             Files.writeString(file, Stream.concat(Stream.of(TIMELINE_HEADER), rows).map(row -> row + LINE_END).collect(Collectors.joining()));
