@@ -95,8 +95,7 @@ class FaultLoadToolTest {
         String publicUrl = "http://127.0.0.1:" + gateway.getAddress().getPort();
         Map<String, String> env = Map.of(
                 FaultLoadTool.ENV_WORKLOAD, workloadDir.toString(),
-                FaultLoadRuntimeConfig.ENV_FAULT_RATE, "40",
-                FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS, "2");
+                FaultLoadRuntimeConfig.ENV_FAULT_RATE, "40");
 
         AtomicReference<Runnable> registeredHook = new AtomicReference<>();
         CountDownLatch hookRegistered = new CountDownLatch(1);

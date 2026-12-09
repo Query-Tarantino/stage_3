@@ -39,8 +39,8 @@ class FaultLoadRuntimeConfigTest {
         FaultLoadRuntimeConfig fromBlankEnv = FaultLoadRuntimeConfig.fromEnvironment(
                 Map.of(
                         FaultLoadRuntimeConfig.ENV_FAULT_RATE, "   ",
-                        FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS, "",
-                        FaultLoadRuntimeConfig.ENV_PUBLIC_URL, "  "),
+                        "TARANTINO_REQUEST_TIMEOUT_SECONDS", "7",
+                        "TARANTINO_PUBLIC_URL", "http://10.0.0.11:80"),
                 paths);
         assertEquals(fromEmptyEnv, fromBlankEnv);
     }
@@ -49,15 +49,11 @@ class FaultLoadRuntimeConfigTest {
     void appliesEnvironmentValuesExplicitOverridesOptionalDurationAndSaturationPolicies(@TempDir Path tempDir) {
         FaultLoadPaths paths = FaultLoadPaths.fromWorkloadDirectory(tempDir.resolve("workload"));
         Map<String, String> env = Map.of(
-                FaultLoadRuntimeConfig.ENV_FAULT_RATE, "75.5",
-                FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS, "3",
-                FaultLoadRuntimeConfig.ENV_PUBLIC_URL, "http://10.0.0.11:80/");
+                FaultLoadRuntimeConfig.ENV_FAULT_RATE, "75.5");
 
         FaultLoadRuntimeConfig fromEnv = FaultLoadRuntimeConfig.fromEnvironment(env, paths);
-        assertEquals("http://10.0.0.11:80", fromEnv.gatewayBaseUrl());
         assertEquals(75.5, fromEnv.loadConfig().ratePerSecond());
-        assertEquals(Duration.ofSeconds(3), fromEnv.loadConfig().requestTimeout());
-        assertEquals(Duration.ofSeconds(3), fromEnv.loadConfig().connectTimeout());
+        assertEquals(Duration.ofSeconds(2), fromEnv.loadConfig().requestTimeout());
 
         FaultLoadRuntimeConfig boundedWait = FaultLoadRuntimeConfig.builder(paths)
                 .withEnvironment(env)
@@ -103,20 +99,8 @@ class FaultLoadRuntimeConfigTest {
                 FaultLoadRuntimeConfig.fromEnvironment(Map.of(FaultLoadRuntimeConfig.ENV_FAULT_RATE, "-5"), paths));
         assertTrue(negativeRate.getMessage().contains(FaultLoadRuntimeConfig.ENV_FAULT_RATE));
 
-        IllegalArgumentException badTimeout = assertThrows(IllegalArgumentException.class, () ->
-                FaultLoadRuntimeConfig.fromEnvironment(
-                        Map.of(FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS, "0"), paths));
-        assertTrue(badTimeout.getMessage().contains(FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS));
-
-        IllegalArgumentException nonIntTimeout = assertThrows(IllegalArgumentException.class, () ->
-                FaultLoadRuntimeConfig.fromEnvironment(
-                        Map.of(FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS, "2.5"), paths));
-        assertTrue(nonIntTimeout.getMessage().contains(FaultLoadRuntimeConfig.ENV_REQUEST_TIMEOUT_SECONDS));
-
-        IllegalArgumentException badUrl = assertThrows(IllegalArgumentException.class, () ->
-                FaultLoadRuntimeConfig.fromEnvironment(
-                        Map.of(FaultLoadRuntimeConfig.ENV_PUBLIC_URL, "ftp://10.0.0.11:80"), paths));
-        assertTrue(badUrl.getMessage().contains(FaultLoadRuntimeConfig.ENV_PUBLIC_URL));
+        assertThrows(IllegalArgumentException.class, () ->
+                FaultLoadRuntimeConfig.builder(paths).gatewayBaseUrl("ftp://10.0.0.11:80"));
 
         assertThrows(IllegalArgumentException.class, () ->
                 FaultLoadRuntimeConfig.builder(paths).duration(Optional.of(Duration.ZERO)));

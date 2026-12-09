@@ -12,9 +12,8 @@ import java.util.Optional;
  * Runtime configuration assembling {@link FaultLoadConfig}, gateway URL and {@link FaultLoadPaths} from confirmed
  * SPEC §4.7 / §8.4 environment variables, documented defaults and explicit Java overrides.
  *
- * <p>Reads only the three environment variables defined by SPEC §4.7 for fault-load:
- * {@code TARANTINO_FAULT_RATE} (default 50 req/s), {@code TARANTINO_REQUEST_TIMEOUT_SECONDS} (default 2 s in
- * open-loop fault tests) and {@code TARANTINO_PUBLIC_URL} (default {@code http://localhost:8080}). Runtime tuning
+ * <p>Reads only {@code TARANTINO_FAULT_RATE} (SPEC §4.7, default 50 req/s) from the environment. The timeout is the
+ * fixed 2 s of SPEC §8.4, so that every fault run is comparable, and the gateway is the one the command names. Runtime tuning
  * parameters not governed by SPEC environment variables ({@code duration}, {@code connectTimeout}, {@code maxInFlight},
  * {@code saturationPolicy}, {@code BOUNDED_WAIT} limits and {@code shutdownTimeout}) are supplied explicitly via
  * {@link Builder}.</p>
@@ -25,8 +24,6 @@ public record FaultLoadRuntimeConfig(
         FaultLoadPaths paths) {
 
     public static final String ENV_FAULT_RATE = "TARANTINO_FAULT_RATE";
-    public static final String ENV_REQUEST_TIMEOUT_SECONDS = "TARANTINO_REQUEST_TIMEOUT_SECONDS";
-    public static final String ENV_PUBLIC_URL = "TARANTINO_PUBLIC_URL";
     public static final String DEFAULT_PUBLIC_URL = "http://localhost:8080";
 
     public FaultLoadRuntimeConfig {
@@ -95,25 +92,17 @@ public record FaultLoadRuntimeConfig(
             this.paths = Objects.requireNonNull(paths, "paths must not be null");
         }
 
-        /** Applies confirmed SPEC §4.7 environment variables when present and non-blank. */
+        /** Applies {@code TARANTINO_FAULT_RATE} when present and non-blank. */
         public Builder withEnvironment(Map<String, String> environment) {
             Objects.requireNonNull(environment, "environment must not be null");
             String rawRate = trimmedEnv(environment, ENV_FAULT_RATE);
             if (rawRate != null) {
                 this.ratePerSecond = parsePositiveDouble(rawRate, ENV_FAULT_RATE);
             }
-            String rawTimeout = trimmedEnv(environment, ENV_REQUEST_TIMEOUT_SECONDS);
-            if (rawTimeout != null) {
-                this.requestTimeout = parsePositiveSeconds(rawTimeout, ENV_REQUEST_TIMEOUT_SECONDS);
-            }
-            String rawUrl = trimmedEnv(environment, ENV_PUBLIC_URL);
-            if (rawUrl != null) {
-                this.gatewayBaseUrl = validateGatewayUrl(rawUrl, ENV_PUBLIC_URL);
-            }
             return this;
         }
 
-        /** Explicitly sets the target gateway base URL, overriding {@code TARANTINO_PUBLIC_URL}. */
+        /** Sets the gateway base URL the load goes to. */
         public Builder gatewayBaseUrl(String gatewayBaseUrl) {
             this.gatewayBaseUrl = validateGatewayUrl(gatewayBaseUrl, "gatewayBaseUrl");
             return this;
@@ -138,7 +127,7 @@ public record FaultLoadRuntimeConfig(
             return this;
         }
 
-        /** Explicitly sets the per-request timeout, overriding {@code TARANTINO_REQUEST_TIMEOUT_SECONDS}. */
+        /** Sets the per-request timeout, 2 s unless a test needs another. */
         public Builder requestTimeout(Duration requestTimeout) {
             Objects.requireNonNull(requestTimeout, "requestTimeout must not be null");
             if (requestTimeout.isZero() || requestTimeout.isNegative()) {
@@ -239,18 +228,6 @@ public record FaultLoadRuntimeConfig(
         return value;
     }
 
-    private static Duration parsePositiveSeconds(String raw, String name) {
-        long seconds;
-        try {
-            seconds = Long.parseLong(raw);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(name + " must be a positive integer number of seconds, got: '" + raw + "'", e);
-        }
-        if (seconds <= 0L) {
-            throw new IllegalArgumentException(name + " must be > 0 seconds, got: '" + raw + "'");
-        }
-        return Duration.ofSeconds(seconds);
-    }
 
     private static String validateGatewayUrl(String rawUrl, String name) {
         Objects.requireNonNull(rawUrl, name + " must not be null");
