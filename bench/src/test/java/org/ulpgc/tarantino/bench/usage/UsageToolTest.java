@@ -1,9 +1,9 @@
 package org.ulpgc.tarantino.bench.usage;
 
 import org.junit.jupiter.api.Test;
-import org.ulpgc.tarantino.bench.record.NodeHostSample;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
+import org.ulpgc.tarantino.bench.record.NodeHostSample;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
