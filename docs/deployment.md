@@ -15,11 +15,13 @@ A session gives its computers, in the order `n1`, `n2`, …, to `session.sh star
 | `n5`, `n6` | worker and Consul client, only in `W6`, for `F3-three-nodes` |
 | Operator machine | `cluster/` scripts, and `bench` and `checks` from `tarantino-bench`; never a node under test |
 
-The lab's computer model, filled in F0, in session S1. `session.sh start` refuses a computer of any other model:
+The lab's computer model, filled in F0, in session S6 on 9 December, from the manifest of its `lab-network` run. `session.sh start` refuses a computer of any other model:
 
 | CPU and cores | Architecture | RAM | Disk free for Docker | OS | Docker, and whether rootless | Compose | Public port |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
+| Intel Core i7-9700 at 3.00 GHz, 8 cores | x86_64 | 15.5 GiB | About 80 GiB of 102 GiB | Fedora Linux 44 Workstation, kernel 7.1.5 | Docker 29.6.2, not rootless | The nodes' own, so `session.sh start` installed none; its version was not recorded | 8080 |
+
+Every node has a 1 Gb/s link. That run measured 112 MiB/s between every pair of the five computers, with a median round trip of 51 to 61 µs.
 
 The lab's firewall is disabled, so every port is open between its computers: the public port and 8081 on `n1` and `n2`; 7000 and 5701 on every node with a worker, and 7010 and 5702 in `W2P4`; 7004 and 27017 on `n1` to `n3`; 8300 to 8302 and 8500 between the nodes.
 
