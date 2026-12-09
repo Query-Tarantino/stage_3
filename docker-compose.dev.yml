@@ -128,5 +128,19 @@ services:
       - .:/repo
     restart: "no"
 
+  checks:
+    image: eclipse-temurin:25-jre
+    profiles: ["tools"]
+    network_mode: service:control
+    working_dir: /repo
+    entrypoint: ["java", "-jar", "checks/target/checks-1.0-SNAPSHOT.jar"]
+    environment:
+      <<: *tarantino-environment
+      TARANTINO_PUBLIC_URL: http://gateway
+      TARANTINO_OPERATIONAL_URL: http://gateway:8081
+    volumes:
+      - .:/repo
+    restart: "no"
+
 volumes:
   mongo-data:
