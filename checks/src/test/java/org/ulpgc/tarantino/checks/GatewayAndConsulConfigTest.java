@@ -129,6 +129,10 @@ class GatewayAndConsulConfigTest {
         assertEquals(3, countOccurrences(template, "max_fails=1 fail_timeout=10s;"));
         assertEquals(3, countOccurrences(template, "keepalive 32;"));
         assertEquals(3, countOccurrences(template, "keepalive_timeout 20s;"));
+
+        String entrypoint = Files.readString(gatewayDir.resolve("entrypoint.sh"));
+        assertEquals(3, countOccurrences(entrypoint, "keepalive 32;"));
+        assertEquals(3, countOccurrences(entrypoint, "keepalive_timeout 20s;"));
     }
 
     @Test
