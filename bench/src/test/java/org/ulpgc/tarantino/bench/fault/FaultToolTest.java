@@ -37,6 +37,12 @@ class FaultToolTest {
     }
 
     @Test
+    void recordsAProcessKilledOnALiveNodeAsItsOwnKindOfFailure() {
+        assertEquals(0, fault(FAILED_AT, "start", "P1-worker-process", "local", "W4", "process", "yes", "n3"));
+        assertEquals("process", FaultRun.read(run).failureKind());
+    }
+
+    @Test
     void refusesAnInstantOutOfOrderOrTwice() {
         fault(FAILED_AT, "start", "F1-one-node", "local", "W4", "stop", "yes", "n3");
 

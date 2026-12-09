@@ -32,9 +32,9 @@ public final class FaultTool {
     private static final int START_ARGUMENTS = 8;
     private static final int INSTANT_ARGUMENTS = 2;
     private static final Set<String> DESIGNS = Set.of("local", "grid");
-    private static final Set<String> FAILURE_KINDS = Set.of("stop", "pause");
+    private static final Set<String> FAILURE_KINDS = Set.of("stop", "pause", "process");
     private static final Map<String, Boolean> TOLERANCES = Map.of("yes", true, "no", false);
-    private static final String USAGE = "Usage: bench fault <run dir> start <scenario> <local|grid> <configuration> <stop|pause> <yes|no> <node>..."
+    private static final String USAGE = "Usage: bench fault <run dir> start <scenario> <local|grid> <configuration> <stop|pause|process> <yes|no> <node>..."
             + " | bench fault <run dir> baseline|failed|restored|recovered";
 
     private FaultTool() {
