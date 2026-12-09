@@ -109,6 +109,9 @@ services:
       context: .
       dockerfile: cluster/gateway/Dockerfile
     image: tarantino-gateway
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8081:8081"
     environment:
       TARANTINO_CONSUL: http://consul:8500
       TARANTINO_PUBLIC_PORT: 80
