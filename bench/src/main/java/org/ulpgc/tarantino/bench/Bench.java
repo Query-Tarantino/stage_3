@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.bench.fault.FaultTool;
 import org.ulpgc.tarantino.bench.fault.PlacementTool;
 import org.ulpgc.tarantino.bench.faultload.FaultLoadTool;
 import org.ulpgc.tarantino.bench.freshness.FreshnessTool;
+import org.ulpgc.tarantino.bench.health.HealthTool;
 import org.ulpgc.tarantino.bench.held.HeldTool;
 import org.ulpgc.tarantino.bench.index.IndexTool;
 import org.ulpgc.tarantino.bench.index.IndexingTool;
@@ -60,6 +61,7 @@ public final class Bench {
             Map.entry("fault-summary", FaultSummaryTool::run),
             Map.entry("explain", ofMain(ExplainPlanExporter::main)),
             Map.entry("fault", FaultTool::run),
+            Map.entry("health", HealthTool::run),
             Map.entry("fault-load", FaultLoadTool::run),
             Map.entry("placement", PlacementTool::run),
             Map.entry("corpus", CorpusTool::run),
