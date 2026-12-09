@@ -54,7 +54,12 @@ require_design() {
 
 recovery_run() {
     trap close_run EXIT
+    build_bench
     "$@"
+}
+
+build_bench() {
+    "${COMPOSE[@]}" build bench
 }
 
 seed_mirror() {
@@ -70,7 +75,21 @@ start_stack_with_one_armed_worker() {
     local point=$1
     "${COMPOSE[@]}" --profile "$EVERY_PROFILE" down -v
     TARANTINO_CRASH_AT=$point "${COMPOSE[@]}" up -d --build --scale worker=1 --scale "control=$CONTROLS"
+    await_armed_worker "$(first_worker)"
     start_missing_workers
+}
+
+await_armed_worker() {
+    local armed=$1 deadline=$((SECONDS + CRASH_EXIT_TIMEOUT_SECONDS)) health
+    while (( SECONDS < deadline )); do
+        health=$(container_field "$armed" '{{.State.Health.Status}} {{.State.Status}}')
+        if [[ $health == healthy* || $health == *exited ]]; then
+            return
+        fi
+        sleep 1
+    done
+    echo "The armed worker was neither healthy nor stopped within $CRASH_EXIT_TIMEOUT_SECONDS s" >&2
+    return 1
 }
 
 start_missing_workers() {
@@ -141,8 +160,33 @@ first_worker() {
 bring_back() {
     local crashed=$1
     docker logs --timestamps "$crashed" > "$run_dir/logs/worker-crashed.log" 2>&1
-    docker rm "$crashed" > /dev/null
+    restart_on_its_node "$crashed"
     start_missing_workers
+}
+
+restart_on_its_node() {
+    local crashed=$1 name environment labels
+    name=$(container_field "$crashed" .Name)
+    name=${name#/}
+    environment=$(mktemp)
+    labels=$(mktemp)
+    container_field "$crashed" '{{range .Config.Env}}{{println .}}{{end}}' \
+        | sed 's/^TARANTINO_CRASH_AT=.*/TARANTINO_CRASH_AT=/' > "$environment"
+    container_field "$crashed" '{{range $key, $value := .Config.Labels}}{{$key}}={{$value}}{{println}}{{end}}' \
+        | grep '^com\.docker\.compose\.' > "$labels"
+    docker rename "$crashed" "$name-crashed"
+    docker run --detach --name "$name" --hostname "$(container_field "$crashed" .Config.Hostname)" \
+        --network "$(container_field "$crashed" '{{range $network, $_ := .NetworkSettings.Networks}}{{$network}}{{end}}')" \
+        --network-alias worker --volumes-from "$crashed" --env-file "$environment" --label-file "$labels" \
+        "$(container_field "$crashed" .Config.Image)" > /dev/null
+    docker rm "$crashed" > /dev/null
+    rm -f "$environment" "$labels"
+}
+
+container_field() {
+    local container=$1 field=$2
+    [[ $field == '{{'* ]] || field="{{$field}}"
+    docker inspect --format "$field" "$container"
 }
 
 utc_in() {

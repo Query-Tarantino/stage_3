@@ -25,7 +25,9 @@ import java.util.List;
  * The Hazelcast member embedded in every worker (SPEC §4.2): it joins the members of {@code TARANTINO_HAZELCAST} over
  * TCP/IP without multicast, announces {@code TARANTINO_ADVERTISE_HOST} and {@code TARANTINO_HAZELCAST_PORT}, keeps one
  * synchronous backup of each queue on another node, and is removed from the cluster by the deadline failure detector
- * after {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat, which goes every two seconds. Hazelcast's own
+ * after {@code TARANTINO_HAZELCAST_FAILURE_SECONDS} without a heartbeat, which goes every two seconds. Members removed
+ * while frozen come back as a cluster of their own, which looks for the larger one to merge into every
+ * {@code TARANTINO_HAZELCAST_FAILURE_SECONDS}, instead of Hazelcast's 300 s and then 120 s. Hazelcast's own
  * shutdown hook is off: the worker's hook stops the roles first, so the indexer can finish the batch it is writing. In
  * design {@code grid} it also holds the index maps, with {@code TARANTINO_GRID_BACKUPS} synchronous backups and no
  * indexes, runs the executor {@code tarantino-query} and logs its migrations and lost partitions.
@@ -56,7 +58,9 @@ public final class HazelcastMembers {
                 .setProperty(ClusterProperty.SHUTDOWNHOOK_ENABLED.getName(), Boolean.FALSE.toString())
                 .setProperty(ClusterProperty.HEARTBEAT_FAILURE_DETECTOR_TYPE.getName(), FAILURE_DETECTOR)
                 .setProperty(ClusterProperty.HEARTBEAT_INTERVAL_SECONDS.getName(), HEARTBEAT_INTERVAL_SECONDS)
-                .setProperty(ClusterProperty.MAX_NO_HEARTBEAT_SECONDS.getName(), String.valueOf(tarantino.hazelcastFailure().toSeconds()));
+                .setProperty(ClusterProperty.MAX_NO_HEARTBEAT_SECONDS.getName(), failureSeconds(tarantino))
+                .setProperty(ClusterProperty.MERGE_FIRST_RUN_DELAY_SECONDS.getName(), failureSeconds(tarantino))
+                .setProperty(ClusterProperty.MERGE_NEXT_RUN_DELAY_SECONDS.getName(), failureSeconds(tarantino));
         config.getNetworkConfig()
                 .setPort(tarantino.hazelcastPort())
                 .setPortAutoIncrement(false)
@@ -73,6 +77,10 @@ public final class HazelcastMembers {
             addGrid(config, tarantino, gridLog);
         }
         return config;
+    }
+
+    private static String failureSeconds(TarantinoConfig tarantino) {
+        return String.valueOf(tarantino.hazelcastFailure().toSeconds());
     }
 
     private static void addGrid(Config config, TarantinoConfig tarantino, GridLog gridLog) {

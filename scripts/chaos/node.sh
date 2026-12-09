@@ -5,13 +5,6 @@ readonly NODE_DIRECTORY='~/tarantino'
 readonly NODE_ENV=node.env
 readonly PROCESSES=(worker worker2 control mongo consul gateway)
 readonly NODE_WRONG_USAGE=2
-readonly RESOURCES=cluster/resources.env
-readonly LOAD_NODE=n1
-readonly OPERATIONS_PORT=8081
-readonly DEFAULT_PUBLIC_PORT=80
-readonly MONGO_NODES=(n1 n2 n3)
-readonly MONGO_PORT=27017
-readonly REPLICA_SET=tarantino-rs
 readonly PHASE_TIMEOUT_SECONDS=${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}
 
 inventory_value() {
@@ -76,27 +69,13 @@ on_process() {
     node_compose "$node" "$@" "$process"
 }
 
-resource_value() {
-    [[ -f $RESOURCES ]] || return 0
-    sed -n "s/^${1}=//p" "$RESOURCES" | tail -n 1 | tr -d '"'"'\r"
-}
-
-mongo_members() {
-    local node members=()
-    for node in "${MONGO_NODES[@]}"; do
-        members+=("$(inventory_value "TARANTINO_ADDRESS_${node}"):$MONGO_PORT")
-    done
-    local IFS=,
-    echo "${members[*]}"
+lab_defaults() {
+    bash -c 'source cluster/lib.sh && export_lab_defaults && export -p' \
+        | sed -nE 's/^declare -x (TARANTINO_(PUBLIC_URL|OPERATIONAL_URL|CONSUL|MONGO_URI)=)/export \1/p'
 }
 
 export_cluster_environment() {
-    local load_address public_port
-    load_address=$(inventory_value "TARANTINO_ADDRESS_${LOAD_NODE}")
-    public_port=$(resource_value TARANTINO_PUBLIC_PORT)
-    export TARANTINO_PUBLIC_URL="http://$load_address:${public_port:-$DEFAULT_PUBLIC_PORT}"
-    export TARANTINO_OPERATIONAL_URL="http://$load_address:$OPERATIONS_PORT"
-    export TARANTINO_MONGO_URI="mongodb://$(mongo_members)/?replicaSet=$REPLICA_SET&w=majority"
+    eval "$(lab_defaults)"
     export TARANTINO_WORKLOAD=workload
     export TARANTINO_PHASE_TIMEOUT_SECONDS=$PHASE_TIMEOUT_SECONDS
 }

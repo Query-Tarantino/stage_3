@@ -101,7 +101,7 @@ done
 **Caption:** the `run_id`, and `recovered_at`.
 
 ### 3:40 – 4:30 · Design `grid` deployed
-**When:** `status.sh` once step 1 of the first run of `F1-one-node.sh grid` is done. The `curl` to `/internal/placement` goes between runs of `grid`, because §6.8 does not allow it in a measured window. It needs `?term=` in the route (§6.8); if the route does not answer it yet, the scene shows only the traced search.
+**When:** `status.sh` once step 1 of the first run of `F1-one-node.sh grid` is done. The `curl` to `/internal/placement` goes between runs of `grid`, because §6.8 does not allow it in a measured window.
 **Screen:**
 
 ```bash

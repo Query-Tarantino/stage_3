@@ -1,0 +1,101 @@
+\section{Design Choice}
+\label{sec:choice}
+
+\subsection{The rule}
+
+The design this report recommends is chosen by six steps, in this order, committed to \spec{9} before the first run of
+the campaign, so the order cannot have been picked after the numbers. A step decides only where \code{pairs.csv}, or the
+fault summary for steps~1, 2 and~6, shows a difference between the designs; otherwise the next step is taken.
+
+\begin{enumerate}
+\item A design that fails \code{checks equivalence} in any trial, or that loses acknowledged data in a scenario within
+  its tolerance, is out.
+\item In \code{F1-one-node}, a design with an observed interruption (\spec{8.4}) in any run loses to one without.
+\item At \code{W4} with 32 clients, the lower \code{search_latency_p95}, and then the higher \code{search_throughput}.
+\item At \code{W4}, the lower \code{index_memory} plus \code{index_backup_memory} per worker, and then the lower
+  \code{node_network_in} plus \code{node_network_out} during the search phases.
+\item The lower \code{index_freshness_all} at p95.
+\item In \code{F2-two-nodes}, the shorter mean \code{recovery_seconds}.
+\end{enumerate}
+
+The order puts correctness and data first, because a fast design that answers wrong or loses acknowledged work is not a
+candidate; then availability within the tolerance both designs declare, one node; then search, the service the cluster
+exists for, at the largest configuration and the middle load; and then cost, freshness and recovery beyond tolerance.
+Before measuring, we judged these last three to be real differences but second-order for this workload.
+
+\subsection{The rule, step by step}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{0.8cm}L{4.3cm}YL{2.2cm}@{}}
+\toprule
+Step & Evidence & What it shows & Decides \\
+\midrule
+1 & \code{equivalence/} of every trial; \code{fault-summary.csv} & \textbf{[pending]} & \textbf{[pending]} \\
+2 & \code{fault-summary.csv} and \code{timeline.csv} of \code{F1-one-node} & \textbf{[pending]} & \textbf{[pending]} \\
+3 & \code{pairs.csv}, \code{W4}, 32 clients & \textbf{[pending]} & \textbf{[pending]} \\
+4 & \code{pairs.csv}, \code{W4}; \code{placement/} and \code{nodes/} & \textbf{[pending]} & \textbf{[pending]} \\
+5 & \code{freshness.csv} of \code{index-freshness} & \textbf{[pending]} & \textbf{[pending]} \\
+6 & \code{fault-summary.csv} of \code{F2-two-nodes} & \textbf{[pending]} & \textbf{[pending]} \\
+\bottomrule
+\end{tabularx}
+\caption{The decision rule applied to the official runs. Each row names the runs it read: \textbf{[pending, F6:
+\code{run_id}s from \code{benchmarks/figures.csv}]}.}
+\label{tab:decision}
+\end{table}
+
+\textbf{[pending, F6: one paragraph per step, in order, until the step that decides: what the runs show, whether the
+difference is larger than its confidence interval, and why the step decides or passes to the next. If no step decides,
+say so and name the experiment that would settle it.]}
+
+\subsection{The chosen design}
+
+\textbf{[pending, F6: the design the rule chose, in one sentence, with the step that chose it.]}
+
+\subsection{Trade-offs}
+
+What the chosen design gives up against the other, each with the figure that measures it:
+
+\begin{itemize}
+\item \textbf{Memory.} \code{local} holds the whole index in every search instance and again in MongoDB; \code{grid}
+  holds each partition 1 + \code{TARANTINO_GRID_BACKUPS} times across the members \textbf{[pending: Figure of memory
+  and network per node]}.
+\item \textbf{Network on a search.} \code{local} computes a search on the worker that received it; \code{grid} pays up
+  to one round trip per term (none for a term the receiving worker owns), on a lab network the course warned is slow
+  \textbf{[pending: remote access and the \code{lab-network} run]}.
+\item \textbf{Freshness.} \code{local} shows a batch on each instance only after that instance loads it; \code{grid}
+  only after the instance refreshes its state \textbf{[pending: freshness distribution]}.
+\item \textbf{Node loss.} \code{local} keeps searching while one search instance is left; \code{grid} tolerates as many
+  lost nodes as backups, and beyond them answers no search until the rebuild from the documents switches generation
+  (\spec{11.3}) \textbf{[pending: fault summary]}.
+\end{itemize}
+
+\subsection{Limits of the choice}
+
+The choice holds for what was measured, and these are its bounds:
+
+\begin{itemize}
+\item One corpus of 2,800 books and one set of keyword queries (\spec{9}), whose whole index we expect to fit in one
+  worker's heap \textbf{[pending: confirmed by \code{index_memory}]}.
+\item The lab: one class of computers, its network as measured in every session by \code{lab-network}, and at most four
+  worker nodes, six in \code{F3-three-nodes}.
+\item One node lost at a time within tolerance; two and three nodes only as the scenarios beyond tolerance show.
+\item \textbf{[pending, F6: any limit the runs show, such as a configuration where the network bounded a design, or an
+  inconclusive difference.]}
+\end{itemize}
+
+\subsection{What would change the decision}
+
+\begin{itemize}
+\item A corpus whose index does not fit in one worker's heap favours \code{grid}, the only one of the two designs that can
+  hold it, as long as the members' heaps together hold 1 + \code{TARANTINO_GRID_BACKUPS} copies.
+\item A query load that tolerates no network hop on the request path favours \code{local}.
+\item A deployment where nodes fail in pairs favours whichever design recovered faster in \code{F2-two-nodes}.
+\item A faster network than the lab's narrows what \code{grid} pays per term.
+\end{itemize}
+
+\subsection{Remaining work}
+
+\textbf{[pending, F6: what this stage leaves undone or would do next, each with the measurement or the scenario that
+motivates it, as the Stage~2 report did in its \S7.]}
