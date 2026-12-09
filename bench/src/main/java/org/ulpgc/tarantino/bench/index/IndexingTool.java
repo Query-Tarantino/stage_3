@@ -3,10 +3,10 @@ package org.ulpgc.tarantino.bench.index;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.coordination.TransitionLogs;
+import org.ulpgc.tarantino.bench.run.MongoUri;
 import org.ulpgc.tarantino.bench.run.TrialName;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import org.ulpgc.tarantino.bench.throughput.ThroughputWindow;
-import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 
 import java.io.IOException;
@@ -21,10 +21,8 @@ import java.util.Optional;
  * from the first claim to {@code INDEXING} to the last batch published, read from the transition lines that
  * {@code cluster/collect.sh} brought to {@code logs/<trial>/}. {@code index_throughput} counts the books published in it,
  * and {@code index_postings_throughput} the {@code posting_count} of the published batches, read from the MongoDB of
- * {@code TARANTINO_MONGO_URI}, so it runs before the next trial tears the deployment down. It reads only that variable:
- * the deployment's other variables reach {@code bench} too, and {@code TARANTINO_CANDIDATES=mirror} without the nodes'
- * {@code TARANTINO_MIRROR} is no configuration of a process. The window subtracts instants of two nodes; the manifest
- * keeps their clock offsets.
+ * {@link MongoUri}, only once the window is found, so it runs before the next trial tears the deployment down. The window
+ * subtracts instants of two nodes; the manifest keeps their clock offsets.
  */
 public final class IndexingTool {
 
@@ -52,14 +50,7 @@ public final class IndexingTool {
             return WRONG_USAGE;
         }
         return run(Path.of(args.getFirst()), args.get(1),
-                new MongoPublishedPostings(MongoDatabases.database(mongoUri(environment))));
-    }
-
-    static String mongoUri(Map<String, String> environment) {
-        return Optional.ofNullable(environment.get(TarantinoConfig.MONGO_URI))
-                .map(String::strip)
-                .filter(uri -> !uri.isEmpty())
-                .orElse(TarantinoConfig.DEFAULT_MONGO_URI);
+                () -> new MongoPublishedPostings(MongoDatabases.database(MongoUri.of(environment))).count());
     }
 
     static int run(Path runDirectory, String trial, PublishedPostings postings) {
