@@ -58,11 +58,12 @@ class UsageToolTest {
         assertTrue(summary.contains("process_memory_max,\"scenario=F1-one-node,design=grid,period=before,node=n1,"
                 + "process=worker\",109.00,0.00,0.00,109.00,109.00,109.00,MiB"));
         assertTrue(summary.stream().anyMatch(row -> row.contains("process=mongo")));
+        assertTrue(summary.stream().anyMatch(row -> row.contains("process=worker2")));
         assertFalse(summary.stream().anyMatch(row -> row.contains("bench-run")));
     }
 
     @Test
-    void addsTheUseOfIngestionAndIndexingAndOfEachSearchPhaseOfATrial(@TempDir Path run) throws IOException {
+    void addsTheUseOfIngestionAndIndexingAndOfEachReadableSearchPhaseOfATrial(@TempDir Path run) throws IOException {
         Path log = Files.createDirectories(run.resolve("logs").resolve(TRIAL).resolve("n1")).resolve("worker.log");
         Files.write(log, List.of(book("QUEUED", "DOWNLOADING", START), book("DOWNLOADING", "DOWNLOADED", START.plusSeconds(2)),
                 book("DOWNLOADED", "INDEXING", START.plusSeconds(3)),
@@ -72,6 +73,7 @@ class UsageToolTest {
                 "instant,path,status,latency_us,request_id,worker,node,index_version,computed_by,error_kind",
                 List.of(START.plusSeconds(12) + ",/documents/a,200,10,r1,n1-w1,n1,v,n1-w1,",
                         START.plusSeconds(20) + ",/documents/a,200,10,r2,n1-w1,n1,v,n1-w1,"));
+        Files.write(run.resolve("load").resolve(TRIAL + "-clients-32.csv.gz"), List.of("not a gzip file"));
         writeHost(run, "n1", second -> second < 10 ? 50.0 : 150.0);
 
         assertEquals(UsageTool.DONE, UsageTool.run(List.of(run.toString(), TRIAL)));
@@ -79,8 +81,9 @@ class UsageToolTest {
         List<String> summary = Files.readAllLines(run.resolve(SummaryStats.FILE_NAME));
         assertTrue(summary.contains("node_cpu,\"design=grid,config=W2,phase=ingestion-indexing,node=n1\","
                 + "50.00,0.00,0.00,50.00,50.00,50.00,%"));
-        assertTrue(summary.contains("node_cpu,\"design=grid,config=W2,phase=clients-16,node=n1\","
+        assertTrue(summary.contains("node_cpu,\"design=grid,config=W2,clients=16,node=n1\","
                 + "150.00,0.00,0.00,150.00,150.00,150.00,%"));
+        assertFalse(summary.stream().anyMatch(row -> row.contains("clients=32")));
     }
 
     @Test
@@ -108,6 +111,7 @@ class UsageToolTest {
         Files.write(csv, IntStream.rangeClosed(0, 30).boxed().flatMap(second -> List.of(
                 START.plusSeconds(second) + ",tarantino-worker-1,80.0," + (100 + second) * MIB,
                 START.plusSeconds(second) + ",tarantino-mongo-1,10.0," + 300 * MIB,
+                START.plusSeconds(second) + ",tarantino-worker2-1,40.0," + 200 * MIB,
                 START.plusSeconds(second) + ",bench-run-1a2b,5.0," + MIB).stream()).toList());
         Files.writeString(csv, STATS_HEADER + System.lineSeparator() + Files.readString(csv));
     }

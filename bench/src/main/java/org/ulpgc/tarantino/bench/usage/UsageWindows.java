@@ -1,5 +1,8 @@
 package org.ulpgc.tarantino.bench.usage;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.availability.Period;
 import org.ulpgc.tarantino.bench.coordination.TransitionLogs;
 import org.ulpgc.tarantino.bench.fault.FaultLoadFile;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
@@ -23,21 +26,22 @@ import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
 /**
- * The windows {@code bench usage} reports (SPEC §9): in a trial, ingestion and indexing together, from its transition
- * lines, and each search phase, from the first to the last request of its {@code load/<trial>-clients-<n>.csv.gz}; in
- * a fault run, the periods before, during and after the fault, by the {@code scheduled_at} of its load and the
- * {@code failed_at} and {@code restored_at} of its {@code fault.json} (SPEC §8.4). Transition lines carry the clock of
- * their node; the lab's offsets are a few milliseconds, well under the one-second samples they slice.
+ * The windows {@code bench usage} reports (SPEC §9). In a trial: ingestion and indexing as one window, from the first
+ * download claim to the last batch published, read from its transition lines, which carry the clock of the node that
+ * wrote each; and each search phase, from the first to the last request of its {@code load/<trial>-clients-<n>.csv.gz},
+ * on the operator machine's clock, like the samples. In a fault run: the periods before, during and after the fault,
+ * by the {@code scheduled_at} of its load and the {@code failed_at} and {@code restored_at} of its {@code fault.json}
+ * (SPEC §8.4), all on the operator machine's clock.
  */
 final class UsageWindows {
 
-    static final String PIPELINE = "ingestion-indexing";
-    static final String BEFORE = "before";
-    static final String DURING = "during";
-    static final String AFTER = "after";
+    static final String PIPELINE = "phase=ingestion-indexing";
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(UsageWindows.class);
     private static final String LOAD_FOLDER = "load";
-    private static final Pattern PHASE_FILE = Pattern.compile("(.+)-(clients-[1-9]\\d*)\\.csv\\.gz");
+    private static final Pattern PHASE_FILE = Pattern.compile("(.+)-clients-([1-9]\\d*)\\.csv\\.gz");
+    private static final String CLIENTS = "clients=";
+    private static final String PERIOD = "period=";
     private static final String SEPARATOR = ",";
     private static final String INSTANT_COLUMN = "instant";
 
@@ -54,13 +58,14 @@ final class UsageWindows {
         if (planned.isEmpty()) {
             return List.of();
         }
-        return List.of(new UsageWindow(BEFORE, planned.getFirst(), fault.failedAt()),
-                new UsageWindow(DURING, fault.failedAt(), fault.restoredAt()),
-                new UsageWindow(AFTER, fault.restoredAt(), planned.getLast()));
+        return List.of(new UsageWindow(PERIOD + Period.BEFORE.value(), planned.getFirst(), fault.failedAt()),
+                new UsageWindow(PERIOD + Period.DURING.value(), fault.failedAt(), fault.restoredAt()),
+                new UsageWindow(PERIOD + Period.AFTER.value(), fault.restoredAt(), planned.getLast()));
     }
 
     private static Optional<UsageWindow> pipeline(Path trialLogs) {
         if (!Files.isDirectory(trialLogs)) {
+            LOGGER.warn("{} does not exist: no ingestion and indexing window", trialLogs);
             return Optional.empty();
         }
         List<PhaseWindow> phases = PhaseWindow.of(TransitionLogs.under(trialLogs));
@@ -86,10 +91,15 @@ final class UsageWindows {
         if (!name.matches() || !name.group(1).equals(trial)) {
             return Optional.empty();
         }
-        List<Instant> sent = sendInstants(file);
-        return sent.stream().min(Comparator.naturalOrder())
-                .flatMap(first -> sent.stream().max(Comparator.naturalOrder())
-                        .map(last -> new UsageWindow(name.group(2), first, last)));
+        try {
+            List<Instant> sent = sendInstants(file);
+            return sent.stream().min(Comparator.naturalOrder())
+                    .flatMap(first -> sent.stream().max(Comparator.naturalOrder())
+                            .map(last -> new UsageWindow(CLIENTS + name.group(2), first, last)));
+        } catch (RuntimeException e) {
+            LOGGER.warn("Skipped {}, which cannot be read whole: {}", file, e.getMessage());
+            return Optional.empty();
+        }
     }
 
     private static List<Instant> sendInstants(Path loadFile) {

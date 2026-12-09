@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.bench.containers.ComposeReplica;
 import org.ulpgc.tarantino.bench.containers.ContainerStats;
 import org.ulpgc.tarantino.bench.containers.HostStats;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
+import org.ulpgc.tarantino.bench.record.RecordTool;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -17,25 +18,26 @@ import java.util.stream.Stream;
 
 /**
  * What {@code bench record} wrote for one node (SPEC §9): its {@code nodes/<node>/host.csv}, the whole node every
- * second, and its {@code nodes/<node>/stats.csv}, each container of a Compose service, named by the service, so the
- * worker and the supporting processes of that node are told apart.
+ * second, and its {@code nodes/<node>/stats.csv}, each container of a Compose service named by that service
+ * ({@code worker}, {@code worker2}, {@code control}, {@code mongo}, {@code consul} or {@code gateway}), so the workers
+ * and the supporting processes of the node are told apart.
  */
 record NodeSamples(String node, List<HostSample> host, List<ProcessSample> processes) {
-
-    static final String NODES = "nodes";
 
     /** One row of {@code host.csv}: the node's CPU in percent of one core, its memory in use and its byte counters. */
     record HostSample(Instant at, double cpuPercent, long memoryUsedBytes, long receivedBytes, long sentBytes) {
 
         private static final String SEPARATOR = ",";
+        private static final int AT = 0;
+        private static final int CPU = 1;
+        private static final int MEMORY = 2;
         private static final int RECEIVED = 3;
         private static final int SENT = 4;
 
         static HostSample fromCsvRow(String row) {
-            HostStats node = HostStats.fromCsvRow(row);
             String[] columns = row.split(SEPARATOR);
-            return new HostSample(node.at(), node.cpuPercent(), node.memoryUsedBytes(),
-                    Long.parseLong(columns[RECEIVED]), Long.parseLong(columns[SENT]));
+            return new HostSample(Instant.parse(columns[AT]), Double.parseDouble(columns[CPU]),
+                    Long.parseLong(columns[MEMORY]), Long.parseLong(columns[RECEIVED]), Long.parseLong(columns[SENT]));
         }
     }
 
@@ -51,7 +53,7 @@ record NodeSamples(String node, List<HostSample> host, List<ProcessSample> proce
 
     /** Every node {@code bench record} wrote under {@code nodes/}, by name; none in a run without it. */
     static List<NodeSamples> of(Path runDirectory) {
-        Path nodes = runDirectory.resolve(NODES);
+        Path nodes = runDirectory.resolve(RecordTool.NODES);
         if (!Files.isDirectory(nodes)) {
             return List.of();
         }

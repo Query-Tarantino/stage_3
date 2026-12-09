@@ -11,13 +11,15 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * {@code bench usage <run dir> [<trial>]} (SPEC §9, Resource use): adds to the run's {@code summary.csv} the CPU,
  * memory and network of every node and the CPU and memory of each of its processes, from what {@code bench record}
- * wrote under {@code nodes/}. With a trial of block {@code comparison}, one set per phase of the trial, under its
- * configuration and {@code phase=}; without one, in a fault run, one set per period of the fault (SPEC §8.4), under
- * its scenario and design and {@code period=}. Each set adds {@code node=} and, for a process, {@code process=}.
+ * wrote under {@code nodes/}. With a trial of block {@code comparison}, one set per window of the trial, under its
+ * configuration; without one, in a fault run, one set per period of the fault (SPEC §8.4), under its scenario and
+ * design. Each set adds the window's label, {@code node=} and, for a process, {@code process=}. It fails when it adds
+ * nothing.
  */
 public final class UsageTool {
 
@@ -28,7 +30,7 @@ public final class UsageTool {
     private static final Logger LOGGER = LoggerFactory.getLogger(UsageTool.class);
     private static final int TRIAL_ARGUMENTS = 2;
 
-    private record Scope(String configuration, String windowKey, List<UsageWindow> windows) {
+    private record Scope(String configuration, List<UsageWindow> windows) {
     }
 
     private UsageTool() {
@@ -44,48 +46,53 @@ public final class UsageTool {
         try {
             Scope scope = args.size() == TRIAL_ARGUMENTS ? trial(runDirectory, args.get(1)) : fault(runDirectory);
             return report(runDirectory, scope);
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             LOGGER.error("Could not add the resource use of {}: {}", runDirectory, e.getMessage());
             return FAILED;
         }
     }
 
     private static Scope trial(Path runDirectory, String trial) {
-        return new Scope(TrialName.configuration(trial), "phase", UsageWindows.ofTrial(runDirectory, trial));
+        return new Scope(TrialName.configuration(trial), UsageWindows.ofTrial(runDirectory, trial));
     }
 
     private static Scope fault(Path runDirectory) {
         FaultRun fault = FaultRun.read(runDirectory);
-        return new Scope("scenario=" + fault.scenario() + ",design=" + fault.design(), "period",
-                UsageWindows.ofFault(runDirectory, fault));
+        return new Scope(fault.summaryConfiguration(), UsageWindows.ofFault(runDirectory, fault));
     }
 
-    private static int report(Path runDirectory, Scope scope) throws IOException {
+    private static int report(Path runDirectory, Scope scope) {
+        Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
         List<NodeSamples> nodes = NodeSamples.of(runDirectory);
-        if (scope.windows().isEmpty() || nodes.isEmpty()) {
-            LOGGER.error("{} has {} windows and {} recorded nodes: no resource use to add", runDirectory,
-                    scope.windows().size(), nodes.size());
+        long added = scope.windows().stream()
+                .flatMap(window -> nodes.stream().map(node -> addNode(summary, scope, window, node)))
+                .mapToLong(Long::longValue).sum();
+        if (added == 0) {
+            LOGGER.error("{} has {} windows and no samples inside them: no resource use added", runDirectory,
+                    scope.windows().size());
             return FAILED;
         }
-        Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
-        for (UsageWindow window : scope.windows()) {
-            for (NodeSamples node : nodes) {
-                String configuration = scope.configuration() + "," + scope.windowKey() + "=" + window.label()
-                        + ",node=" + node.node();
-                append(summary, configuration, UsageFigures.ofNode(node.host(), window));
-                UsageFigures.ofProcesses(node.processes(), window).forEach((process, figures) ->
-                        append(summary, configuration + ",process=" + process, figures));
-            }
-        }
-        LOGGER.info("Added the resource use of {} nodes in {} windows to {}", nodes.size(), scope.windows().size(), summary);
+        LOGGER.info("Added {} resource figures of {} windows to {}", added, scope.windows().size(), summary);
         return DONE;
+    }
+
+    private static long addNode(Path summary, Scope scope, UsageWindow window, NodeSamples node) {
+        String configuration = scope.configuration() + "," + window.label() + ",node=" + node.node();
+        List<Figure> nodeFigures = UsageFigures.ofNode(node.host(), window);
+        if (nodeFigures.isEmpty()) {
+            LOGGER.warn("Node {} has no host sample in {}", node.node(), window.label());
+        }
+        Map<String, List<Figure>> processes = UsageFigures.ofProcesses(node.processes(), window);
+        append(summary, configuration, nodeFigures);
+        processes.forEach((process, figures) -> append(summary, configuration + ",process=" + process, figures));
+        return nodeFigures.size() + processes.values().stream().mapToLong(List::size).sum();
     }
 
     private static void append(Path summary, String configuration, List<Figure> figures) {
         figures.forEach(figure -> {
             try {
                 SummaryStats.appendToSummary(summary, figure.metric(), configuration,
-                        SummaryStats.calculate(figure.values()), figure.unit());
+                        SummaryStats.calculate(List.of(figure.value())), figure.unit());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

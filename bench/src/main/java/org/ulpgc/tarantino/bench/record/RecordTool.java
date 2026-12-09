@@ -24,6 +24,9 @@ import java.util.stream.Stream;
  */
 public final class RecordTool {
 
+    /** The folder of a run where each node's samples go, as {@code nodes/<node>/}. */
+    public static final String NODES = "nodes";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(RecordTool.class);
     private static final int DONE = 0;
     private static final int FAILED = 1;
