@@ -364,27 +364,31 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             Instant scheduledAt) {
         boolean acquired = false;
         boolean waiterReleased = false;
+        FaultLoadSample sample;
         try {
             try {
                 acquired = inFlightPermits.tryAcquire(
                         config.maxSaturationWait().toNanos(), TimeUnit.NANOSECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
-                return;
-            } finally {
-                pendingWaiterPermits.release();
+                sample = cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant());
+                acquired = false;
                 waiterReleased = true;
+                pendingWaiterPermits.release();
+                recordSample(sample);
+                return;
             }
+            pendingWaiterPermits.release();
+            waiterReleased = true;
             if (!acquired) {
                 recordSample(saturatedSample(sequence, scheduledRequest, scheduledAt, clock.instant()));
                 return;
             }
             if (Thread.currentThread().isInterrupted()) {
-                recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
-                return;
+                sample = cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant());
+            } else {
+                sample = executeSample(sequence, scheduledRequest, scheduledAt);
             }
-            executeAndRecord(sequence, scheduledRequest, scheduledAt);
         } finally {
             if (!waiterReleased) {
                 pendingWaiterPermits.release();
@@ -393,30 +397,31 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                 inFlightPermits.release();
             }
         }
+        recordSample(sample);
     }
 
     private void runWithPermit(
             long sequence,
             WorkloadSelector.ScheduledRequest scheduledRequest,
             Instant scheduledAt) {
+        FaultLoadSample sample;
         try {
-            executeAndRecord(sequence, scheduledRequest, scheduledAt);
+            sample = executeSample(sequence, scheduledRequest, scheduledAt);
         } finally {
             inFlightPermits.release();
         }
+        recordSample(sample);
     }
 
-    private void executeAndRecord(
+    private FaultLoadSample executeSample(
             long sequence,
             WorkloadSelector.ScheduledRequest scheduledRequest,
             Instant scheduledAt) {
         if (cancelRequested.get() || Thread.currentThread().isInterrupted()) {
-            recordSample(cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant()));
-            return;
+            return cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.empty(), clock.instant());
         }
         Instant startedAt = clock.instant();
         String path = scheduledRequest.path();
-        FaultLoadSample sample;
         try {
             FaultLoadClient.Response response = client.execute(
                     path, config.requestTimeout(), scheduledRequest.isProbe());
@@ -425,7 +430,7 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             }
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
-            sample = switch (response) {
+            return switch (response) {
                 case FaultLoadClient.HttpReply reply -> buildHttpReplySample(
                         sequence, scheduledRequest, scheduledAt, startedAt, completedAt, latencyMicros, reply);
                 case FaultLoadClient.TimedOut ignored -> new FaultLoadSample(
@@ -461,11 +466,11 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
             };
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            sample = cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.of(startedAt), clock.instant());
+            return cancelledSample(sequence, scheduledRequest, scheduledAt, Optional.of(startedAt), clock.instant());
         } catch (RuntimeException e) {
             Instant completedAt = clock.instant();
             long latencyMicros = Math.max(0L, Duration.between(startedAt, completedAt).toNanos() / NANOS_PER_MICRO);
-            sample = new FaultLoadSample(
+            return new FaultLoadSample(
                     sequence,
                     path,
                     scheduledAt,
@@ -481,7 +486,6 @@ public final class OpenLoopLoadGenerator implements AutoCloseable {
                     scheduledRequest.kind(),
                     ProbeValidationResult.notApplicable());
         }
-        recordSample(sample);
     }
 
     private FaultLoadSample buildHttpReplySample(
