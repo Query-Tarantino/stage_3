@@ -79,10 +79,19 @@ class TraceToolTest {
 
     @Test
     void waitsUntilConsulNoLongerReportsTheInstancePassing(@TempDir Path runDirectory) throws IOException {
+        assertEquals(3, consulPollsUntil(runDirectory, "critical", "passing", "critical"));
+    }
+
+    @Test
+    void waitsUntilConsulReportsTheInstancePassing(@TempDir Path runDirectory) throws IOException {
+        assertEquals(3, consulPollsUntil(runDirectory, "passing", "critical", "passing"));
+    }
+
+    private static int consulPollsUntil(Path runDirectory, String awaited, String before, String after) throws IOException {
         AtomicInteger polls = new AtomicInteger();
         HttpServer consul = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         consul.createContext("/v1/health/service/tarantino-query", exchange -> {
-            byte[] body = consulAnswer(polls.incrementAndGet() < 3 ? "passing" : "critical").getBytes(StandardCharsets.UTF_8);
+            byte[] body = consulAnswer(polls.incrementAndGet() < 3 ? before : after).getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
@@ -91,12 +100,12 @@ class TraceToolTest {
         try {
             TraceTool.run(List.of("command", runDirectory.toString(), "role_move", "1", "true", "n2-w1", "10.0.0.12:7000"), Clock.systemUTC());
 
-            assertEquals(TraceTool.DONE, TraceTool.run(List.of("await", runDirectory.toString(), "critical", "5"), Clock.systemUTC(),
+            assertEquals(TraceTool.DONE, TraceTool.run(List.of("await", runDirectory.toString(), awaited, "5"), Clock.systemUTC(),
                     Map.of("TARANTINO_CONSUL", "http://127.0.0.1:" + consul.getAddress().getPort())));
         } finally {
             consul.stop(0);
         }
-        assertEquals(3, polls.get());
+        return polls.get();
     }
 
     @Test

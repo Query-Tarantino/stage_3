@@ -27,10 +27,10 @@ import java.util.function.IntPredicate;
  * <ul>
  *     <li>{@code bench trace command <run dir> <join|leave|recover|role_move> <repetition> <true|false> <worker> <host:port>}
  *     opens a case just before its command, with whether it counts;</li>
- *     <li>{@code bench trace await <run dir> <health|ready|unready|critical> <timeout seconds>} waits until the
+ *     <li>{@code bench trace await <run dir> <health|ready|unready|passing|critical> <timeout seconds>} waits until the
  *     instance of the last case answers {@code /health} or {@code /ready/query} with {@code 200}, and records that
- *     instant; until {@code /ready/query} no longer does; or until Consul at {@code TARANTINO_CONSUL} no longer reports
- *     it passing, so that the gateways take it out of {@code query_ready};</li>
+ *     instant; until {@code /ready/query} no longer does; or until Consul at {@code TARANTINO_CONSUL} reports it
+ *     passing, or no longer does, which is when the gateways put it in {@code query_ready} or take it out;</li>
  *     <li>{@code bench trace rejoin <run dir>} records the second command of a role move, and {@code bench trace close
  *     <run dir>} the end of the case.</li>
  * </ul>
@@ -47,10 +47,11 @@ public final class TraceTool {
     private static final Logger LOGGER = LoggerFactory.getLogger(TraceTool.class);
     private static final String USAGE = "Usage: bench trace <run dir> <local|grid>"
             + " | command <run dir> <join|leave|recover|role_move> <repetition> <true|false> <worker> <host:port>"
-            + " | await <run dir> <health|ready|unready|critical> <timeout seconds> | rejoin <run dir> | close <run dir>";
+            + " | await <run dir> <health|ready|unready|passing|critical> <timeout seconds> | rejoin <run dir> | close <run dir>";
     private static final String LOAD_GATEWAY = "n1";
     private static final String CONSUL_VARIABLE = "TARANTINO_CONSUL";
     private static final String CRITICAL = "critical";
+    private static final String PASSING = "passing";
     private static final Duration CONSUL_PERIOD = Duration.ofMillis(200);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(1);
     private static final int COMMAND_ARGUMENTS = 7;
@@ -108,9 +109,9 @@ public final class TraceTool {
     private static int await(List<String> args, Clock clock, Map<String, String> environment) throws IOException, InterruptedException {
         TraceCaseLog log = new TraceCaseLog(Path.of(args.get(1)), clock);
         Duration timeout = Duration.ofSeconds(Long.parseLong(args.get(3)));
-        if (args.get(2).equals(CRITICAL)) {
-            return awaitOutOfConsul(log.lastField(TraceCaseLog.INSTANCE).orElseThrow(() -> new IllegalStateException("no case to wait for")),
-                    timeout, clock, environment);
+        if (args.get(2).equals(CRITICAL) || args.get(2).equals(PASSING)) {
+            return awaitConsul(log.lastField(TraceCaseLog.INSTANCE).orElseThrow(() -> new IllegalStateException("no case to wait for")),
+                    args.get(2).equals(PASSING), timeout, clock, environment);
         }
         String endpoint = log.lastField(TraceCaseLog.ENDPOINT).orElseThrow(() -> new IllegalStateException("no case to wait for"));
         Awaited awaited = Awaited.of(args.get(2));
@@ -128,29 +129,29 @@ public final class TraceTool {
         return DONE;
     }
 
-    private static int awaitOutOfConsul(String worker, Duration timeout, Clock clock, Map<String, String> environment)
+    private static int awaitConsul(String worker, boolean passing, Duration timeout, Clock clock, Map<String, String> environment)
             throws InterruptedException {
         String consul = Optional.ofNullable(environment.get(CONSUL_VARIABLE))
                 .orElseThrow(() -> new IllegalStateException(CONSUL_VARIABLE + " is not set"));
         Instant deadline = clock.instant().plus(timeout);
         try (ConsulHealthClient health = new HttpConsulHealthClient(consul)) {
             while (!clock.instant().isAfter(deadline)) {
-                if (!passes(health, worker)) {
+                if (passes(health, worker).filter(state -> state == passing).isPresent()) {
                     return DONE;
                 }
                 Thread.sleep(CONSUL_PERIOD);
             }
         }
-        LOGGER.warn("Consul still reports {} passing after {}", worker, timeout);
+        LOGGER.warn("Consul did not report {} {} within {}", worker, passing ? PASSING : CRITICAL, timeout);
         return FAILED;
     }
 
-    private static boolean passes(ConsulHealthClient health, String worker) throws InterruptedException {
+    private static Optional<Boolean> passes(ConsulHealthClient health, String worker) throws InterruptedException {
         try {
-            return health.fetch().stream().anyMatch(instance -> instance.workerId().equals(worker)
-                    && instance.aggregateStatus() == HealthStatus.PASSING);
+            return Optional.of(health.fetch().stream().anyMatch(instance -> instance.workerId().equals(worker)
+                    && instance.aggregateStatus() == HealthStatus.PASSING));
         } catch (ConsulHealthClient.ConsulQueryException unanswered) {
-            return true;
+            return Optional.empty();
         }
     }
 
