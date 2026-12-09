@@ -136,7 +136,7 @@ services:
     profiles: ["tools"]
     network_mode: service:control
     working_dir: /repo
-    entrypoint: ["java", "-jar", "checks/target/checks-1.0-SNAPSHOT.jar"]
+    entrypoint: ["java", "-Djdk.httpclient.enableAllMethodRetry=true", "-jar", "checks/target/checks-1.0-SNAPSHOT.jar"]
     environment:
       <<: *tarantino-environment
       TARANTINO_PUBLIC_URL: http://gateway
