@@ -21,6 +21,7 @@ import org.ulpgc.tarantino.query.model.SearchQuery;
 import org.ulpgc.tarantino.query.model.SearchResponse;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot;
+import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.model.TermPostings;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 import org.ulpgc.tarantino.query.ports.PostingsReader;
@@ -61,9 +62,16 @@ public class SearchBenchmark {
 
     @Setup
     public void setup() {
+        Map<Integer, BookFilter> bookFilters = IntStream.rangeClosed(1, BOOKS).boxed()
+                .collect(Collectors.toMap(
+                        bookId -> bookId,
+                        bookId -> new BookFilter(
+                                bookId <= AUSTEN_BOOKS ? List.of("austen") : List.of("other"),
+                                List.of("en"),
+                                YEAR)));
         snapshot = Snapshot.empty(1).with(Map.of(
                 "batch_1", IntStream.rangeClosed(1, BOOKS / 2).boxed().toList(),
-                "batch_2", IntStream.rangeClosed(BOOKS / 2 + 1, BOOKS).boxed().toList()), Map.of());
+                "batch_2", IntStream.rangeClosed(BOOKS / 2 + 1, BOOKS).boxed().toList()), bookFilters);
 
         Map<String, TermPostings> postingsByTerm = Map.of(
                 "love", createPostings("love", 1, 400),

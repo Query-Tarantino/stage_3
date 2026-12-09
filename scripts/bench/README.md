@@ -35,14 +35,14 @@ java -jar bench/target/bench-1.0-SNAPSHOT.jar oracle benchmarks/cache workload w
 | Design `grid` at `W4` without backups, against the `W4` grid trials of `design-comparison` | `scripts/bench/grid-backups.sh` | |
 | Both designs at `W4` with batches of 100 books instead of 250, without search phases | `scripts/bench/index-batch.sh` | |
 | Design `local` at `W4` with one copy of each document instead of two, without search phases | `scripts/bench/doc-replicas.sh` | |
-| From an acknowledged update to correct answers on every eligible backend | `scripts/bench/index-freshness.sh <design>` | |
+| From an acknowledged update to correct answers on every eligible backend | `scripts/bench/index-freshness.sh <design>`; its run opens once the stack is deployed, so a failed teardown or deploy is only on its standard error, which `all.sh` keeps in the campaign's `log.txt` | |
 | An instance joining, leaving and recovering, a role moving and, in `grid`, each migration | `scripts/bench/routing-trace.sh <design>` | |
 | The same, routing by liveness instead of readiness | `scripts/bench/routing-readiness.sh <design>` | |
 | The same, without the gateway's retry | `scripts/bench/gateway-retry.sh <design>` | |
 | The node-by-task matrix, in four rounds | `scripts/bench/role-rotation.sh <design>` | |
 | The course load client for its whole ramp, then `checks documents` on its answers | `scripts/bench/course-client.sh <design> <path to load-test.jar>` | |
 | The network between every pair of the session's computers | `cluster/session.sh start`, which runs `cluster/bench.sh network` | One per session |
-| The campaign: everything above and the fault scenarios, in four blocks | `scripts/bench/all.sh --dry-run`, then `scripts/bench/all.sh --only comparison`, `behaviour`, `faults` or `six` | |
+| The campaign: everything above and the fault scenarios, in four blocks | `scripts/bench/all.sh --dry-run --course-client <path to load-test.jar>`, then `scripts/bench/all.sh --only comparison`, `behaviour`, `faults` or `six`, with `--course-client` for `behaviour`; each step, its exit code and its runs go to the `runs.txt` of a `<…>-campaign-<commit>` run | |
 
 Each owner fills the last column with the `run_id` of the official run when it is committed. The node-loss scenarios are in [scripts/chaos/README.md](../chaos/README.md), and [benchmarks/README.md](../../benchmarks/README.md) reads the results.
 

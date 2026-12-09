@@ -1,30 +1,51 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+readonly WRONG_USAGE=2
+
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    echo "all.sh needs Bash 4.4 or later" >&2
+    exit "$WRONG_USAGE"
+fi
+
+readonly CALLER_DIRECTORY=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
-readonly BENCH_JAR=bench/target/bench-1.0-SNAPSHOT.jar
+readonly BLOCKS=(comparison behaviour faults six)
+readonly DESIGNS=(local grid)
+readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
+readonly COMPARISON_SCRIPTS=(design-comparison grid-backups index-batch doc-replicas)
+readonly BEHAVIOUR_SCRIPTS=(index-freshness routing-trace role-rotation)
+readonly COURSE_CLIENT=course-client
+readonly FAULT_SCENARIOS=(F1-one-node F1p-one-node-paused F2-two-nodes L1-majority-loss)
+declare -rA FAULT_RUNS=([F1-one-node]=3 [F1p-one-node-paused]=1 [F2-two-nodes]=3 [L1-majority-loss]=1)
+readonly SIX_SCENARIO=F3-three-nodes
+readonly SIX_RUNS=2
+readonly SIX_NODES=6
+readonly CUTS="F1p-one-node-paused; doc-replicas; W2P4; index-batch; the 64-client phase; the third run of F2-two-nodes"
 readonly RUNS_DIR=benchmarks/runs
-readonly MIRROR_DIR=benchmarks/mirror
+readonly SESSION_ENV="$HOME/tarantino/session.env"
+readonly INVENTORY=cluster/inventory.env
+readonly BENCH=cluster/bench.sh
+readonly IMAGES=(querytarantino/tarantino-worker querytarantino/tarantino-control querytarantino/tarantino-gateway)
+readonly BENCH_IMAGE=querytarantino/tarantino-bench
+readonly GIT_IMAGE=alpine/git:v2.56.1
+readonly OFFICIAL_REPETITIONS=(3 5)
+readonly SHARED_PATHS=(common worker services cluster workload)
+readonly RUNS_HEADER=$'step\texit_code\truns'
+readonly TEE_WAIT_SECONDS=30
+readonly SYNC_MIRROR=cluster/sync-mirror.sh
 readonly CORPUS_SHA=workload/corpus.sha256
-readonly BRANCHES=(dev arch-testing)
-readonly OFFICIAL_CPUS=24
-readonly MINIMUM_MEMORY_GIB=15
-readonly BYTES_PER_GIB=$((1024 * 1024 * 1024))
-readonly WRONG_USAGE=2
-readonly OVERRIDING_VARIABLES='^(TARANTINO_.*|JAVA_TOOL_OPTIONS|CRAWLER_CRASH_AT|INDEXER_CRASH_AT)$'
-readonly ROWS=(01 02 03 04 05 06 07 08 09 10 11 13 14)
-readonly DELAY_ROWS=(04 05)
-readonly EXPERIMENTS=(ingest-throughput index-throughput resource-usage)
-readonly WITHOUT_JMH=--without-jmh
+readonly ALLOWED_VARIABLE=TARANTINO_REPETITIONS
+readonly SSH_OPTIONS=(-o BatchMode=yes -o ConnectTimeout=5)
 
 dry_run=false
-only_step=""
-campaign_dir=""
-runs_txt=""
+only_block=""
+course_client_jar=""
 
 usage() {
-    echo "Usage: $0 [--dry-run] [--only <step>]" >&2
+    local IFS='|'
+    echo "Usage: $0 [--dry-run] [--only ${BLOCKS[*]}] [--course-client <path to load-test.jar>]" >&2
     exit "$WRONG_USAGE"
 }
 
@@ -33,178 +54,236 @@ read_flags() {
         case $1 in
             --dry-run) dry_run=true ;;
             --only)
-                (( $# > 1 )) || usage
-                only_step=$2
+                (( $# > 1 )) && [[ " ${BLOCKS[*]} " == *" $2 "* ]] || usage
+                only_block=$2
+                shift
+                ;;
+            --course-client)
+                (( $# > 1 )) && [[ $2 != *[[:space:]]* ]] || usage
+                course_client_jar=$(absolute "$2")
                 shift
                 ;;
             *) usage ;;
         esac
         shift
     done
+    [[ " ${OFFICIAL_REPETITIONS[*]} " == *" $REPETITIONS "* ]] \
+        || { echo "TARANTINO_REPETITIONS must be one of ${OFFICIAL_REPETITIONS[*]} (SPEC 9), not $REPETITIONS" >&2; exit "$WRONG_USAGE"; }
 }
 
-replicas_of_row() {
-    if [[ $1 == 14 ]]; then
-        echo "2 3"
+absolute() {
+    if [[ $1 == /* ]]; then
+        echo "$1"
     else
-        echo "1 2 3"
+        echo "$CALLER_DIRECTORY/$1"
     fi
 }
 
-recovery_script() {
-    ls scripts/recovery/"$1"-*.sh
+repo_git() {
+    if command -v git > /dev/null; then
+        git "$@"
+    else
+        docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/git" -w /git "$GIT_IMAGE" -c safe.directory=/git "$@"
+    fi
 }
 
-recovery_steps() {
-    local row replicas
-    for row in "${ROWS[@]}"; do
-        for replicas in $(replicas_of_row "$row"); do
-            echo "recovery-$row-r$replicas"
-        done
-    done
+selected_blocks() {
+    if [[ -n $only_block ]]; then
+        echo "$only_block"
+    else
+        printf '%s\n' "${BLOCKS[@]}"
+    fi
+}
+
+node_count() {
+    [[ -f $INVENTORY ]] || { echo 0; return; }
+    (source "$INVENTORY" && read -r -a nodes <<< "${TARANTINO_NODES:-}" && echo "${#nodes[@]}")
+}
+
+steps_of() {
+    local repetition script design scenario run runs
+    case $1 in
+        comparison)
+            for (( repetition = 1; repetition <= REPETITIONS; repetition++ )); do
+                for script in "${COMPARISON_SCRIPTS[@]}"; do
+                    echo "scripts/bench/$script.sh --repetition $repetition"
+                done
+            done
+            ;;
+        behaviour)
+            for design in "${DESIGNS[@]}"; do
+                for script in "${BEHAVIOUR_SCRIPTS[@]}"; do
+                    echo "scripts/bench/$script.sh $design"
+                done
+                echo "scripts/bench/$COURSE_CLIENT.sh $design ${course_client_jar:-<path to load-test.jar>}"
+            done
+            ;;
+        faults)
+            for scenario in "${FAULT_SCENARIOS[@]}"; do
+                runs=${FAULT_RUNS[$scenario]}
+                for (( run = 1; run <= runs; run++ )); do
+                    for design in "${DESIGNS[@]}"; do
+                        echo "scripts/chaos/$scenario.sh $design --run $run"
+                    done
+                done
+            done
+            printf 'fault-summary %s this-commit\n' "${DESIGNS[@]}"
+            ;;
+        six)
+            for (( run = 1; run <= SIX_RUNS; run++ )); do
+                for design in "${DESIGNS[@]}"; do
+                    echo "scripts/chaos/$SIX_SCENARIO.sh $design --run $run"
+                done
+            done
+            printf 'fault-summary %s every-commit\n' "${DESIGNS[@]}"
+            ;;
+    esac
 }
 
 steps() {
-    printf '%s\n' "${EXPERIMENTS[@]}"
-    recovery_steps
-    printf 'recovery-compare-%s\n' "${ROWS[@]}"
-    echo recovery-summary
-    echo recovery-delay
+    local block
+    while read -r block; do
+        if [[ $block == six && -z $only_block ]] && (( $(node_count) < SIX_NODES )); then
+            echo "skipped six: the session has $(node_count) nodes, not $SIX_NODES"
+            continue
+        fi
+        steps_of "$block"
+    done < <(selected_blocks)
 }
 
-command_of() {
-    local step=$1
-    case $step in
-        recovery-compare-*) echo "java -jar $BENCH_JAR recovery-compare ${step#recovery-compare-}" ;;
-        recovery-summary) echo "recovery summary over every recovery run: bench manifest start, bench recovery-chart, bench manifest finish" ;;
-        recovery-delay) echo "scripts/bench/recovery-delay.sh <the runs of rows ${DELAY_ROWS[*]}>" ;;
-        recovery-*) recovery_command "$step" ;;
-        index-throughput) echo "scripts/bench/$step.sh $WITHOUT_JMH" ;;
-        *) echo "scripts/bench/$step.sh" ;;
-    esac
+fault_runs() {
+    local design=$1 commit=$2 scenario
+    for scenario in "${FAULT_SCENARIOS[@]}" "$SIX_SCENARIO"; do
+        compgen -G "$RUNS_DIR/*-$scenario-$design-r[0-9]*-$commit" || true
+    done
 }
 
-recovery_command() {
-    local step=${1#recovery-}
-    echo "$(recovery_script "${step%-r*}") ${step##*-r}"
+compatible_fault_runs() {
+    local design=$1 run run_commit
+    while read -r run; do
+        run_commit=${run##*-}
+        if ! repo_git cat-file -e "$run_commit^{commit}" 2> /dev/null; then
+            echo "Left out of the fault summary: $run, whose commit $run_commit is not in this clone" >&2
+        elif repo_git diff --quiet "$run_commit" HEAD -- "${SHARED_PATHS[@]}" 2> /dev/null; then
+            echo "$run"
+        else
+            echo "Left out of the fault summary: $run, whose commit differs under ${SHARED_PATHS[*]}" >&2
+        fi
+    done < <(fault_runs "$design" '[0-9a-f]*')
 }
 
-fail() {
-    echo "Not starting the campaign: $1" >&2
-    exit 1
+refusals() {
+    local commit full_commit lab_network session_commit overrides changes
+    commit=$(repo_git rev-parse --short HEAD) || { echo "git cannot read this clone"; return; }
+    full_commit=$(repo_git rev-parse HEAD)
+    lab_network=$(source "$SESSION_ENV" 2> /dev/null && echo "${LAB_NETWORK_RUN_ID:-}")
+    session_commit=${lab_network##*-}
+    [[ -n $lab_network && $full_commit == "$session_commit"* ]] || echo "the session in $SESSION_ENV was not started at $commit"
+    repo_git fetch -q origin dev && repo_git merge-base --is-ancestor HEAD origin/dev || echo "$commit is not on origin/dev"
+    changes=$(repo_git status --porcelain -- ":(top,exclude)$RUNS_DIR") || changes="git status failed"
+    [[ -z $changes ]] || echo "git status shows changes outside $RUNS_DIR"
+    overrides=$(compgen -e | grep '^TARANTINO_' | grep -vx "$ALLOWED_VARIABLE" | tr '\n' ' ')
+    [[ -z $overrides ]] || echo "the operator machine exports $overrides; unset them"
+    [[ -x $BENCH ]] || echo "$BENCH is missing or not executable"
+    docker image inspect "$BENCH_IMAGE:$full_commit" > /dev/null 2>&1 || echo "this machine lacks $BENCH_IMAGE:$full_commit"
+    if [[ $(steps) == *"$COURSE_CLIENT.sh"* && ! -f $course_client_jar ]]; then
+        echo "block behaviour needs --course-client <path to load-test.jar>"
+    fi
+    if [[ $only_block == six ]] && (( $(node_count) < SIX_NODES )); then
+        echo "block six needs a session with $SIX_NODES nodes"
+    fi
+    node_refusals "$full_commit"
 }
 
-check_preconditions() {
-    [[ " ${BRANCHES[*]} " == *" $(git rev-parse --abbrev-ref HEAD) "* ]] || fail "the current branch is not one of ${BRANCHES[*]}"
-    local overrides
-    overrides=$(compgen -e | grep -E "$OVERRIDING_VARIABLES" | tr '\n' ' ')
-    [[ -z $overrides ]] || fail "$overrides would change the defaults every step and its hypotheses rely on; unset them"
-    [[ -z $(git status --porcelain -- ":(top,exclude)$RUNS_DIR") ]] || fail "git status shows changes outside $RUNS_DIR"
-    local cpus memory
-    cpus=$(docker info --format '{{.NCPU}}')
-    memory=$(docker info --format '{{.MemTotal}}')
-    (( cpus == OFFICIAL_CPUS )) || fail "docker info shows $cpus CPUs, not the $OFFICIAL_CPUS of the official machine"
-    (( memory >= MINIMUM_MEMORY_GIB * BYTES_PER_GIB )) || fail "docker info shows less than $MINIMUM_MEMORY_GIB GiB"
-    local missing
-    missing=$(awk '{print $1}' "$CORPUS_SHA" | while read -r book; do [[ -f $MIRROR_DIR/$book/pg$book.txt ]] || echo "$book"; done | wc -l)
-    (( missing == 0 )) || fail "$MIRROR_DIR lacks $missing books of $CORPUS_SHA"
-    [[ -f $BENCH_JAR ]] || fail "$BENCH_JAR does not exist; run mvn -DskipTests package"
-}
-
-list_runs() {
-    ls -1 "$RUNS_DIR"
+node_refusals() {
+    local full_commit=$1 node address_variable address image nodes
+    [[ -f $INVENTORY ]] || { echo "$INVENTORY is missing: start the session with cluster/session.sh start"; return; }
+    source "$INVENTORY"
+    read -r -a nodes <<< "${TARANTINO_NODES:-}"
+    for node in "${nodes[@]}"; do
+        address_variable="TARANTINO_ADDRESS_$node"
+        address=${!address_variable:-}
+        if ! ssh -n "${SSH_OPTIONS[@]}" "$address" true 2> /dev/null; then
+            echo "$node ($address) does not answer over SSH"
+            continue
+        fi
+        for image in "${IMAGES[@]}"; do
+            ssh -n "${SSH_OPTIONS[@]}" "$address" docker image inspect "$image:$full_commit" > /dev/null 2>&1 \
+                || echo "$node lacks $image:$full_commit"
+        done
+    done
+    if [[ ! -x $SYNC_MIRROR ]]; then
+        echo "$SYNC_MIRROR is missing or not executable"
+    elif ! "$SYNC_MIRROR" --check < /dev/null > /dev/null; then
+        echo "$SYNC_MIRROR --check finds a mirror that does not match $CORPUS_SHA; its errors above name the node"
+    fi
 }
 
 run_step() {
-    local step=$1 before after status new_runs
-    echo "=== Step $step: $(command_of "$step") ==="
-    before=$(list_runs)
-    execute "$step" < /dev/null
-    status=$?
-    after=$(list_runs)
-    new_runs=$(comm -13 <(echo "$before") <(echo "$after") | grep -vx "$(basename "$campaign_dir")" | tr '\n' ' ')
-    echo "$step $status $new_runs" >> "$runs_txt"
-}
-
-execute() {
-    local step=$1
-    case $step in
-        recovery-compare-*) java -jar "$BENCH_JAR" recovery-compare "${step#recovery-compare-}" ;;
-        recovery-summary) recovery_summary ;;
-        recovery-delay) recovery_delay ;;
-        recovery-*) bash -c "$(recovery_command "$step")" ;;
-        index-throughput) "scripts/bench/$step.sh" "$WITHOUT_JMH" ;;
-        *) "scripts/bench/$step.sh" ;;
-    esac
-}
-
-recovery_summary() {
-    local run_id
-    run_id=$(java -jar "$BENCH_JAR" manifest start "$RUNS_DIR" recovery-summary 0 -- "$0" recovery-summary) || return 1
-    java -jar "$BENCH_JAR" recovery-chart "$RUNS_DIR/$run_id"
-    local status=$?
-    java -jar "$BENCH_JAR" manifest finish "$RUNS_DIR/$run_id"
-    return "$status"
-}
-
-recovery_delay() {
-    local runs=() row
-    for row in "${DELAY_ROWS[@]}"; do
-        mapfile -t -O "${#runs[@]}" runs < <(grep -E "^recovery-$row-r[0-9] 0 " "$runs_txt" | awk '{for (i = 3; i <= NF; i++) print "'"$RUNS_DIR"'/" $i}')
-    done
-    if (( ${#runs[@]} == 0 )); then
-        echo "No recovery run of rows ${DELAY_ROWS[*]} in $runs_txt; using every one in $RUNS_DIR"
-        mapfile -t runs < <(list_runs | grep -E -- "-recovery-($(IFS='|'; echo "${DELAY_ROWS[*]}"))-" | sed "s|^|$RUNS_DIR/|")
+    local step=$1 runs_file=$2 before after exit_code new_runs design scope commit runs command
+    before=$(ls -1 "$RUNS_DIR")
+    echo "=== $step"
+    if [[ $step == skipped* ]]; then
+        printf '%s\t-\t-\n' "$step" >> "$runs_file"
+        return 0
     fi
-    (( ${#runs[@]} > 0 )) || { echo "No recovery run of rows ${DELAY_ROWS[*]} in $RUNS_DIR" >&2; return 1; }
-    scripts/bench/recovery-delay.sh "${runs[@]}"
-}
-
-print_dry_run() {
-    echo "Preconditions: branch ${BRANCHES[0]} or ${BRANCHES[1]}; no TARANTINO_*, JAVA_TOOL_OPTIONS or *_CRASH_AT variable set; nothing changed outside $RUNS_DIR; docker info with $OFFICIAL_CPUS CPUs and at least $MINIMUM_MEMORY_GIB GiB; every book of $CORPUS_SHA in $MIRROR_DIR; $BENCH_JAR built"
-    echo "Opening: java -jar $BENCH_JAR manifest start $RUNS_DIR campaign 0 -- $0"
-    local step number=0
-    while read -r step; do
-        number=$((number + 1))
-        echo "$number. $step: $(command_of "$step")"
-    done < <(selected_steps)
-    echo "Closing: java -jar $BENCH_JAR manifest finish <campaign run>"
-}
-
-selected_steps() {
-    if [[ -n $only_step ]]; then
-        echo "$only_step"
+    if [[ $step == fault-summary* ]]; then
+        read -r _ design scope <<< "$step"
+        if [[ $scope == this-commit ]]; then
+            commit=$(repo_git rev-parse --short HEAD)
+            mapfile -t runs < <(fault_runs "$design" "$commit")
+        else
+            mapfile -t runs < <(compatible_fault_runs "$design")
+        fi
+        "$BENCH" fault-summary "${runs[@]}" < /dev/null
     else
-        steps
+        read -r -a command <<< "$step"
+        "${command[@]}" < /dev/null
     fi
+    exit_code=$?
+    after=$(ls -1 "$RUNS_DIR")
+    new_runs=$(comm -13 <(echo "$before") <(echo "$after") | paste -sd, -)
+    printf '%s\t%s\t%s\n' "$step" "$exit_code" "${new_runs:--}" >> "$runs_file"
+    return "$exit_code"
 }
 
-check_only_step() {
-    [[ -z $only_step ]] || steps | grep -x -- "$only_step" > /dev/null || fail "$only_step is not a step; see $0 --dry-run"
+wait_for_log() {
+    local waited
+    for (( waited = 0; waited < TEE_WAIT_SECONDS; waited++ )); do
+        kill -0 "$1" 2> /dev/null || return 0
+        sleep 1
+    done
 }
 
 main() {
     read_flags "$@"
-    check_only_step
+    local refused reason failed=0 run_id step tee_process
+    mapfile -t planned < <(steps)
     if $dry_run; then
-        print_dry_run
-        return
+        printf '%s\n' "${planned[@]}"
+        echo "Cuts, in this order, if the timetable F4 measures does not fit: $CUTS"
     fi
-    check_preconditions
-    local run_id step
-    run_id=$(java -jar "$BENCH_JAR" manifest start "$RUNS_DIR" campaign 0 -- "$0" "$@") || fail "could not open the campaign run"
-    campaign_dir="$RUNS_DIR/$run_id"
-    runs_txt="$campaign_dir/runs.txt"
-    touch "$runs_txt"
-    exec > >(tee -a "$campaign_dir/log.txt") 2>&1
-    echo "Opened run $run_id"
-    local campaign_steps=()
-    mapfile -t campaign_steps < <(selected_steps)
-    for step in "${campaign_steps[@]}"; do
-        run_step "$step"
+    refused=$(refusals)
+    if [[ -n $refused ]]; then
+        echo "Not starting the campaign:" >&2
+        while read -r reason; do
+            echo "  - $reason" >&2
+        done <<< "$refused"
+        exit 1
+    fi
+    $dry_run && exit 0
+    run_id=$("$BENCH" manifest start "$RUNS_DIR" campaign 0 -- "$0" "$@" < /dev/null) || exit 1
+    echo "$RUNS_HEADER" > "$RUNS_DIR/$run_id/runs.txt"
+    exec > >(tee -a "$RUNS_DIR/$run_id/log.txt") 2>&1
+    tee_process=$!
+    for step in "${planned[@]}"; do
+        run_step "$step" "$RUNS_DIR/$run_id/runs.txt" || failed=$((failed + 1))
     done
-    java -jar "$BENCH_JAR" manifest finish "$campaign_dir"
-    echo "Campaign in $campaign_dir; steps and run folders in $runs_txt"
+    "$BENCH" manifest finish "$RUNS_DIR/$run_id" < /dev/null
+    echo "Campaign $run_id: ${#planned[@]} steps, $failed failed; see $RUNS_DIR/$run_id/runs.txt"
+    exec > /dev/null 2>&1
+    wait_for_log "$tee_process"
+    (( failed == 0 ))
 }
 
 main "$@"

@@ -45,7 +45,7 @@ public final class NetworkTool {
             return WRONG_USAGE;
         }
         try {
-            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE).nodes();
+            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE, System.getenv()).nodes();
             int failed = new NetworkSurvey(computers(nodes), PORT).writeInto(Path.of(args.getFirst()));
             LOGGER.info("Measured the network of {} computers, {} pairs failed", nodes.size() + 1, failed);
             return failed == 0 ? DONE : FAILED;
@@ -93,7 +93,7 @@ public final class NetworkTool {
         String image = BENCH_IMAGE + runner.output(FULL_COMMIT).strip();
         Computer operator = new LocalComputer(OPERATOR, addressOnTheRouteTo(nodes.getFirst().address()), NetworkProbe.SPEC);
         return Stream.concat(Stream.of(operator),
-                nodes.stream().map(node -> new SshComputer(node.name(), node.address(), image, runner))).toList();
+                nodes.stream().map(node -> new SshComputer(node.name(), node.address(), node.sshDestination(), image, runner))).toList();
     }
 
     /** The address this computer sends from to reach {@code address}; a connected UDP socket sends nothing. */
