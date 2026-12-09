@@ -1,77 +1,143 @@
 openapi: 3.1.0
 info:
   title: Query Tarantino API
-  version: "1.11"
+  version: "2.1"
   description: |
-    HTTP API of Query Tarantino Stage 2, derived from SPEC.md §6; `info.version` follows the SPEC.md version.
+    HTTP API of Query Tarantino Stage 3, derived from SPEC.md 2.1 §6; `info.version` follows the SPEC.md version.
 
-    The services also coordinate in one of four modes (SPEC.md §11), and only mode `orchestrator` does it over HTTP, with
-    the routes tagged `internal`. Modes `hazelcast` (the default, SPEC.md §4.2) and `activemq` (§11.2) carry the
-    `BookTask` and `BatchPublished` schemas as JSON text on these queues and topic, which are not HTTP and have no paths
-    here; mode `polling` (§11.3) has no messages, because each worker claims its next book in MongoDB.
+    Workers and `control` also coordinate through an embedded Hazelcast cluster (`tarantino`, SPEC.md §4.2),
+    which is not HTTP and has no paths here. `BookTask` and `BatchPublished` travel as `TarantinoJson` JSON text
+    on the queues and topic below; in design `grid`, `postings-g<n>` and `metadata-g<n>` use Hazelcast compact
+    serialization and `tarantino-query` runs `TermPostingsTask` and `IndexMemoryTask`.
 
-    | Name | Type | Message | Producers | Consumers |
+    | Name | Type | Content | Producers / Writers | Consumers / Readers |
     | --- | --- | --- | --- | --- |
-    | `books-to-download` | Queue | `BookTask` | `control`, `POST /ingest/{book_id}`, a `crawler` retrying a download | `crawler` workers |
-    | `books-to-index` | Queue | `BookTask` | `crawler`, `POST /index/update/{book_id}`, `control` | `indexer`, in batches |
-    | `published-batches` | Topic | `BatchPublished` | `indexer` | every `query` replica |
+    | `books-to-download` | Queue | `BookTask` | `control`, `POST /ingest/{book_id}`, role `crawler` (retries) | role `crawler` |
+    | `books-to-index` | Queue | `BookTask` | role `crawler`, `POST /index/update/{book_id}`, `control` | role `indexer`, in transactional batches |
+    | `published-batches` | Topic | `BatchPublished` | role `indexer` | role `query` of every worker |
+    | `postings-g<n>` | Map (design `grid`) | `PostingKey` -> `PostingSegment` | role `indexer` | `TermPostingsTask` on term owner |
+    | `metadata-g<n>` | Map (design `grid`) | `book_id` -> `GridBookMetadata` | role `indexer` | role `query` |
+    | `tarantino-query` | Executor (design `grid`) | `TermPostingsTask`, `IndexMemoryTask` | role `query`, `GET /index/status` | term owners and all members |
 
-    A message is only a hint: the conditional write that claims the book in MongoDB acknowledges it, and a duplicate or
-    stale message fails that write and is dropped (SPEC.md §4.2 and §5.1).
+    MongoDB is the sole source of truth (`w: majority`, primary reads). A queue or topic message is only a hint:
+    the conditional write in MongoDB acknowledges it, and a duplicate or stale message is dropped (SPEC.md §4.2, §5.1).
 
 tags:
-  - name: front-end
-    description: Searches used by the front-end, served by `query` (7003) through nginx port 8080.
+  - name: public
+    description: Public search API served by `worker` role `query` (7000) through gateway port 80 (or `TARANTINO_PUBLIC_PORT`, e.g. 8080).
   - name: operational
-    description: Ingestion, indexing and control, through nginx port 8081 to `crawler` (7001), `indexer` (7002) and `control` (7004).
+    description: Ingestion, indexing and control through gateway port 8081 to any healthy `worker` (7000) or `control` (7004).
   - name: health
-    description: Health of each service on its own port, never through nginx.
+    description: Liveness of `worker` (7000) and `control` (7004) on their own ports, never proxied by a gateway.
+  - name: readiness
+    description: Search readiness of `worker` (7000) on its own port, feeding Consul `tarantino-query`, never proxied by a gateway.
   - name: internal
-    description: "Mode `orchestrator` only (SPEC.md §11.4): `control` dispatches through nginx's internal port 8082, not published to the host, and calls each `query` replica directly. In every other mode these routes do not exist, and the service behind nginx answers `404` without `code`, as for any path it lacks (SPEC.md §6.6)."
+    description: Direct node-to-node document replication, placement inspection and process clock on `worker` (7000) and `control` (7004), never proxied by a gateway.
 
 paths:
-  /search:
-    servers: &front-end-servers
-      - url: http://{host}:8080
-        description: nginx front-end port, to `query`.
+  /documents/{words}:
+    servers: &public-servers
+      - url: http://{host}:{port}
+        description: Gateway public search port (80 by default, or `TARANTINO_PUBLIC_PORT` such as 8080), routed to workers whose `tarantino-query` readiness check passes.
         variables:
           host:
             default: localhost
+          port:
+            default: "80"
+            description: Default 80; overridden by `TARANTINO_PUBLIC_PORT` (e.g. 8080) when port 80 cannot be published on the host.
     get:
-      tags: [front-end]
+      tags: [public]
+      operationId: searchDocuments
+      summary: Course load-client search route rewritten to `GET /search?q={words}`
+      description: |
+        Consumer: course load client, `bench`, checks. Process: `worker`, role `query` (7000). Gateway port: 80 (`TARANTINO_PUBLIC_PORT`).
+        Gateway translation: `rewrite ^/documents/(.*)$ /search?q=$1? break;`, dropping any incoming query string (SPEC.md §6.1).
+        An empty suffix (`GET /documents/`) becomes `GET /search?q=` and returns `400` (`MISSING_PARAMETER`).
+        Answers the first page with default `offset` (0) and `limit` (20), identical in `total` and `results` to `GET /search?q={words}`; only `query` may echo `{words}` as received.
+        Synchronous: answers in milliseconds; retried once by the gateway on `error`, `timeout` or `http_503` (SPEC.md §6.7, §12.3).
+        Idempotency: safe and idempotent read.
+      parameters:
+        - name: words
+          in: path
+          required: true
+          description: One word or several words joined with `+` (for example `pride+prejudice`).
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/TraceHeader"
+      responses:
+        "200":
+          description: First page of matching books by descending TF-IDF score and ascending `book_id`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            X-Tarantino-Worker:
+              $ref: "#/components/headers/TarantinoWorker"
+            X-Tarantino-Node:
+              $ref: "#/components/headers/TarantinoNode"
+            X-Tarantino-Index-Version:
+              $ref: "#/components/headers/TarantinoIndexVersion"
+            X-Tarantino-Computed-By:
+              $ref: "#/components/headers/TarantinoComputedBy"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+              example:
+                query: "pride+prejudice"
+                filters: {}
+                total: 1
+                offset: 0
+                limit: 20
+                results:
+                  - book_id: 1342
+                    title: "Pride and Prejudice"
+                    author: "Jane Austen"
+                    language: "en"
+                    year: 1998
+        "400":
+          $ref: "#/components/responses/PublicBadRequest"
+        "503":
+          $ref: "#/components/responses/PublicServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/PublicInternalError"
+
+  /search:
+    servers: *public-servers
+    get:
+      tags: [public]
       operationId: search
       summary: Search books by TF-IDF with optional filters
       description: |
-        Consumer: front-end. Service: `query` (7003). nginx port: 8080.
-        Synchronous: answers in milliseconds.
-        Idempotency: safe and idempotent read.
+        Consumer: front-end, `bench`, checks. Process: `worker`, role `query` (7000). Gateway port: 80 (`TARANTINO_PUBLIC_PORT`).
+        Synchronous: answers in milliseconds; in design `grid`, remote coordinator waits share a monotonic `TARANTINO_PEER_TIMEOUT_SECONDS` deadline (5 s) and never return partial results (SPEC.md §6.7, §11.3).
+        Idempotency: safe and idempotent read; retried once by the gateway on `error`, `timeout` or `http_503`.
 
-        An empty or blank optional parameter counts as absent; any other value must follow its rule as received.
-        The parameters are checked in the order `q`, `author`, `language`, `year`, `offset` and `limit`: the first
-        one that fails gives the `400`, and the search only runs once all of them are valid.
+        An empty or blank optional parameter counts as absent; any other value must follow its rule as received without trimming.
+        Parameters are validated in the order `q`, `author`, `language`, `year`, `offset` and `limit`: the first one that fails gives `400` naming it in `parameter`, and the search only runs once all of them are valid.
       parameters:
         - name: q
           in: query
           required: true
-          description: Terms every book must contain. Missing or blank gives `400` with `MISSING_PARAMETER`.
+          description: Terms every book must contain. Missing or blank gives `400` with `MISSING_PARAMETER`; stopwords only gives `200` with empty results.
           schema:
             type: string
             pattern: \S
         - name: author
           in: query
-          description: Every word must be in the book's `author_terms`; no word left gives `400`.
+          description: Every word must be in the book's `author_terms`; non-blank input with no tokenizer words left gives `400`.
           schema:
             type: string
         - name: language
           in: query
-          description: ISO 639-1 code; a book with several languages matches any of them.
+          description: Two-letter lowercase ISO 639-1 code; a book with several languages matches any of them.
           schema:
             anyOf:
               - $ref: "#/components/schemas/LanguageCode"
               - $ref: "#/components/schemas/Blank"
         - name: year
           in: query
-          description: Gutenberg publication year (`year`).
+          description: Four-digit Gutenberg publication year (`year`).
           schema:
             anyOf:
               - type: string
@@ -96,9 +162,21 @@ paths:
                 minimum: 1
                 maximum: 100
               - $ref: "#/components/schemas/Blank"
+        - $ref: "#/components/parameters/TraceHeader"
       responses:
         "200":
-          description: The page of results, by descending score and ascending `book_id`.
+          description: The page of results, by descending TF-IDF score and ascending `book_id`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            X-Tarantino-Worker:
+              $ref: "#/components/headers/TarantinoWorker"
+            X-Tarantino-Node:
+              $ref: "#/components/headers/TarantinoNode"
+            X-Tarantino-Index-Version:
+              $ref: "#/components/headers/TarantinoIndexVersion"
+            X-Tarantino-Computed-By:
+              $ref: "#/components/headers/TarantinoComputedBy"
           content:
             application/json:
               schema:
@@ -118,27 +196,39 @@ paths:
                     language: "en"
                     year: 1998
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/PublicBadRequest"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          $ref: "#/components/responses/PublicServiceUnavailable"
         "500":
-          $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/PublicInternalError"
 
   /books/{book_id}:
-    servers: *front-end-servers
+    servers: *public-servers
     get:
-      tags: [front-end]
+      tags: [public]
       operationId: getBook
-      summary: A book of the snapshot
+      summary: Metadata of a book in the published index state
       description: |
-        Consumer: front-end. Service: `query` (7003). nginx port: 8080.
+        Consumer: front-end, checks. Process: `worker`, role `query` (7000). Gateway port: 80 (`TARANTINO_PUBLIC_PORT`).
         Synchronous: answers in milliseconds.
-        Idempotency: safe and idempotent read.
+        Idempotency: safe and idempotent read; retried once by the gateway on `error`, `timeout` or `http_503`.
       parameters:
         - $ref: "#/components/parameters/BookId"
+        - $ref: "#/components/parameters/TraceHeader"
       responses:
         "200":
-          description: The book is in a published batch of the snapshot.
+          description: The book is in a published batch of the index state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            X-Tarantino-Worker:
+              $ref: "#/components/headers/TarantinoWorker"
+            X-Tarantino-Node:
+              $ref: "#/components/headers/TarantinoNode"
+            X-Tarantino-Index-Version:
+              $ref: "#/components/headers/TarantinoIndexVersion"
+            X-Tarantino-Computed-By:
+              $ref: "#/components/headers/TarantinoComputedBy"
           content:
             application/json:
               schema:
@@ -153,27 +243,41 @@ paths:
                 year: 1998
                 original_year: null
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/PublicBadRequest"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/PublicNotFound"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          $ref: "#/components/responses/PublicServiceUnavailable"
         "500":
-          $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/PublicInternalError"
 
   /search/filters:
-    servers: *front-end-servers
+    servers: *public-servers
     get:
-      tags: [front-end]
+      tags: [public]
       operationId: getSearchFilters
-      summary: Languages and years of the snapshot's books
+      summary: Languages and publication-year range of the published index state
       description: |
-        Consumer: front-end. Service: `query` (7003). nginx port: 8080.
+        Consumer: front-end, checks. Process: `worker`, role `query` (7000). Gateway port: 80 (`TARANTINO_PUBLIC_PORT`).
+        Takes no parameters; computed once per index state using only that state's books (SPEC.md §6.4).
         Synchronous: answers in milliseconds.
-        Idempotency: safe and idempotent read.
+        Idempotency: safe and idempotent read; retried once by the gateway on `error`, `timeout` or `http_503`.
+      parameters:
+        - $ref: "#/components/parameters/TraceHeader"
       responses:
         "200":
-          description: The filters summary of the snapshot.
+          description: The filters summary of the index state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            X-Tarantino-Worker:
+              $ref: "#/components/headers/TarantinoWorker"
+            X-Tarantino-Node:
+              $ref: "#/components/headers/TarantinoNode"
+            X-Tarantino-Index-Version:
+              $ref: "#/components/headers/TarantinoIndexVersion"
+            X-Tarantino-Computed-By:
+              $ref: "#/components/headers/TarantinoComputedBy"
           content:
             application/json:
               schema:
@@ -191,14 +295,14 @@ paths:
                   max: 2026
                 total_books: 2800
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          $ref: "#/components/responses/PublicServiceUnavailable"
         "500":
-          $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/PublicInternalError"
 
   /ingest/{book_id}:
     servers: &operational-servers
       - url: http://{host}:8081
-        description: nginx operational port, to `crawler`, `indexer` and `control`.
+        description: Gateway operational port, routed to healthy `worker` (7000) and `control` (7004) instances with `proxy_next_upstream off`.
         variables:
           host:
             default: localhost
@@ -207,10 +311,10 @@ paths:
       operationId: ingestBook
       summary: Ask for a book to be downloaded
       description: |
-        Consumer: load and admin scripts. Service: `crawler` (7001). nginx port: 8081.
-        Asynchronous: answers `202 Accepted` with `Location` when queued or retried, or `200 OK` if already downloaded, indexing or published.
+        Consumer: load and admin scripts. Process: any `worker` (7000), regardless of active roles. Gateway port: 8081.
+        Asynchronous: answers `202 Accepted` with `Location` when queued, retried from `FAILED`, or already `QUEUED`/`DOWNLOADING`; answers `200 OK` without `Location` if already `DOWNLOADED`, `INDEXING` or `PUBLISHED`.
         Completion observation: poll `GET /ingest/status/{book_id}` at `Location` until `status` is `PUBLISHED` (or `FAILED` with `last_error`). Visible in `GET /search` after at most `TARANTINO_SNAPSHOT_SECONDS` once published.
-        Idempotency: repeating duplicates nothing; state transitions are conditional writes in MongoDB. If already `QUEUED` or `DOWNLOADING`, returns `202` without enqueuing again. If `DOWNLOADED`, `INDEXING` or `PUBLISHED`, returns `200` with current state.
+        Idempotency: repeating duplicates nothing; state transitions are conditional writes in MongoDB (SPEC.md §6.2).
       parameters:
         - $ref: "#/components/parameters/BookId"
       responses:
@@ -219,6 +323,8 @@ paths:
           headers:
             Location:
               $ref: "#/components/headers/IngestLocation"
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -228,9 +334,12 @@ paths:
                 status: "QUEUED"
                 attempts: 0
                 last_error: null
-                updated_at: "2026-10-21T10:05:00Z"
+                updated_at: "2026-11-21T10:05:00Z"
         "200":
-          description: Already `DOWNLOADED`, `INDEXING` or `PUBLISHED`.
+          description: Already `DOWNLOADED`, `INDEXING` or `PUBLISHED` (no `Location` header).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -240,7 +349,7 @@ paths:
                 status: "PUBLISHED"
                 attempts: 1
                 last_error: null
-                updated_at: "2026-10-21T10:05:00Z"
+                updated_at: "2026-11-21T10:05:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "503":
@@ -253,9 +362,9 @@ paths:
     get:
       tags: [operational]
       operationId: getIngestStatus
-      summary: A book's state
+      summary: A book's ingestion and indexing state
       description: |
-        Consumer: whoever got a `202`; checks. Service: `crawler` (7001). nginx port: 8081.
+        Consumer: whoever got a `202`; checks. Process: any `worker` (7000). Gateway port: 8081.
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       parameters:
@@ -279,12 +388,15 @@ paths:
       operationId: listDownloadedBooks
       summary: Books in `DOWNLOADED`, `INDEXING` or `PUBLISHED`
       description: |
-        Consumer: checks. Service: `crawler` (7001). nginx port: 8081.
+        Consumer: checks. Process: any `worker` (7000). Gateway port: 8081.
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       responses:
         "200":
           description: The books, ascending.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -307,10 +419,10 @@ paths:
       operationId: updateIndex
       summary: Ask for a downloaded book to be indexed
       description: |
-        Consumer: admin. Service: `indexer` (7002). nginx port: 8081.
-        Asynchronous: answers `202 Accepted` with `Location` when `DOWNLOADED` (and enqueued) or already `INDEXING`; answers `200 OK` if already `PUBLISHED`.
-        Completion observation: poll `GET /index/status/{book_id}` at `Location` until `status` is `PUBLISHED` (or `FAILED` with `last_error`). Visible in `GET /search` after at most `TARANTINO_SNAPSHOT_SECONDS` once published.
-        Idempotency: repeating duplicates nothing. If `DOWNLOADED`, re-enqueues without state change; if `INDEXING`, returns `202` without enqueuing; if `PUBLISHED`, returns `200`.
+        Consumer: admin. Process: any `worker` (7000). Gateway port: 8081.
+        Asynchronous: answers `202 Accepted` with `Location` when `DOWNLOADED` (enqueuing a `BookTask`) or already `INDEXING` (without enqueuing); answers `200 OK` without `Location` if already `PUBLISHED`.
+        Completion observation: poll `GET /index/status/{book_id}` at `Location` until `status` is `PUBLISHED` (or `FAILED` with `last_error`).
+        Idempotency: repeating duplicates nothing; a `FAILED`, `QUEUED` or `DOWNLOADING` book gives `409` (`NOT_DOWNLOADED`) (SPEC.md §6.2).
       parameters:
         - $ref: "#/components/parameters/BookId"
       responses:
@@ -319,6 +431,8 @@ paths:
           headers:
             Location:
               $ref: "#/components/headers/IndexLocation"
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -328,9 +442,12 @@ paths:
                 status: "INDEXING"
                 attempts: 1
                 last_error: null
-                updated_at: "2026-10-21T10:05:00Z"
+                updated_at: "2026-11-21T10:05:00Z"
         "200":
-          description: Already `PUBLISHED`.
+          description: Already `PUBLISHED` (no `Location` header).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -340,7 +457,7 @@ paths:
                 status: "PUBLISHED"
                 attempts: 1
                 last_error: null
-                updated_at: "2026-10-21T10:05:00Z"
+                updated_at: "2026-11-21T10:05:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -357,9 +474,9 @@ paths:
     get:
       tags: [operational]
       operationId: getIndexBookStatus
-      summary: A book's state
+      summary: A book's indexing state
       description: |
-        Consumer: whoever got a `202`. Service: `indexer` (7002). nginx port: 8081.
+        Consumer: whoever got a `202`. Process: any `worker` (7000). Gateway port: 8081.
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       parameters:
@@ -383,16 +500,18 @@ paths:
       operationId: rebuildIndex
       summary: Open a rebuild into the next generation
       description: |
-        Consumer: admin. Service: `indexer` (7002). nginx port: 8081.
+        Consumer: admin. Process: any `worker` (7000). Gateway port: 8081.
         Asynchronous: answers `202 Accepted` with `Location: /index/status`.
-        Completion observation: poll `GET /index/status` until `rebuild` becomes `null` and `generation` equals `target_generation` (status transitioned through `DONE`).
-        Idempotency: if a rebuild is already `RUNNING`, returns `202` with the existing rebuild document instead of failing (duplicate key code 11000 caught).
+        Completion observation: poll `GET /index/status` until `rebuild` becomes `null` and `generation` equals `target_generation`.
+        Idempotency: if a rebuild is already `RUNNING`, returns `202` with the existing rebuild document.
       responses:
         "202":
           description: The rebuild opened, or the one already running.
           headers:
             Location:
               $ref: "#/components/headers/IndexStatusLocation"
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
@@ -411,24 +530,30 @@ paths:
     get:
       tags: [operational]
       operationId: getIndexStatus
-      summary: The index of the current generation
+      summary: Published index figures and rebuild progress for the current generation
       description: |
-        Consumer: admin and benchmarks. Service: `indexer` (7002). nginx port: 8081.
-        Synchronous: answers in milliseconds.
+        Consumer: admin and benchmarks. Process: any `worker` (7000). Gateway port: 8081.
+        Synchronous: answers in milliseconds (in design `grid`, waits at most `TARANTINO_PEER_TIMEOUT_SECONDS` for `IndexMemoryTask` results and returns `index_size_mb: null` if any member does not answer in time or its task failed).
         Idempotency: safe and idempotent read.
       responses:
         "200":
           description: Figures of the current generation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/IndexStatus"
               example:
+                design: "local"
                 generation: 1
+                index_version: "g1-b28-3f2a9c1e"
                 books_indexed: 2800
                 batches_published: 28
-                last_update: "2026-10-21T10:06:00Z"
+                last_update: "2026-11-21T10:06:00Z"
                 index_size_mb: 512.4
+                degraded: false
                 rebuild: null
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
@@ -440,20 +565,25 @@ paths:
     get:
       tags: [operational]
       operationId: getControlStatus
-      summary: Books by state, queue sizes and the last reconciliation
+      summary: Cluster leadership, books by state, queue sizes, live workers and under-replicated count
       description: |
-        Consumer: admin and benchmarks. Service: `control` (7004). nginx port: 8081.
+        Consumer: admin and benchmarks. Process: `control` (7004), answered by any instance (leader or not) from MongoDB and Hazelcast. Gateway port: 8081.
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       responses:
         "200":
-          description: The system's state.
+          description: The cluster's current operational state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ControlStatus"
               example:
+                design: "local"
                 generation: 1
+                leader: "control-n1"
                 books:
                   QUEUED: 10
                   DOWNLOADING: 8
@@ -464,34 +594,126 @@ paths:
                 queues:
                   books-to-download: 10
                   books-to-index: 0
-                last_reconciliation: "2026-10-21T10:06:30Z"
+                workers_alive: 4
+                under_replicated: 0
+                last_reconciliation: "2026-11-21T10:06:30Z"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /control/workers:
+    servers: *operational-servers
+    get:
+      tags: [operational]
+      operationId: listWorkers
+      summary: Registered workers and their assigned and active roles
+      description: |
+        Consumer: admin, `cluster/status.sh`, benchmarks. Process: `control` (7004). Gateway port: 8081.
+        Synchronous: answers in milliseconds.
+        Idempotency: safe and idempotent read.
+      responses:
+        "200":
+          description: All registered workers ordered ascending by `worker_id`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkersList"
+              example:
+                workers:
+                  - worker_id: "n1-w1"
+                    node: "n1"
+                    host: "10.0.0.11"
+                    port: 7000
+                    alive: true
+                    roles_assigned: ["crawler", "indexer", "query"]
+                    roles_active: ["crawler", "indexer", "query"]
+                    assignment: 1
+                    started_at: "2026-11-21T10:00:00Z"
+                    heartbeat_at: "2026-11-21T10:06:31Z"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /control/workers/{worker_id}/roles:
+    servers: *operational-servers
+    put:
+      tags: [operational]
+      operationId: assignWorkerRoles
+      summary: Assign the active role set of a registered worker
+      description: |
+        Consumer: admin and `role-rotation`. Process: `control` (7004). Gateway port: 8081.
+        Synchronous write to `workers` in MongoDB (`w: majority`); the worker converges its running roles on its next heartbeat tick (SPEC.md §5.1, §6.5).
+        Idempotency: setting the same role list increments `assignment` and leaves the worker assigned to that set.
+      parameters:
+        - $ref: "#/components/parameters/WorkerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignRolesRequest"
+            example:
+              roles: ["crawler", "query"]
+      responses:
+        "200":
+          description: Updated worker summary after assigning roles.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerSummary"
+              example:
+                worker_id: "n1-w1"
+                node: "n1"
+                host: "10.0.0.11"
+                port: 7000
+                alive: true
+                roles_assigned: ["crawler", "query"]
+                roles_active: ["crawler", "indexer", "query"]
+                assignment: 2
+                started_at: "2026-11-21T10:00:00Z"
+                heartbeat_at: "2026-11-21T10:06:31Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/WorkerNotFound"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
   /health:
-    servers:
+    servers: &worker-control-servers
       - url: http://{host}:{port}
-        description: Each service on its own port; no nginx port.
+        description: Direct `worker` (7000, or 7010 for `worker2` in `W2P4`) or `control` (7004) port; never proxied by a gateway.
         variables:
           host:
             default: localhost
           port:
-            enum: ["7001", "7002", "7003", "7004"]
-            default: "7001"
-            description: "`crawler`, `indexer`, `query` and `control`."
+            enum: ["7000", "7010", "7004"]
+            default: "7000"
+            description: "`worker1` (7000), `worker2` in `W2P4` (7010), or `control` (7004) (SPEC.md §2.4)."
     get:
       tags: [health]
       operationId: getHealth
-      summary: Whether the service reaches its dependencies
+      summary: Whether the process is alive and reaches MongoDB and Hazelcast
       description: |
-        Consumer: Compose healthchecks. Service: all four, on their own port. nginx port: none.
+        Consumer: Compose healthchecks and Consul checks for `tarantino-worker` and `tarantino-control`.
+        Process: `worker` (7000) and `control` (7004), on their own ports. Gateway port: none.
+        Reports liveness and dependency reachability (`mongo`, `hazelcast`), never search readiness (that is `GET /ready/query`).
+        Sent as `application/json`, not Problem Details (SPEC.md §6.5).
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       responses:
         "200":
-          description: Everything answers.
+          description: Process reaches MongoDB and Hazelcast.
           content:
             application/json:
               schema:
@@ -499,7 +721,7 @@ paths:
               example:
                 status: "UP"
         "503":
-          description: Something does not answer; `application/json`, not Problem Details.
+          description: One or more dependencies (`mongo`, `hazelcast`) do not answer; `application/json`, not Problem Details.
           headers:
             Retry-After:
               $ref: "#/components/headers/RetryAfter"
@@ -514,89 +736,327 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  /internal/download:
-    servers:
-      - url: http://nginx:8082
-        description: nginx's internal port, inside the Compose network only.
-    post:
-      tags: [internal]
-      operationId: dispatchDownload
-      summary: Put a book in the local download queue of one crawler replica
-      description: |
-        Consumer: the `control` orchestrator. Service: `crawler` (7001). nginx port: 8082, which hands a `503` to the next replica.
-        Asynchronous: the handler only offers the book to the replica's local queue; completion is the book reaching `DOWNLOADED`, read by the orchestrator from MongoDB.
-        Idempotency: a repeated dispatch does no harm, because the claim in MongoDB decides.
-        Caller: connect timeout 1 s and request timeout 2 s. On a `503`, a timeout or an error it stops dispatching this stage until its next tick, and it dispatches the book again once its last dispatch is older than `TARANTINO_REQUEUE_SECONDS` (SPEC.md §11.4).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BookTask"
-            example:
-              book_id: 1342
-              enqueued_at: "2026-10-21T10:05:00Z"
-      responses:
-        "202":
-          description: The book is in this replica's local queue.
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "503":
-          $ref: "#/components/responses/LocalQueueFull"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
-  /internal/index:
-    servers:
-      - url: http://nginx:8082
-        description: nginx's internal port, inside the Compose network only.
-    post:
-      tags: [internal]
-      operationId: dispatchIndex
-      summary: Put a book in the local index queue of one indexer replica
-      description: |
-        Consumer: the `control` orchestrator. Service: `indexer` (7002). nginx port: 8082, which hands a `503` to the next replica.
-        Asynchronous: the handler only offers the book to the replica's local queue; completion is the book reaching `PUBLISHED`, read by the orchestrator from MongoDB.
-        Idempotency: a repeated dispatch does no harm, because the claim in MongoDB decides.
-        Caller: connect timeout 1 s and request timeout 2 s. On a `503`, a timeout or an error it stops dispatching this stage until its next tick, and it dispatches the book again once its last dispatch is older than `TARANTINO_REQUEUE_SECONDS` (SPEC.md §11.4).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BookTask"
-            example:
-              book_id: 1342
-              enqueued_at: "2026-10-21T10:05:00Z"
-      responses:
-        "202":
-          description: The book is in this replica's local queue.
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "503":
-          $ref: "#/components/responses/LocalQueueFull"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
-  /internal/snapshot/refresh:
-    servers:
-      - url: http://{replica}:7003
-        description: Each `query` replica directly, at every address the Compose DNS gives for `query`.
+  /ready/query:
+    servers: &worker-direct-servers
+      - url: http://{host}:{port}
+        description: Direct `worker` HTTP port (7000 for `worker1`, or 7010 for `worker2` in `W2P4`, SPEC.md §2.4); never proxied by a gateway.
         variables:
-          replica:
-            default: query
+          host:
+            default: localhost
+          port:
+            enum: ["7000", "7010"]
+            default: "7000"
+            description: "`worker1` (7000) or `worker2` in `W2P4` (7010)."
+    get:
+      tags: [readiness]
+      operationId: getQueryReadiness
+      summary: Whether this worker can serve searches on the published index state
+      description: |
+        Consumer: Consul check for `tarantino-query`; `bench`. Process: `worker` (7000). Gateway port: none.
+        Applies the readiness rule of SPEC.md §12.2: role `query` active, index state loaded, lag within `TARANTINO_READY_MAX_LAG_SECONDS`, and (in design `grid`) member joined and not degraded.
+        Sent as `application/json` on both `200` and `503` (never Problem Details).
+        Synchronous: answers in milliseconds.
+        Idempotency: safe and idempotent read.
+      responses:
+        "200":
+          description: Worker is ready to answer public search requests.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ReadinessStatus"
+                  - type: object
+                    properties:
+                      ready:
+                        const: true
+                      reasons:
+                        maxItems: 0
+              example:
+                ready: true
+                worker_id: "n1-w1"
+                node: "n1"
+                design: "local"
+                generation: 1
+                index_version: "g1-b28-3f2a9c1e"
+                books: 2800
+                lag_seconds: 0
+                reasons: []
+        "503":
+          description: Worker is not ready to serve searches; `reasons` lists one or more failing conditions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ReadinessStatus"
+                  - type: object
+                    properties:
+                      ready:
+                        const: false
+                      reasons:
+                        minItems: 1
+              example:
+                ready: false
+                worker_id: "n1-w1"
+                node: "n1"
+                design: "grid"
+                generation: 1
+                index_version: "g1-b28-3f2a9c1e"
+                books: 2800
+                lag_seconds: 0
+                reasons:
+                  - "grid_degraded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/documents/{book_id}:
+    servers: *worker-direct-servers
+    put:
+      tags: [internal]
+      operationId: putInternalDocument
+      summary: Store a replicated book document atomically on this node's datalake
+      description: |
+        Consumer: other workers at download and at repair. Process: `worker` (7000). Gateway port: none.
+        Verifies `sha256` against the UTF-8 bytes of `header` followed by `body` before writing both files atomically (SPEC.md §4.6, §6.8).
+        Idempotency: writing an identical copy again answers `201` with the same digest.
+      parameters:
+        - $ref: "#/components/parameters/BookId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentUpload"
+            example:
+              header: "Title: Pride and Prejudice\nAuthor: Jane Austen\n"
+              body: "It is a truth universally acknowledged..."
+              sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+      responses:
+        "201":
+          description: Both files were written atomically on this node.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDigest"
+              example:
+                book_id: 1342
+                node: "n3"
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    get:
+      tags: [internal]
+      operationId: getInternalDocument
+      summary: Read a book's header, body and digest from this node's datalake
+      description: |
+        Consumer: workers with role `indexer`. Process: `worker` (7000). Gateway port: none.
+        Computes `sha256` from the files currently on disk (SPEC.md §6.8).
+        Idempotency: safe and idempotent read.
+      parameters:
+        - $ref: "#/components/parameters/BookId"
+      responses:
+        "200":
+          description: Header, body and SHA-256 digest read from this node.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredDocument"
+              example:
+                book_id: 1342
+                header: "Title: Pride and Prejudice\nAuthor: Jane Austen\n"
+                body: "It is a truth universally acknowledged..."
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/documents/{book_id}/digest:
+    servers: *worker-direct-servers
+    get:
+      tags: [internal]
+      operationId: getInternalDocumentDigest
+      summary: Read a book's SHA-256 digest and byte size without transferring its text
+      description: |
+        Consumer: `bench integrity`. Process: `worker` (7000). Gateway port: none.
+        Synchronous: computes digest and size from the files on this node (SPEC.md §6.8).
+        Idempotency: safe and idempotent read.
+      parameters:
+        - $ref: "#/components/parameters/BookId"
+      responses:
+        "200":
+          description: Digest and size of the stored document on this node.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDigest"
+              example:
+                book_id: 1342
+                node: "n3"
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/documents/{book_id}/replicate:
+    servers: *worker-direct-servers
     post:
       tags: [internal]
-      operationId: refreshSnapshot
-      summary: Ask one query replica to refresh its snapshot
+      operationId: replicateInternalDocument
+      summary: Push this node's copy of a book to an alive worker on a target node
       description: |
-        Consumer: the `control` orchestrator, once per newly published batch. Service: `query` (7003). nginx port: none.
-        Asynchronous: it only asks the snapshot thread for a refresh, like a `BatchPublished`; the periodic refresh remains.
-        Idempotency: repeating it only refreshes again.
-        Caller: connect timeout 1 s and request timeout 2 s. A replica that does not answer is skipped: its periodic refresh shows the batch within `TARANTINO_SNAPSHOT_SECONDS`.
+        Consumer: `control`, during document repair (SPEC.md §4.6, §5.3, §6.8). Process: `worker` (7000). Gateway port: none.
+        Reads this node's copy and sends it via `PUT /internal/documents/{book_id}` to an alive worker on `target`.
+        Answers `400` (`INVALID_PARAMETER`, `parameter: "target"`) if `target` is missing or names a node without an alive worker.
+        Idempotency: repeating pushes the identical copy to the target node.
+      parameters:
+        - $ref: "#/components/parameters/BookId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplicateRequest"
+            example:
+              target: "n4"
       responses:
-        "202":
-          description: The snapshot thread was asked to refresh.
+        "200":
+          description: Target worker acknowledged the replicated document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentDigest"
+              example:
+                book_id: 1342
+                node: "n4"
+                sha256: "95266bf36c0fa48755a011b223153eb331b94be804cf3809821870af0d1026a0"
+                bytes: 88
+        "400":
+          description: 'Invalid `book_id`, or `target` missing or naming a node without an alive worker (`INVALID_PARAMETER`, `parameter: "target"`, SPEC.md §6.8).'
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/OptionalRequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/placement:
+    servers: *worker-direct-servers
+    get:
+      tags: [internal]
+      operationId: getInternalPlacement
+      summary: Documents, heap usage and local or grid index placement held by this worker
+      description: |
+        Consumer: `bench`, `cluster/status.sh`. Process: `worker` (7000). Gateway port: none.
+        Called only at quiet boundaries (`empty`, `loaded`, `baseline`, `recovered`), never inside timed search, indexing or fault-load windows (SPEC.md §6.8).
+        In design `grid`, separates physical Hazelcast `LocalMapStats`/`PartitionService` counts from logical `published_*` counts evaluated against the worker's current `Snapshot`.
+        Idempotency: safe read (`gc=true` requests a JVM GC before reading heap usage).
+      parameters:
+        - name: gc
+          in: query
+          required: false
+          description: When `true`, asks the JVM for a garbage collection before reading `heap_used_mb`.
+          schema:
+            type: boolean
+            default: false
+        - name: term
+          in: query
+          required: false
+          description: Design `grid` only; adds `term` partition ownership lookup via `PartitionService.getPartition(term)`.
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Current data placement, heap usage and index metrics of this worker.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Placement"
+              examples:
+                gridPlacement:
+                  summary: Worker in design grid with optional term lookup
+                  value:
+                    worker_id: "n3-w1"
+                    node: "n3"
+                    design: "grid"
+                    index_version: "g1-b28-3f2a9c1e"
+                    heap_used_mb: 812.5
+                    documents: 1411
+                    document_bytes: 571204113
+                    local: null
+                    grid:
+                      members: ["n1-w1", "n2-w1", "n3-w1", "n4-w1"]
+                      partitions_owned: 68
+                      entries_owned: 702311
+                      entries_backup: 699845
+                      metadata_owned: 700
+                      metadata_backup: 700
+                      owned_cost_mb: 96.2
+                      backup_cost_mb: 95.8
+                      published_entries_owned: 702311
+                      published_postings_owned: 4551220
+                      published_metadata_owned: 700
+                    term:
+                      term: "love"
+                      partition: 113
+                      owner: "n3-w1"
+                localPlacement:
+                  summary: Worker in design local with active query role
+                  value:
+                    worker_id: "n1-w1"
+                    node: "n1"
+                    design: "local"
+                    index_version: "g1-b28-3f2a9c1e"
+                    heap_used_mb: 640.2
+                    documents: 1400
+                    document_bytes: 565100220
+                    local:
+                      batches: 28
+                      entries: 2809440
+                      postings: 18204881
+                      books: 2800
+                    grid: null
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /internal/time:
+    servers: *worker-control-servers
+    get:
+      tags: [internal]
+      operationId: getInternalTime
+      summary: Current UTC wall-clock instant of the process
+      description: |
+        Consumer: `bench`, to record clock offsets at the start and end of each run (SPEC.md §6.8, §9).
+        Process: `worker` (7000) and `control` (7004). Gateway port: none.
+        Synchronous: answers in milliseconds.
+        Idempotency: safe read.
+      responses:
+        "200":
+          description: Current UTC timestamp of the process.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessTime"
+              example:
+                now: "2026-11-21T10:05:02.481Z"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -606,49 +1066,134 @@ components:
       name: book_id
       in: path
       required: true
-      description: A positive integer; anything else gives `400` with `INVALID_PARAMETER`.
+      description: Positive Int32 book identifier (`^[1-9][0-9]*$`, at most 2147483647); anything else gives `400` with `INVALID_PARAMETER`.
       schema:
         type: integer
         format: int32
         minimum: 1
+    WorkerId:
+      name: worker_id
+      in: path
+      required: true
+      description: Worker identifier `<node>-w<k>` (for example `n1-w1`).
+      schema:
+        type: string
+        minLength: 1
+    TraceHeader:
+      name: X-Tarantino-Trace
+      in: header
+      required: false
+      description: Set to `1` to record `task` trace lines and include `X-Tarantino-Computed-By` on `200` responses (SPEC.md §6.3).
+      schema:
+        type: string
+        const: "1"
 
   headers:
     RetryAfter:
+      required: true
       description: Seconds to wait before retrying.
       schema:
         type: integer
         const: 5
     IngestLocation:
-      description: The book's state.
+      required: true
+      description: Path to poll the book's ingestion state.
       schema:
         type: string
         pattern: ^/ingest/status/[1-9][0-9]*$
     IndexLocation:
-      description: The book's state.
+      required: true
+      description: Path to poll the book's indexing state.
       schema:
         type: string
         pattern: ^/index/status/[1-9][0-9]*$
     IndexStatusLocation:
-      description: The index status.
+      required: true
+      description: Path to poll the rebuild status.
       schema:
         type: string
         const: /index/status
+    RequestId:
+      required: true
+      description: Request correlation id assigned by the gateway (`$request_id`) or generated by the worker if absent (SPEC.md §6.1, §6.3).
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^.*\S.*$
+    OptionalRequestId:
+      required: false
+      description: Request correlation id added by the gateway on port 8081; may be absent when calling a worker or `control` directly.
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^.*\S.*$
+    TarantinoWorker:
+      required: true
+      description: Identifier of the worker that answered the public request (SPEC.md §6.3).
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^[^,\s]+$
+    OptionalTarantinoWorker:
+      required: false
+      description: Identifier of the worker that answered; present on worker-originated errors and absent on gateway-originated errors when no upstream is available.
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^[^,\s]+$
+    TarantinoNode:
+      required: true
+      description: Physical node running the worker that answered the public request (SPEC.md §6.3).
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^\S+$
+    OptionalTarantinoNode:
+      required: false
+      description: Physical node of the worker that answered; present on worker-originated errors and absent on gateway-originated errors when no upstream is available.
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^\S+$
+    TarantinoIndexVersion:
+      required: true
+      description: Logical index state version on which the answer was computed (`g<gen>-b<count>-<sha256_8>`, SPEC.md §6.3, §7); absent on `400`, `500` and `503`.
+      schema:
+        $ref: "#/components/schemas/IndexVersion"
+    TarantinoComputedBy:
+      required: false
+      description: "Present on `200` responses only when the request carried `X-Tarantino-Trace: 1` (ascending comma-separated worker ids in `grid`, or answering worker in `local` and on empty/metadata/filter answers; omitted on `400`, `404`, `500` and `503`, SPEC.md §6.3)."
+      schema:
+        type: string
+        minLength: 1
+        pattern: ^[^,\s]+(,[^,\s]+)*$
 
   responses:
     BookState:
       description: The book's state in `book_states`.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/BookState"
           example:
             book_id: 1342
-            status: INDEXING
+            status: "INDEXING"
             attempts: 1
             last_error: null
-            updated_at: "2026-10-21T10:05:00Z"
-    BadRequest:
-      description: "A missing, malformed or out-of-range parameter: `MISSING_PARAMETER` or `INVALID_PARAMETER`, naming it in `parameter`."
+            updated_at: "2026-11-21T10:05:00Z"
+
+    PublicBadRequest:
+      description: "A missing, malformed or out-of-range parameter on a public search route: `MISSING_PARAMETER` or `INVALID_PARAMETER`, naming it in `parameter`. `X-Tarantino-Index-Version` and `X-Tarantino-Computed-By` are omitted."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+        X-Tarantino-Worker:
+          $ref: "#/components/headers/TarantinoWorker"
+        X-Tarantino-Node:
+          $ref: "#/components/headers/TarantinoNode"
       content:
         application/problem+json:
           schema:
@@ -672,8 +1217,109 @@ components:
                 code: "INVALID_PARAMETER"
                 parameter: "limit"
                 detail: "limit must be between 1 and 100"
+
+    PublicNotFound:
+      description: "`BOOK_NOT_FOUND` on the evaluated index state, or a gateway `404` without `code` for an unknown path (SPEC.md §6.6). `X-Tarantino-Computed-By` is omitted."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+        X-Tarantino-Worker:
+          $ref: "#/components/headers/TarantinoWorker"
+        X-Tarantino-Node:
+          $ref: "#/components/headers/TarantinoNode"
+        X-Tarantino-Index-Version:
+          $ref: "#/components/headers/TarantinoIndexVersion"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            bookNotFound:
+              summary: Book not in the index state
+              value:
+                type: "about:blank"
+                title: "Not Found"
+                status: 404
+                code: "BOOK_NOT_FOUND"
+                detail: "book 9999 is not in the index state"
+
+    PublicServiceUnavailable:
+      description: "`NOT_READY` (worker role `query` inactive, loading, lagging or `grid` degraded) or `DEPENDENCY_UNAVAILABLE` (grid peer timeout/failure or gateway upstream empty). `X-Tarantino-Index-Version` and `X-Tarantino-Computed-By` are absent (SPEC.md §6.3, §6.6)."
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+        X-Tarantino-Worker:
+          $ref: "#/components/headers/OptionalTarantinoWorker"
+        X-Tarantino-Node:
+          $ref: "#/components/headers/OptionalTarantinoNode"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            queryNotReady:
+              summary: Worker query role is not ready
+              value:
+                type: "about:blank"
+                title: "Service Unavailable"
+                status: 503
+                code: "NOT_READY"
+                detail: "query role is not ready"
+            noUpstreamReplica:
+              summary: No ready query worker available behind the gateway
+              value:
+                type: "about:blank"
+                title: "Service Unavailable"
+                status: 503
+                code: "DEPENDENCY_UNAVAILABLE"
+                detail: "No upstream instance is available"
+
+    PublicInternalError:
+      description: An unexpected exception on a public search route, without `code` (SPEC.md §6.6). `X-Tarantino-Index-Version` and `X-Tarantino-Computed-By` are omitted.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+        X-Tarantino-Worker:
+          $ref: "#/components/headers/OptionalTarantinoWorker"
+        X-Tarantino-Node:
+          $ref: "#/components/headers/OptionalTarantinoNode"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "about:blank"
+            title: "Internal Server Error"
+            status: 500
+            detail: "An unexpected exception occurred"
+
+    BadRequest:
+      description: "A missing, malformed or out-of-range parameter, id or body: `MISSING_PARAMETER` or `INVALID_PARAMETER`, naming it in `parameter`."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalidParameter:
+              summary: Invalid parameter value
+              value:
+                type: "about:blank"
+                title: "Bad Request"
+                status: 400
+                code: "INVALID_PARAMETER"
+                parameter: "book_id"
+                detail: "book_id must be a positive integer"
+
     NotFound:
-      description: "`BOOK_NOT_FOUND`, or nginx's own 404 for an unknown path without `code` (SPEC.md §6.6)."
+      description: "`BOOK_NOT_FOUND`, or a gateway `404` without `code` for an unknown path (SPEC.md §6.6)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
       content:
         application/problem+json:
           schema:
@@ -688,14 +1334,34 @@ components:
                 code: "BOOK_NOT_FOUND"
                 detail: "Book 9999 was not found"
             unknownPath:
-              summary: Unknown path returned by nginx without code
+              summary: Unknown path returned by gateway without code
               value:
                 type: "about:blank"
                 title: "Not Found"
                 status: 404
                 detail: "The requested path does not exist"
+
+    WorkerNotFound:
+      description: "`WORKER_NOT_FOUND`: the requested `worker_id` never registered in `workers` (SPEC.md §4.5, §6.5)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "about:blank"
+            title: "Not Found"
+            status: 404
+            code: "WORKER_NOT_FOUND"
+            detail: "Worker n9-w1 was not found"
+
     Conflict:
       description: "`NOT_DOWNLOADED`: the book is `QUEUED`, `DOWNLOADING` or `FAILED`."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
       content:
         application/problem+json:
           schema:
@@ -706,8 +1372,41 @@ components:
             status: 409
             code: "NOT_DOWNLOADED"
             detail: "Book 1342 has not been downloaded yet"
+
+    ServiceUnavailable:
+      description: "`DEPENDENCY_UNAVAILABLE`: MongoDB or Hazelcast do not answer, the generation pointer does not exist yet, a peer did not acknowledge a document, or the gateway finds no upstream instance (SPEC.md §4.5, §6.6)."
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            dependencyUnavailable:
+              summary: Dependency unavailable
+              value:
+                type: "about:blank"
+                title: "Service Unavailable"
+                status: 503
+                code: "DEPENDENCY_UNAVAILABLE"
+                detail: "MongoDB is unavailable"
+            noUpstreamReplica:
+              summary: No upstream instance available behind gateway
+              value:
+                type: "about:blank"
+                title: "Service Unavailable"
+                status: 503
+                code: "DEPENDENCY_UNAVAILABLE"
+                detail: "No upstream instance is available"
+
     InternalError:
       description: An unexpected exception, without `code` (SPEC.md §6.6).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/OptionalRequestId"
       content:
         application/problem+json:
           schema:
@@ -717,64 +1416,40 @@ components:
             title: "Internal Server Error"
             status: 500
             detail: "An unexpected exception occurred"
-    LocalQueueFull:
-      description: The replica's local queue is full; nginx tries the next replica.
-      headers:
-        Retry-After:
-          description: Seconds to wait before retrying, 1 here.
-          schema:
-            type: integer
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-          example:
-            type: "about:blank"
-            title: "Service Unavailable"
-            status: 503
-            code: "DEPENDENCY_UNAVAILABLE"
-            detail: "The local queue of this replica is full"
-
-    ServiceUnavailable:
-      description: "`DEPENDENCY_UNAVAILABLE`: Mongo or Hazelcast do not answer, `query` has no snapshot yet, or nginx when no upstream replica answers (SPEC.md §6.6)."
-      headers:
-        Retry-After:
-          $ref: "#/components/headers/RetryAfter"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-          examples:
-            snapshotUnavailable:
-              summary: Snapshot not available yet
-              value:
-                type: "about:blank"
-                title: "Service Unavailable"
-                status: 503
-                code: "DEPENDENCY_UNAVAILABLE"
-                detail: "Snapshot is not available yet"
-            noUpstreamReplica:
-              summary: No upstream replica answers behind nginx
-              value:
-                type: "about:blank"
-                title: "Service Unavailable"
-                status: 503
-                code: "DEPENDENCY_UNAVAILABLE"
-                detail: "No upstream replica is available"
 
   schemas:
+    IndexDesign:
+      type: string
+      enum: [local, grid]
+    RoleName:
+      type: string
+      enum: [crawler, indexer, query]
     BookStatus:
       type: string
       enum: [QUEUED, DOWNLOADING, DOWNLOADED, INDEXING, PUBLISHED, FAILED]
     BookErrorCode:
       type: string
-      enum: [NOT_FOUND, MISSING_MARKERS, NETWORK_ERROR, STORAGE_ERROR, LEASE_EXPIRED, NOT_IN_DATALAKE]
+      enum: [NOT_FOUND, MISSING_MARKERS, NETWORK_ERROR, STORAGE_ERROR, LEASE_EXPIRED, NOT_IN_DATALAKE, DOCUMENT_UNAVAILABLE]
     RebuildStatus:
       type: string
       enum: [RUNNING, DONE]
     ProblemCode:
       type: string
-      enum: [MISSING_PARAMETER, INVALID_PARAMETER, BOOK_NOT_FOUND, NOT_DOWNLOADED, DEPENDENCY_UNAVAILABLE]
+      enum: [MISSING_PARAMETER, INVALID_PARAMETER, BOOK_NOT_FOUND, WORKER_NOT_FOUND, NOT_DOWNLOADED, NOT_READY, DEPENDENCY_UNAVAILABLE]
+    HealthDependency:
+      type: string
+      enum: [mongo, hazelcast]
+    ReadinessReason:
+      type: string
+      enum: [role_not_active, loading, lagging, grid_not_joined, grid_degraded]
+    IndexVersion:
+      description: Logical index state version (`g<generation>-b<batches>-<sha256_prefix_8>`, SPEC.md §7).
+      type: string
+      pattern: ^g[1-9][0-9]*-b[0-9]+-[0-9a-f]{8}$
+    Sha256:
+      description: Lowercase hexadecimal SHA-256 digest (SPEC.md §4.6).
+      type: string
+      pattern: ^[0-9a-f]{64}$
     BookId:
       type: integer
       format: int32
@@ -912,7 +1587,7 @@ components:
             - type: "null"
 
     SearchFilters:
-      description: SPEC.md §6.4, computed from the snapshot's books.
+      description: SPEC.md §6.4, computed from the index state's books.
       type: object
       additionalProperties: false
       required: [languages, years, total_books]
@@ -984,10 +1659,14 @@ components:
       description: SPEC.md §6.5, all for the current generation.
       type: object
       additionalProperties: false
-      required: [generation, books_indexed, batches_published, last_update, index_size_mb, rebuild]
+      required: [design, generation, index_version, books_indexed, batches_published, last_update, index_size_mb, degraded, rebuild]
       properties:
+        design:
+          $ref: "#/components/schemas/IndexDesign"
         generation:
           $ref: "#/components/schemas/Generation"
+        index_version:
+          $ref: "#/components/schemas/IndexVersion"
         books_indexed:
           type: integer
           format: int32
@@ -1001,8 +1680,14 @@ components:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
         index_size_mb:
-          type: number
-          minimum: 0
+          description: Index size in MiB with one decimal; `null` in design `grid` if any member did not answer `IndexMemoryTask` in time or its task failed.
+          oneOf:
+            - type: number
+              minimum: 0
+            - type: "null"
+        degraded:
+          type: boolean
+          description: Whether `current.degraded_at` is set (SPEC.md §11.3).
         rebuild:
           oneOf:
             - type: "null"
@@ -1023,10 +1708,15 @@ components:
       description: SPEC.md §6.5.
       type: object
       additionalProperties: false
-      required: [generation, books, queues, last_reconciliation]
+      required: [design, generation, leader, books, queues, workers_alive, under_replicated, last_reconciliation]
       properties:
+        design:
+          $ref: "#/components/schemas/IndexDesign"
         generation:
           $ref: "#/components/schemas/Generation"
+        leader:
+          description: Holder of the live `control-leader` lease, or `null`.
+          type: [string, "null"]
         books:
           type: object
           description: All six states, always.
@@ -1058,7 +1748,7 @@ components:
               format: int32
               minimum: 0
         queues:
-          description: "The messages waiting in each queue of the broker; in mode `polling`, the `QUEUED` and `DOWNLOADED` books, and in mode `orchestrator`, the books dispatched to each stage and not yet claimed (SPEC.md §11.3 and §11.4)."
+          description: Current sizes of the Hazelcast `books-to-download` and `books-to-index` queues.
           type: object
           additionalProperties: false
           required: [books-to-download, books-to-index]
@@ -1071,13 +1761,86 @@ components:
               type: integer
               format: int32
               minimum: 0
+        workers_alive:
+          type: integer
+          format: int32
+          minimum: 0
+        under_replicated:
+          type: integer
+          format: int32
+          minimum: 0
         last_reconciliation:
           oneOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
 
+    WorkersList:
+      description: SPEC.md §6.5.
+      type: object
+      additionalProperties: false
+      required: [workers]
+      properties:
+        workers:
+          type: array
+          description: Workers ordered ascending by `worker_id`.
+          items:
+            $ref: "#/components/schemas/WorkerSummary"
+
+    WorkerSummary:
+      description: SPEC.md §6.5.
+      type: object
+      additionalProperties: false
+      required: [worker_id, node, host, port, alive, roles_assigned, roles_active, assignment, started_at, heartbeat_at]
+      properties:
+        worker_id:
+          type: string
+          minLength: 1
+        node:
+          type: string
+          minLength: 1
+        host:
+          type: string
+          minLength: 1
+        port:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 65535
+        alive:
+          type: boolean
+        roles_assigned:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/RoleName"
+        roles_active:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/RoleName"
+        assignment:
+          type: integer
+          format: int32
+          minimum: 1
+        started_at:
+          $ref: "#/components/schemas/Timestamp"
+        heartbeat_at:
+          $ref: "#/components/schemas/Timestamp"
+
+    AssignRolesRequest:
+      description: SPEC.md §6.5; `roles` may be empty, with no duplicates and only known role names.
+      type: object
+      additionalProperties: false
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/RoleName"
+
     Health:
-      description: "SPEC.md §6.5; `down` only when `DOWN`. It can hold `mongo`, the broker of the mode (`hazelcast` or `activemq`) and, in `query`, `snapshot`; modes `polling` and `orchestrator` have no broker to list."
+      description: "SPEC.md §6.5; `down` is present only when `status` is `DOWN` and lists `mongo` and/or `hazelcast`."
       type: object
       additionalProperties: false
       required: [status]
@@ -1090,11 +1853,266 @@ components:
           minItems: 1
           uniqueItems: true
           items:
+            $ref: "#/components/schemas/HealthDependency"
+
+    ReadinessStatus:
+      description: SPEC.md §6.8 and §12.2; search readiness of a worker's role `query`.
+      type: object
+      additionalProperties: false
+      required: [ready, worker_id, node, design, generation, index_version, books, lag_seconds, reasons]
+      properties:
+        ready:
+          type: boolean
+        worker_id:
+          type: string
+          minLength: 1
+        node:
+          type: string
+          minLength: 1
+        design:
+          $ref: "#/components/schemas/IndexDesign"
+        generation:
+          oneOf:
+            - $ref: "#/components/schemas/Generation"
+            - type: "null"
+        index_version:
+          oneOf:
+            - $ref: "#/components/schemas/IndexVersion"
+            - type: "null"
+        books:
+          type: integer
+          format: int32
+          minimum: 0
+        lag_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        reasons:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ReadinessReason"
+
+    DocumentUpload:
+      description: SPEC.md §6.8; request payload of `PUT /internal/documents/{book_id}`.
+      type: object
+      additionalProperties: false
+      required: [header, body, sha256]
+      properties:
+        header:
+          type: string
+        body:
+          type: string
+        sha256:
+          $ref: "#/components/schemas/Sha256"
+
+    StoredDocument:
+      description: SPEC.md §6.8; response payload of `GET /internal/documents/{book_id}`.
+      type: object
+      additionalProperties: false
+      required: [book_id, header, body, sha256]
+      properties:
+        book_id:
+          $ref: "#/components/schemas/BookId"
+        header:
+          type: string
+        body:
+          type: string
+        sha256:
+          $ref: "#/components/schemas/Sha256"
+
+    DocumentDigest:
+      description: SPEC.md §6.8; digest and UTF-8 byte count of a stored book copy on a node.
+      type: object
+      additionalProperties: false
+      required: [book_id, node, sha256, bytes]
+      properties:
+        book_id:
+          $ref: "#/components/schemas/BookId"
+        node:
+          type: string
+          minLength: 1
+        sha256:
+          $ref: "#/components/schemas/Sha256"
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+
+    ReplicateRequest:
+      description: SPEC.md §6.8; request payload of `POST /internal/documents/{book_id}/replicate`.
+      type: object
+      additionalProperties: false
+      required: [target]
+      properties:
+        target:
+          type: string
+          minLength: 1
+          description: Target node identifier (for example `n4`).
+
+    Placement:
+      description: SPEC.md §6.8; per-worker documents, heap usage and index placement metrics.
+      type: object
+      additionalProperties: false
+      required: [worker_id, node, design, index_version, heap_used_mb, documents, document_bytes, local, grid]
+      properties:
+        worker_id:
+          type: string
+          minLength: 1
+        node:
+          type: string
+          minLength: 1
+        design:
+          $ref: "#/components/schemas/IndexDesign"
+        index_version:
+          description: Logical index state of this worker's role `query`, or `null` when inactive or not yet loaded.
+          oneOf:
+            - $ref: "#/components/schemas/IndexVersion"
+            - type: "null"
+        heap_used_mb:
+          type: number
+          minimum: 0
+        documents:
+          type: integer
+          format: int32
+          minimum: 0
+        document_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        local:
+          oneOf:
+            - $ref: "#/components/schemas/LocalPlacement"
+            - type: "null"
+        grid:
+          oneOf:
+            - $ref: "#/components/schemas/GridPlacement"
+            - type: "null"
+        term:
+          $ref: "#/components/schemas/TermPlacement"
+
+    LocalPlacement:
+      description: SPEC.md §6.8; local in-memory index copy metrics when design is `local` and role `query` is active.
+      type: object
+      additionalProperties: false
+      required: [batches, entries, postings, books]
+      properties:
+        batches:
+          type: integer
+          format: int32
+          minimum: 0
+        entries:
+          type: integer
+          format: int64
+          minimum: 0
+        postings:
+          type: integer
+          format: int64
+          minimum: 0
+        books:
+          type: integer
+          format: int32
+          minimum: 0
+
+    GridPlacement:
+      description: SPEC.md 2.1 §6.8; physical Hazelcast partition/storage metrics and logical published counts in design `grid`.
+      type: object
+      additionalProperties: false
+      required:
+        - members
+        - partitions_owned
+        - entries_owned
+        - entries_backup
+        - metadata_owned
+        - metadata_backup
+        - owned_cost_mb
+        - backup_cost_mb
+        - published_entries_owned
+        - published_postings_owned
+        - published_metadata_owned
+      properties:
+        members:
+          type: array
+          description: Ascending `worker_id` list of Hazelcast members.
+          uniqueItems: true
+          items:
             type: string
-            enum: [mongo, hazelcast, activemq, snapshot]
+            minLength: 1
+        partitions_owned:
+          type: integer
+          format: int32
+          minimum: 0
+        entries_owned:
+          type: integer
+          format: int64
+          minimum: 0
+        entries_backup:
+          type: integer
+          format: int64
+          minimum: 0
+        metadata_owned:
+          type: integer
+          format: int64
+          minimum: 0
+        metadata_backup:
+          type: integer
+          format: int64
+          minimum: 0
+        owned_cost_mb:
+          type: number
+          minimum: 0
+        backup_cost_mb:
+          type: number
+          minimum: 0
+        published_entries_owned:
+          description: Owned `PostingKey` entries in `snapshot.batchIds()`, or `null` when `index_version` is `null`.
+          oneOf:
+            - type: integer
+              format: int64
+              minimum: 0
+            - type: "null"
+        published_postings_owned:
+          description: Sum of `PostingSegment.bookIds().length` over published owned entries, or `null` when `index_version` is `null`.
+          oneOf:
+            - type: integer
+              format: int64
+              minimum: 0
+            - type: "null"
+        published_metadata_owned:
+          description: Owned `metadata-g<n>` keys in `snapshot.bookIds()`, or `null` when `index_version` is `null`.
+          oneOf:
+            - type: integer
+              format: int64
+              minimum: 0
+            - type: "null"
+
+    TermPlacement:
+      description: SPEC.md 2.1 §6.8; returned on `GET /internal/placement?term=...` in design `grid`.
+      type: object
+      additionalProperties: false
+      required: [term, partition, owner]
+      properties:
+        term:
+          type: string
+          minLength: 1
+        partition:
+          type: integer
+          format: int32
+          minimum: 0
+        owner:
+          type: [string, "null"]
+
+    ProcessTime:
+      description: SPEC.md §6.8; current UTC wall-clock instant of a process.
+      type: object
+      additionalProperties: false
+      required: [now]
+      properties:
+        now:
+          $ref: "#/components/schemas/Timestamp"
 
     Problem:
-      description: "Problem Details (RFC 9457, SPEC.md §6.6); `code` is absent on an unexpected `500` and on nginx's own `404` for an unknown path."
+      description: "Problem Details (RFC 9457, SPEC.md §6.6); `code` is absent on an unexpected `500` and on a gateway `404` for an unknown path."
       type: object
       additionalProperties: false
       required: [type, title, status]
@@ -1121,7 +2139,7 @@ components:
         detail: "limit must be between 1 and 100"
 
     BookTask:
-      description: "Message (SPEC.md §4.2) on the `books-to-download` and `books-to-index` queues, and the body of the internal routes of mode `orchestrator` (SPEC.md §11.4)."
+      description: "Hazelcast queue message (SPEC.md §4.2) carried as JSON text on `books-to-download` and `books-to-index`."
       type: object
       additionalProperties: false
       required: [book_id, enqueued_at]
@@ -1132,7 +2150,7 @@ components:
           $ref: "#/components/schemas/Timestamp"
 
     BatchPublished:
-      description: "Hazelcast message (SPEC.md §4.2) on the `published-batches` topic."
+      description: "Hazelcast topic message (SPEC.md §4.2) carried as JSON text on `published-batches`."
       type: object
       additionalProperties: false
       required: [batch_id, generation, book_count, published_at]
@@ -1148,5 +2166,5 @@ components:
           minimum: 1
           description: Size of the published batch's `book_ids`.
         published_at:
-          description: The batch's `published_at`, written by Mongo.
+          description: The batch's `published_at`, written by MongoDB.
           $ref: "#/components/schemas/Timestamp"
