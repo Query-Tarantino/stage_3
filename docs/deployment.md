@@ -173,6 +173,7 @@ The resource samples are not collected afterwards: `bench record` streams them f
 | The replica set has no primary | `mongosh --eval 'rs.status()'` on `n1`; port 27017 between `n1`, `n2` and `n3` |
 | `deploy.sh` exits 1 waiting for the leader or the workers | `cluster/status.sh`, then `docker compose logs control` on `n1`, which waits for the replica set, or `docker compose logs worker` on the node of a missing worker |
 | `cluster/sync-mirror.sh --check` exits 1 | A book of that node's mirror differs from `workload/corpus.sha256`: run `cluster/sync-mirror.sh` again |
+| `scripts/bench/all.sh` says `git status shows changes outside benchmarks/runs` | Usually `cluster/resources.env`, which `session.sh start` writes when the session's commit has none: start the sessions from a commit after the merge of the F0 session's runs, which add it |
 | The gateway does not start | Whether a container can publish the public port: `TARANTINO_PUBLIC_PORT=8080` in `cluster/resources.env`, in a PR |
 | A request to the public port says `No route to host` | The firewall closes it: `firewall-cmd --get-default-zone` and `firewall-cmd --list-ports` on the node, and a port from 1025 up in `cluster/resources.env`, in a PR |
 | The gateway answers `503` to every search | `curl <address>:7000/ready/query` on each worker: `reasons` says why none is ready |
