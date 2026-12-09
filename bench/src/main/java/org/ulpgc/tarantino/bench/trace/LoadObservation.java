@@ -11,8 +11,8 @@ import java.util.OptionalLong;
  * (SPEC §8.4 and §9).
  *
  * <p>Absent HTTP statuses, latencies, request identifiers, workers and nodes are represented explicitly rather than
- * using sentinel zeros or empty strings. Probe-specific columns pending B2/availability confirmation are intentionally
- * excluded.</p>
+ * using sentinel zeros or empty strings. The probe columns of {@code fault-load.csv} are not read: the trace needs
+ * only the status, the latency and who answered.</p>
  */
 public record LoadObservation(
         Instant instant,

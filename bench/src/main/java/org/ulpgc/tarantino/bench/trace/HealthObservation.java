@@ -8,7 +8,7 @@ import java.util.OptionalInt;
 /**
  * Self-contained observation of one Consul health sample recorded on the operator machine's clock (SPEC §12.4).
  *
- * <p>Decoupled from {@code bench.health} and from the pending {@code health.csv} schema. Preserves
+ * <p>{@link HealthCsvReader} builds it from {@code health.csv} (SPEC §9). Preserves
  * {@link State#UNKNOWN} when health cannot be determined and never turns Consul polling errors into
  * {@link State#CRITICAL}.</p>
  */

@@ -44,7 +44,7 @@ public final class ClockAdjustment {
         this.offsetsByNode = offsetsByNode;
     }
 
-    /** Raw clock offsets recorded in {@code manifest.json} for one node (PR #34 format, optional on {@code dev}). */
+    /** The clock offsets {@code manifest.json} records for one node at the start and at the end of the run (SPEC §9). */
     public record NodeManifestOffsets(Optional<Duration> atStart, Optional<Duration> atEnd) {
 
         public NodeManifestOffsets {
@@ -120,7 +120,7 @@ public final class ClockAdjustment {
     /**
      * Reads raw {@code clockOffsetAtStart.offsetMs} and {@code clockOffsetAtEnd.offsetMs} entries from
      * {@code manifest.json} without coupling to {@code NodeManifest} and without inventing a start/end selection rule.
-     * Nodes without clock-offset fields (the pre-PR #34 manifest layout) yield empty optionals.
+     * A node without them yields empty optionals.
      */
     public static Map<String, NodeManifestOffsets> readManifestOffsets(Path manifestJson) throws IOException {
         return readManifestOffsets(manifestJson, new ObjectMapper());

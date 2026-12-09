@@ -23,8 +23,8 @@ import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Streaming RFC 4180 CSV reader for B1 {@code bench load} output files ({@code load/<trial>-<phase>.csv} and
- * {@code .csv.gz}), converting rows directly into {@link LoadObservation} instances (SPEC §9).
+ * Streaming RFC 4180 CSV reader for the load files of a run, {@code bench load}'s {@code load/<trial>-<phase>.csv}
+ * and {@code bench fault-load}'s {@code load/fault-load.csv}, plain or {@code .csv.gz}, converting rows directly into {@link LoadObservation} instances (SPEC §9).
  *
  * <p>Resolves fields strictly by header column name so reordered or extra columns (such as {@code index_version} or
  * {@code computed_by}) are handled without positional coupling. Mandatory columns ({@code instant}, {@code path},
