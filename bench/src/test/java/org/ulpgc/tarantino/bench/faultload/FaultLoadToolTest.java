@@ -27,6 +27,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntSupplier;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -97,7 +98,7 @@ class FaultLoadToolTest {
                 FaultLoadTool.ENV_WORKLOAD, workloadDir.toString(),
                 FaultLoadRuntimeConfig.ENV_FAULT_RATE, "40");
 
-        AtomicReference<Runnable> registeredHook = new AtomicReference<>();
+        AtomicReference<IntSupplier> registeredHook = new AtomicReference<>();
         CountDownLatch hookRegistered = new CountDownLatch(1);
         CountDownLatch stopSignal = new CountDownLatch(1);
         FaultLoadTool.HookRegistrar registrar = action -> {
@@ -137,12 +138,12 @@ class FaultLoadToolTest {
             assertTrue(liveHasProbeOk, "Expected at least one flushed probe ok row in live fault-load.csv before SIGTERM");
             assertFalse(Files.exists(compressedCsv));
 
-            Runnable sigtermHook = registeredHook.get();
+            IntSupplier sigtermHook = registeredHook.get();
             assertNotNull(sigtermHook);
-            Future<?> hookThread = runner.submit(sigtermHook);
+            Future<Integer> hookStatus = runner.submit(sigtermHook::getAsInt);
 
             assertEquals(FaultLoadTool.DONE, exitCode.get(10, TimeUnit.SECONDS));
-            hookThread.get(10, TimeUnit.SECONDS);
+            assertEquals(FaultLoadTool.DONE, hookStatus.get(10, TimeUnit.SECONDS));
 
             assertFalse(Files.exists(liveCsv));
             assertTrue(Files.exists(compressedCsv));

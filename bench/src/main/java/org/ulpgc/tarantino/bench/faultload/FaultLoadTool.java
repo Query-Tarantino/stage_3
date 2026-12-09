@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.IntSupplier;
 
 /**
  * CLI entry point for {@code bench fault-load <run dir> <public url>} (SPEC §8.4, §9 and PR #61).
@@ -30,6 +31,7 @@ public final class FaultLoadTool {
     public static final String DEFAULT_WORKLOAD = "workload";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FaultLoadTool.class);
+    private static final String DISABLE_RETRY_CONNECT = "jdk.httpclient.disableRetryConnect";
     private static final String USAGE = "Usage: bench fault-load <run dir> <public url>";
 
     private FaultLoadTool() {
@@ -37,6 +39,7 @@ public final class FaultLoadTool {
 
     /** Executes {@code bench fault-load <run dir> <public url>} using system environment and a JVM shutdown hook. */
     public static int run(List<String> args) {
+        System.setProperty(DISABLE_RETRY_CONNECT, Boolean.TRUE.toString());
         CountDownLatch stopSignal = new CountDownLatch(1);
         return run(args, System.getenv(), Clock.systemUTC(), null, RuntimeHookRegistrar.JVM, stopSignal);
     }
@@ -92,7 +95,7 @@ public final class FaultLoadTool {
             return FAILED;
         }
 
-        Runnable shutdownAction = () -> {
+        IntSupplier shutdownAction = () -> {
             try {
                 OpenLoopLoadGenerator.RunSummary summary = generator.cancel();
                 LOGGER.info(
@@ -111,6 +114,7 @@ public final class FaultLoadTool {
             } finally {
                 stopSignal.countDown();
             }
+            return writer.isAborted() ? FAILED : DONE;
         };
 
         AutoCloseable hookHandle = hookRegistrar.register(shutdownAction);
@@ -143,15 +147,15 @@ public final class FaultLoadTool {
     /** Hook registration seam enabling deterministic SIGTERM simulation in unit tests. */
     interface HookRegistrar {
 
-        AutoCloseable register(Runnable shutdownAction);
+        AutoCloseable register(IntSupplier shutdownAction);
     }
 
     private enum RuntimeHookRegistrar implements HookRegistrar {
         JVM;
 
         @Override
-        public AutoCloseable register(Runnable shutdownAction) {
-            Thread hook = new Thread(shutdownAction, "fault-load-shutdown");
+        public AutoCloseable register(IntSupplier shutdownAction) {
+            Thread hook = new Thread(() -> Runtime.getRuntime().halt(shutdownAction.getAsInt()), "fault-load-shutdown");
             Runtime.getRuntime().addShutdownHook(hook);
             return () -> {
                 try {
