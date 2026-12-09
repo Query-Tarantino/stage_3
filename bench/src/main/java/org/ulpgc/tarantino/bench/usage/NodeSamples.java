@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.bench.containers.ComposeReplica;
 import org.ulpgc.tarantino.bench.containers.ContainerStats;
 import org.ulpgc.tarantino.bench.containers.HostStats;
 import org.ulpgc.tarantino.bench.containers.StatsTool;
+import org.ulpgc.tarantino.bench.record.NodeHostSample;
 import org.ulpgc.tarantino.bench.record.RecordTool;
 
 import java.io.IOException;
@@ -22,24 +23,7 @@ import java.util.stream.Stream;
  * ({@code worker}, {@code worker2}, {@code control}, {@code mongo}, {@code consul} or {@code gateway}), so the workers
  * and the supporting processes of the node are told apart.
  */
-record NodeSamples(String node, List<HostSample> host, List<ProcessSample> processes) {
-
-    /** One row of {@code host.csv}: the node's CPU in percent of one core, its memory in use and its byte counters. */
-    record HostSample(Instant at, double cpuPercent, long memoryUsedBytes, long receivedBytes, long sentBytes) {
-
-        private static final String SEPARATOR = ",";
-        private static final int AT = 0;
-        private static final int CPU = 1;
-        private static final int MEMORY = 2;
-        private static final int RECEIVED = 3;
-        private static final int SENT = 4;
-
-        static HostSample fromCsvRow(String row) {
-            String[] columns = row.split(SEPARATOR);
-            return new HostSample(Instant.parse(columns[AT]), Double.parseDouble(columns[CPU]),
-                    Long.parseLong(columns[MEMORY]), Long.parseLong(columns[RECEIVED]), Long.parseLong(columns[SENT]));
-        }
-    }
+record NodeSamples(String node, List<NodeHostSample> host, List<ProcessSample> processes) {
 
     /** One row of {@code stats.csv} of a container that Compose named after its service. */
     record ProcessSample(Instant at, String process, double cpuPercent, long memoryBytes) {
@@ -67,7 +51,7 @@ record NodeSamples(String node, List<HostSample> host, List<ProcessSample> proce
 
     private static NodeSamples read(Path folder) {
         return new NodeSamples(folder.getFileName().toString(),
-                rows(folder.resolve(HostStats.FILE_NAME)).map(HostSample::fromCsvRow).toList(),
+                rows(folder.resolve(HostStats.FILE_NAME)).map(NodeHostSample::fromCsvRow).toList(),
                 rows(folder.resolve(StatsTool.FILE_NAME)).map(ProcessSample::fromCsvRow).flatMap(Optional::stream).toList());
     }
 

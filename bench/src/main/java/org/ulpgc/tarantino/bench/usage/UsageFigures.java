@@ -2,7 +2,7 @@ package org.ulpgc.tarantino.bench.usage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.ulpgc.tarantino.bench.usage.NodeSamples.HostSample;
+import org.ulpgc.tarantino.bench.record.NodeHostSample;
 import org.ulpgc.tarantino.bench.usage.NodeSamples.ProcessSample;
 
 import java.time.Duration;
@@ -47,16 +47,16 @@ final class UsageFigures {
     private UsageFigures() {
     }
 
-    static List<Figure> ofNode(List<HostSample> samples, UsageWindow window) {
-        List<HostSample> inside = samples.stream().filter(sample -> window.contains(sample.at())).toList();
+    static List<Figure> ofNode(List<NodeHostSample> samples, UsageWindow window) {
+        List<NodeHostSample> inside = samples.stream().filter(sample -> window.contains(sample.at())).toList();
         if (inside.isEmpty()) {
             return List.of();
         }
         List<Figure> figures = new ArrayList<>(List.of(
-                new Figure(NODE_CPU, mean(inside, HostSample::cpuPercent), PERCENT_OF_ONE_CORE),
+                new Figure(NODE_CPU, mean(inside, NodeHostSample::cpuPercent), PERCENT_OF_ONE_CORE),
                 new Figure(NODE_MEMORY, mean(inside, sample -> mib(sample.memoryUsedBytes())), MIB)));
-        figures.addAll(traffic(inside, NODE_NETWORK_IN, NODE_NETWORK_IN_MIB, HostSample::receivedBytes));
-        figures.addAll(traffic(inside, NODE_NETWORK_OUT, NODE_NETWORK_OUT_MIB, HostSample::sentBytes));
+        figures.addAll(traffic(inside, NODE_NETWORK_IN, NODE_NETWORK_IN_MIB, NodeHostSample::receivedBytes));
+        figures.addAll(traffic(inside, NODE_NETWORK_OUT, NODE_NETWORK_OUT_MIB, NodeHostSample::sentBytes));
         return figures;
     }
 
@@ -74,12 +74,12 @@ final class UsageFigures {
                         .orElseThrow(), MIB));
     }
 
-    private static List<Figure> traffic(List<HostSample> inside, String rate, String total, ToLongFunction<HostSample> counter) {
+    private static List<Figure> traffic(List<NodeHostSample> inside, String rate, String total, ToLongFunction<NodeHostSample> counter) {
         if (inside.size() < TRAFFIC_SAMPLES) {
             return List.of();
         }
-        HostSample first = inside.getFirst();
-        HostSample last = inside.getLast();
+        NodeHostSample first = inside.getFirst();
+        NodeHostSample last = inside.getLast();
         long bytes = counter.applyAsLong(last) - counter.applyAsLong(first);
         double seconds = Duration.between(first.at(), last.at()).toNanos() / NANOS_PER_SECOND;
         if (bytes < 0 || seconds <= 0) {
