@@ -15,21 +15,23 @@ A session gives its computers, in the order `n1`, `n2`, …, to `session.sh star
 | `n5`, `n6` | worker and Consul client, only in `W6`, for `F3-three-nodes` |
 | Operator machine | `cluster/` scripts, and `bench` and `checks` from `tarantino-bench`; never a node under test |
 
-The lab's computer model, filled in F0, in session S1. `session.sh start` refuses a computer of any other model:
+The lab's computer model, filled in F0, in session S6 on 9 December, from the manifest of its `lab-network` run. `session.sh start` refuses a computer of any other model:
 
 | CPU and cores | Architecture | RAM | Disk free for Docker | OS | Docker, and whether rootless | Compose | Public port |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
+| Intel Core i7-9700 at 3.00 GHz, 8 cores | x86_64 | 15.5 GiB | About 80 GiB of 102 GiB | Fedora Linux 44 Workstation, kernel 7.1.5 | Docker 29.6.2, not rootless | The nodes' own, so `session.sh start` installed none; its version was not recorded | 8080 |
 
-The lab's firewall is disabled, so every port is open between its computers: the public port and 8081 on `n1` and `n2`; 7000 and 5701 on every node with a worker, and 7010 and 5702 in `W2P4`; 7004 and 27017 on `n1` to `n3`; 8300 to 8302 and 8500 between the nodes.
+Every node has a 1 Gb/s link. That run measured 112 MiB/s between every pair of the five computers, with a median round trip of 51 to 61 µs.
+
+The lab's computers run firewalld in its zone `FedoraWorkstation`, which opens ports 1025 to 65535, TCP and UDP, to the other computers, besides a few services such as SSH; port 80 is not among them. Every port the system uses is in that range except port 80, so the public port is 8080: 8080 and 8081 on `n1` and `n2`; 7000 and 5701 on every node with a worker, and 7010 and 5702 in `W2P4`; 7004 and 27017 on `n1` to `n3`; 8300 to 8302 and 8500 between the nodes. The gateway runs on the node's own network, so the firewall decides what reaches it: with port 80, every request from another computer fails with `No route to host`.
 
 ```bash
 # cluster/resources.env, versioned, written once in F0
 TARANTINO_WORKER_HEAP=<a quarter of the model's RAM, in whole GiB and at least 2, as 4g>
-TARANTINO_PUBLIC_PORT=80   # 8080 if a container cannot publish port 80 on the lab computers
+TARANTINO_PUBLIC_PORT=8080   # 80 only where the firewall opens it and a container can publish it
 ```
 
-If the clone has no `cluster/resources.env`, `session.sh start` writes it with that rule and port 80, or 8080 if rootless Docker cannot publish port 80 on the nodes, and `session.sh end` commits it with the session's runs.
+If the clone has no `cluster/resources.env`, `session.sh start` writes it with that rule and port 80, or 8080 if rootless Docker cannot publish port 80 on the nodes, and `session.sh end` commits it with the session's runs. It does not see the firewall: in S6 it wrote port 80, which was changed to 8080 by hand before the first deployment.
 
 ## What each computer needs
 
@@ -45,6 +47,23 @@ Every SSH connection goes as `TARANTINO_SSH_USER` if it is set, else as the one 
 ```bash
 export TARANTINO_SSH_USER=<the account on the nodes>
 ```
+
+`ssh-copy-id` needs the account's password, and SSH refuses an empty one. Where the lab account has none, as in S6, put the operator machine's key on every node by hand before `session.sh start`. On the operator machine, which serves only the public key:
+
+```bash
+mkdir -p ~/key && cat ~/.ssh/id_*.pub > ~/key/key.pub   # ssh-keygen -t ed25519 first if there is none
+cd ~/key && python3 -m http.server 8000                 # Ctrl+C once every node has it
+```
+
+On every node, at its keyboard:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+curl -fsS http://<address of the operator machine>:8000/key.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+Then `ssh <address of the node> true` on the operator machine answers without a password, and `session.sh start` installs no key.
 
 ## Starting a session
 
@@ -143,6 +162,7 @@ The resource samples are not collected afterwards: `bench record` streams them f
 | Symptom | Look at |
 | --- | --- |
 | `session.sh start` asks for a password on every command | The key was not installed: run it again and type the password when `ssh-copy-id` asks |
+| `ssh-copy-id` says `Permission denied` to an account without a password | SSH refuses an empty password: put the key on the nodes by hand, as above |
 | A pull fails with `toomanyrequests` | Docker Hub's limit for the lab's address: `docker login` with the team's read-only token, then start again |
 | `session.sh start` refuses a computer | Its model, RAM or free disk differ from `n1`'s: use another free computer |
 | `session.sh start` says a node shares its home with another computer | The lab mounts the same home on several computers (NFS?): each node needs its own `~/tarantino`, so use computers that do not share it |
@@ -153,6 +173,8 @@ The resource samples are not collected afterwards: `bench record` streams them f
 | The replica set has no primary | `mongosh --eval 'rs.status()'` on `n1`; port 27017 between `n1`, `n2` and `n3` |
 | `deploy.sh` exits 1 waiting for the leader or the workers | `cluster/status.sh`, then `docker compose logs control` on `n1`, which waits for the replica set, or `docker compose logs worker` on the node of a missing worker |
 | `cluster/sync-mirror.sh --check` exits 1 | A book of that node's mirror differs from `workload/corpus.sha256`: run `cluster/sync-mirror.sh` again |
+| `scripts/bench/all.sh` says `git status shows changes outside benchmarks/runs` | Usually `cluster/resources.env`, which `session.sh start` writes when the session's commit has none: start the sessions from a commit where it is versioned |
 | The gateway does not start | Whether a container can publish the public port: `TARANTINO_PUBLIC_PORT=8080` in `cluster/resources.env`, in a PR |
+| A request to the public port says `No route to host` | The firewall closes it: `firewall-cmd --get-default-zone` and `firewall-cmd --list-ports` on the node, and a port from 1025 up in `cluster/resources.env`, in a PR |
 | The gateway answers `503` to every search | `curl <address>:7000/ready/query` on each worker: `reasons` says why none is ready |
 | A worker is alive and gets no searches | Its `tarantino-query` check in the Consul UI, `http://<address of n1>:8500` |
