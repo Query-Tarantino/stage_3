@@ -162,7 +162,7 @@ wait_for_recovery() {
 
 final_checks() {
     local run_dir=$1
-    echo "Step 7 at $(instant): the load stops, then integrity, equivalence on every instance and the placement"
+    echo "Step 7 at $(instant): the load, bench health and bench record stop, then integrity, equivalence on every instance and the placement"
     stop_background
     cluster/bench.sh integrity "$run_dir" || echo "Step 7: bench integrity found data loss, a result of this run"
     cluster/checks.sh equivalence workload/expected/corpus-queries.json --output "$run_dir/equivalence/recovered.json" \
