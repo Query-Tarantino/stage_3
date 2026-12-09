@@ -57,10 +57,15 @@ public record ServiceConfiguration(int replicas, String javaVersion, String java
 
     private static ServiceConfiguration of(List<JsonNode> replicas) {
         Map<String, String> environment = environment(replicas.getFirst());
-        Map<String, String> tarantinoVariables = environment.entrySet().stream()
+        return new ServiceConfiguration(replicas.size(), environment.get(JAVA_VERSION), environment.get(JAVA_TOOL_OPTIONS),
+                tarantinoVariables(environment));
+    }
+
+    /** The {@code TARANTINO_*} variables of an environment (SPEC §4.7), sorted by name. */
+    static Map<String, String> tarantinoVariables(Map<String, String> environment) {
+        return environment.entrySet().stream()
                 .filter(variable -> variable.getKey().startsWith(TARANTINO_PREFIX))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first, TreeMap::new));
-        return new ServiceConfiguration(replicas.size(), environment.get(JAVA_VERSION), environment.get(JAVA_TOOL_OPTIONS), tarantinoVariables);
     }
 
     private static Map<String, String> environment(JsonNode container) {

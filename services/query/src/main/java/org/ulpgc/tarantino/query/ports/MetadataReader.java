@@ -31,4 +31,8 @@ public interface MetadataReader {
     default Set<Integer> matchingBookIds(int generation, Collection<String> authorTerms, String language, Integer year) {
         return Set.of();
     }
+
+    /** Releases any threads or resources owned by this reader when {@code QueryRole.stop()} completes (SPEC §13.3). */
+    default void close() {
+    }
 }

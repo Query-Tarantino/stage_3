@@ -7,6 +7,8 @@ scripts/chaos/F1-one-node.sh local
 scripts/chaos/F1-one-node.sh grid
 ```
 
+Each script runs its runs of the scenario in one design, one after the other, each from a fresh deployment, and writes every run to `benchmarks/runs/<run_id>/` with its `log.txt`. With `--dry-run` it only prints its row, its expected behaviour and the eight steps. It needs a started session, and it calls `bench` and `checks` through `cluster/bench.sh` and `cluster/checks.sh` with `TARANTINO_OPERATIONAL_URL`, `TARANTINO_PUBLIC_URL` and `TARANTINO_MONGO_URI` of the lab in their environment.
+
 | Scenario | Configuration | Stops, at the same instant | Within the declared tolerance |
 | --- | --- | --- | --- |
 | `F1-one-node.sh <design>` | `W4` | `n3`: a worker, a MongoDB secondary, a Consul server and a `control` follower | Yes, in both designs |
@@ -44,5 +46,7 @@ scripts/chaos/resume-node.sh n3
 scripts/chaos/kill-process.sh n3 worker       # one process: worker, worker2, control, mongo, consul or gateway
 scripts/chaos/start-process.sh n3 worker
 ```
+
+Each command prints what it stops or starts, the node and the instant right before it, which a scenario takes as `failed_at` or `restored_at`. It reaches the node over SSH at its `TARANTINO_ADDRESS_<node>` of `cluster/inventory.env`, as `TARANTINO_SSH_USER`, else the one in the inventory, else the current user, and runs `docker compose --env-file node.env` in `~/tarantino`. So the `node.env` that `deploy.sh` writes there also holds Compose's own `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE` and `COMPOSE_PROFILES` for that node, and each process is the Compose service of the same name: `restore-node.sh` brings back exactly the profiles that were deployed, and `start-process.sh n4 worker` starts a worker even where the configuration ran none.
 
 A killed process refuses connections at once, while a paused one keeps them open and never answers, so the two kinds of failure are detected at different speeds. Every run records which one it induced, and the report never mixes them in one figure. Killing the containers is the node failure the professors accept, and nothing here needs root.
