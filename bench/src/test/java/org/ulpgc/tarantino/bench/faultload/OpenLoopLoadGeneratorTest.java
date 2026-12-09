@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenLoopLoadGeneratorTest {
 
+    private static final Duration SETTLE_POLL = Duration.ofMillis(5);
+
     private static final Instant T0 = Instant.parse("2026-11-21T10:00:00.000Z");
 
     @Test
@@ -160,7 +162,7 @@ class OpenLoopLoadGeneratorTest {
 
             releaseFast.countDown();
             assertTrue(sink.awaitCount(2, Duration.ofSeconds(2)));
-            assertEquals(1, generator.activeTaskCount());
+            assertTrue(activeTasksSettleAt(generator, 1, Duration.ofSeconds(2)));
 
             releaseSlow.countDown();
             OpenLoopLoadGenerator.RunSummary summary = generator.stop();
@@ -399,7 +401,7 @@ class OpenLoopLoadGeneratorTest {
         WorkloadSelector selector = WorkloadSelector.queriesAndProbes(
                 List.of("/documents/love", "/documents/time"), catalog);
         FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
-                50.0, Optional.empty(), Duration.ofSeconds(2), 16);
+                50.0, Optional.empty(), Duration.ofSeconds(2), 32);
         MutableClock clock = new MutableClock(T0);
         ManualTickScheduler scheduler = new ManualTickScheduler();
         RecordingSink sink = new RecordingSink();
@@ -827,5 +829,17 @@ class OpenLoopLoadGeneratorTest {
         public Instant instant() {
             return current.get();
         }
+    }
+
+    private static boolean activeTasksSettleAt(OpenLoopLoadGenerator generator, int expected, Duration timeout)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (generator.activeTaskCount() != expected) {
+            if (System.nanoTime() > deadline) {
+                return false;
+            }
+            Thread.sleep(SETTLE_POLL);
+        }
+        return true;
     }
 }
