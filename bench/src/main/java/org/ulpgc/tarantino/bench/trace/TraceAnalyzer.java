@@ -22,6 +22,10 @@ import java.util.Optional;
  * {@link GatewayAccessEntry} instants are on their respective node clocks and are converted once via
  * {@link ClockAdjustment#toOperatorTime(String, Instant)}.</p>
  *
+ * <p>The events of a case are searched from its command until just before the next case's command, not only until its
+ * {@code window_end_at}: the gateways' {@code routing} lines and the first routed request may come after the script has
+ * closed the case.</p>
+ *
  * <p>Missing events, unresolvable worker endpoints, empty latency windows and ambiguous duplicate correlations are
  * surfaced explicitly through {@link MetricValue} and {@link Diagnostic} rather than converted to zero.</p>
  */
@@ -547,9 +551,6 @@ public final class TraceAnalyzer {
 
     private static Instant resolveSearchEnd(List<TraceCaseInput> orderedCases, int index) {
         TraceCaseInput current = orderedCases.get(index);
-        if (current.windowEndAt().isPresent()) {
-            return current.windowEndAt().get();
-        }
         for (int next = index + 1; next < orderedCases.size(); next++) {
             Instant nextCommand = orderedCases.get(next).commandAt();
             if (nextCommand.isAfter(current.commandAt())) {

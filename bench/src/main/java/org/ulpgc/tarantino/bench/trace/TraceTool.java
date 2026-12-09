@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.health.ConsulHealthClient;
 import org.ulpgc.tarantino.bench.health.HealthStatus;
 import org.ulpgc.tarantino.bench.health.HttpConsulHealthClient;
-import org.ulpgc.tarantino.bench.logs.RunNodes;
 import org.ulpgc.tarantino.bench.trace.TraceAnalyzer.AnalysisInput;
 import org.ulpgc.tarantino.bench.trace.TraceAnalyzer.TraceAnalysisResult;
 
@@ -35,7 +34,7 @@ import java.util.function.IntPredicate;
  *     <li>{@code bench trace rejoin <run dir>} records the second command of a role move, and {@code bench trace close
  *     <run dir>} the end of the case.</li>
  * </ul>
- * Then {@code bench trace <run dir>} puts the cases, the load of {@code n1}'s gateway, its {@code routing} lines,
+ * Then {@code bench trace <run dir> <local|grid>} puts the cases, the load of {@code n1}'s gateway, its {@code routing} lines,
  * {@code health.csv} and the {@code role} and {@code migration} lines of the workers on one timeline, and writes
  * {@code trace.csv}, {@code routing.csv} and its measures in {@code summary.csv}.
  */
@@ -46,11 +45,10 @@ public final class TraceTool {
     static final int WRONG_USAGE = 2;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TraceTool.class);
-    private static final String USAGE = "Usage: bench trace <run dir>"
+    private static final String USAGE = "Usage: bench trace <run dir> <local|grid>"
             + " | command <run dir> <join|leave|recover|role_move> <repetition> <true|false> <worker> <host:port>"
             + " | await <run dir> <health|ready|unready|critical> <timeout seconds> | rejoin <run dir> | close <run dir>";
     private static final String LOAD_GATEWAY = "n1";
-    private static final String DESIGN_VARIABLE = "TARANTINO_INDEX_DESIGN";
     private static final String CONSUL_VARIABLE = "TARANTINO_CONSUL";
     private static final String CRITICAL = "critical";
     private static final Duration CONSUL_PERIOD = Duration.ofMillis(200);
@@ -58,6 +56,8 @@ public final class TraceTool {
     private static final int COMMAND_ARGUMENTS = 7;
     private static final int AWAIT_ARGUMENTS = 4;
     private static final int MARK_ARGUMENTS = 2;
+    private static final int ANALYZE_ARGUMENTS = 2;
+    private static final List<String> DESIGNS = List.of("local", "grid");
 
     private TraceTool() {
     }
@@ -80,7 +80,7 @@ public final class TraceTool {
                 case "await" -> args.size() == AWAIT_ARGUMENTS ? await(args, clock, environment) : usage();
                 case "rejoin" -> args.size() == MARK_ARGUMENTS ? mark(args, TraceCaseLog.REJOIN_COMMAND_AT, clock) : usage();
                 case "close" -> args.size() == MARK_ARGUMENTS ? mark(args, TraceCaseLog.WINDOW_END_AT, clock) : usage();
-                default -> args.size() == 1 ? analyze(Path.of(args.getFirst())) : usage();
+                default -> args.size() == ANALYZE_ARGUMENTS ? analyze(Path.of(args.getFirst()), design(args.get(1))) : usage();
             };
         } catch (IllegalArgumentException wrongArgument) {
             LOGGER.error("{}: {}", USAGE, wrongArgument.getMessage());
@@ -159,7 +159,14 @@ public final class TraceTool {
         return DONE;
     }
 
-    static int analyze(Path runDirectory) throws IOException {
+    private static String design(String design) {
+        if (!DESIGNS.contains(design)) {
+            throw new IllegalArgumentException("the design is local or grid, not " + design);
+        }
+        return design;
+    }
+
+    static int analyze(Path runDirectory, String design) throws IOException {
         TraceRunLayout layout = TraceRunLayout.forRun(runDirectory);
         Optional<Path> load = layout.faultLoadCsv();
         if (load.isEmpty()) {
@@ -181,8 +188,6 @@ public final class TraceTool {
                 Optional.of(LOAD_GATEWAY)));
         result.diagnostics().forEach(diagnostic -> LOGGER.warn("Case {} {} of {}: {}", diagnostic.caseKind(),
                 diagnostic.repetition(), diagnostic.instance(), diagnostic.message()));
-        String design = RunNodes.of(runDirectory).processVariable(DESIGN_VARIABLE)
-                .orElseThrow(() -> new IllegalStateException("the manifest names no " + DESIGN_VARIABLE));
         new TraceReport(runDirectory, design).write(result, RoutingTimeline.of(gateways.routing(), clock));
         LOGGER.info("Traced {} cases of {}: {} events and {} migrations", result.caseAnalyses().size(), runDirectory,
                 result.events().size(), result.migrations().size());
