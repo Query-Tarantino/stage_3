@@ -53,7 +53,7 @@ class IndexingToolTest {
     }
 
     @Test
-    void measuresATrialOfAMirrorDeploymentWithoutTheNodesConfiguration(@TempDir Path runDirectory) throws IOException {
+    void readsAMirrorDeploymentWithoutTheNodesConfiguration(@TempDir Path runDirectory) throws IOException {
         write(runDirectory.resolve("logs").resolve(TRIAL).resolve("n1").resolve("worker.log"),
                 List.of(book(1, "DOWNLOADED", "INDEXING", "n1-w1", START)));
         Map<String, String> mirrorDeployment = Map.of("TARANTINO_CANDIDATES", "mirror", "TARANTINO_MONGO_URI", MONGO_URI);
