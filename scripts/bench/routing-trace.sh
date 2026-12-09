@@ -11,7 +11,6 @@ readonly PHASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}"
 readonly CASE_TIMEOUT_SECONDS=300
 readonly RUNS_DIR=benchmarks/runs
 readonly BENCH=cluster/bench.sh
-readonly CORPUS_SHA=workload/corpus.sha256
 readonly WORKER_PORT=7000
 readonly JOINING=n4
 readonly LEAVING=n3
@@ -60,7 +59,8 @@ print_plan() {
     echo "  recover: start-process.sh $LEAVING worker, as join"
     echo "  role_move: PUT /control/workers/$MOVING-w1/roles without query, until Consul no longer reports it passing, then with the three roles, until /ready/query answers 200"
     echo "  then kill-process.sh $JOINING worker back to $CONFIGURATION, recorded and not counted"
-    echo "End: the load stops, cluster/collect.sh, and bench trace writes trace.csv, routing.csv and its measures in summary.csv"
+    echo "Each join and recover closes once Consul reports the instance passing, each leave once it no longer does"
+    echo "End, whatever happened: the load stops, cluster/collect.sh, bench manifest finish, and bench trace writes trace.csv, routing.csv and its measures in summary.csv"
 }
 
 require_inputs() {
@@ -69,7 +69,7 @@ require_inputs() {
         [[ -x $script ]] || fail "$script is missing or not executable"
     done
     [[ -f $INVENTORY ]] || fail "$INVENTORY is missing: start a session first"
-    cluster/sync-mirror.sh --check < /dev/null || fail "the mirror of some node does not match $CORPUS_SHA"
+    cluster/sync-mirror.sh --check < /dev/null || fail "the mirror of some node does not match $CORPUS_CHECKSUMS"
 }
 
 endpoint_of() {
@@ -78,14 +78,15 @@ endpoint_of() {
 
 wait_ready() {
     "$BENCH" ready "$TARANTINO_OPERATIONAL_URL" "$PHASE_TIMEOUT_SECONDS" < /dev/null \
-        || echo "Not every instance was ready within $PHASE_TIMEOUT_SECONDS s at $(instant)"
+        || fail "not every instance was ready within $PHASE_TIMEOUT_SECONDS s, so the next case cannot start"
 }
 
 open_case() {
     local kind=$1 repetition=$2 counted=$3 node=$4
     wait_ready
     echo "Case $kind of $node-w1, repetition $repetition, at $(instant)"
-    "$BENCH" trace command "$run_dir" "$kind" "$repetition" "$counted" "$node-w1" "$(endpoint_of "$node")" < /dev/null
+    "$BENCH" trace command "$run_dir" "$kind" "$repetition" "$counted" "$node-w1" "$(endpoint_of "$node")" < /dev/null \
+        || fail "bench trace could not open the case"
 }
 
 await_instance() {
@@ -93,24 +94,25 @@ await_instance() {
 }
 
 close_case() {
-    wait_ready
-    "$BENCH" trace close "$run_dir" < /dev/null
+    "$BENCH" trace close "$run_dir" < /dev/null || fail "bench trace could not close the case"
 }
 
 join_case() {
     local kind=$1 repetition=$2 node=$3
     open_case "$kind" "$repetition" true "$node"
-    scripts/chaos/start-process.sh "$node" worker < /dev/null
+    scripts/chaos/start-process.sh "$node" worker < /dev/null || fail "start-process.sh $node worker failed"
     await_instance health
     await_instance ready
+    await_instance passing
     close_case
 }
 
 leave_case() {
     local repetition=$1 counted=$2 node=$3
     open_case leave "$repetition" "$counted" "$node"
-    scripts/chaos/kill-process.sh "$node" worker < /dev/null
+    scripts/chaos/kill-process.sh "$node" worker < /dev/null || fail "kill-process.sh $node worker failed"
     await_instance unready
+    await_instance critical
     close_case
 }
 
@@ -122,11 +124,12 @@ put_roles() {
 role_move_case() {
     local repetition=$1
     open_case role_move "$repetition" true "$MOVING"
-    put_roles "$MOVING-w1" "$ROLES_WITHOUT_QUERY"
+    put_roles "$MOVING-w1" "$ROLES_WITHOUT_QUERY" || fail "the roles of $MOVING-w1 could not be changed"
     await_instance critical
-    "$BENCH" trace rejoin "$run_dir" < /dev/null
-    put_roles "$MOVING-w1" "$ROLES_ALL"
+    "$BENCH" trace rejoin "$run_dir" < /dev/null || fail "bench trace could not record the second command"
+    put_roles "$MOVING-w1" "$ROLES_ALL" || fail "the roles of $MOVING-w1 could not be given back"
     await_instance ready
+    await_instance passing
     close_case
 }
 
@@ -157,13 +160,19 @@ stop_load() {
 measure() {
     local design=$1 run_id outcome=0
     require_inputs
-    export_lab_defaults
     run_id=$("$BENCH" manifest start "$RUNS_DIR" "routing-trace-$design" 0 -- "$0" "$design" < /dev/null | tr -d '\r' | tail -n 1) \
         || fail "bench manifest start failed"
     run_dir=$RUNS_DIR/$run_id
     trace_run "$design" 2>&1 | tee -a "$run_dir/log.txt" || outcome=1
-    "$BENCH" manifest finish "$run_dir" < /dev/null || echo "bench manifest finish failed" >&2
+    finish_run "$design" 2>&1 | tee -a "$run_dir/log.txt" || outcome=1
     return "$outcome"
+}
+
+finish_run() {
+    echo "End at $(instant): the logs are collected, the run closed, and bench trace puts it on one timeline"
+    cluster/collect.sh "$run_dir" < /dev/null || echo "collect.sh did not copy every log"
+    "$BENCH" manifest finish "$run_dir" < /dev/null || echo "bench manifest finish failed"
+    "$BENCH" trace "$run_dir" "$1" < /dev/null
 }
 
 trace_run() {
@@ -173,7 +182,8 @@ trace_run() {
     echo "Deploy at $(instant): design $design at $CONFIGURATION"
     cluster/teardown.sh < /dev/null || fail "teardown failed"
     TARANTINO_CANDIDATES=mirror cluster/deploy.sh "$design" "$CONFIGURATION" < /dev/null || fail "deploy failed"
-    "$BENCH" wait PUBLISHED "$(grep -c '[0-9]' "$CORPUS_SHA")" "$PHASE_TIMEOUT_SECONDS" < /dev/null \
+    export_lab_defaults
+    "$BENCH" wait PUBLISHED "$(corpus_books)" "$PHASE_TIMEOUT_SECONDS" < /dev/null \
         || fail "the corpus was not published within $PHASE_TIMEOUT_SECONDS s"
     start_load
     for (( repetition = 1; repetition <= REPETITIONS; repetition++ )); do
@@ -183,10 +193,8 @@ trace_run() {
         role_move_case "$repetition"
         leave_case "$repetition" false "$JOINING"
     done
-    echo "End at $(instant): the load stops and the logs are collected"
+    echo "Cases done at $(instant): the load stops"
     stop_load
-    cluster/collect.sh "$run_dir" < /dev/null || echo "collect.sh did not copy every log"
-    "$BENCH" trace "$run_dir" < /dev/null
 }
 
 main() {
