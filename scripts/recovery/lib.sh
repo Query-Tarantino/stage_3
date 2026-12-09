@@ -70,7 +70,21 @@ start_stack_with_one_armed_worker() {
     local point=$1
     "${COMPOSE[@]}" --profile "$EVERY_PROFILE" down -v
     TARANTINO_CRASH_AT=$point "${COMPOSE[@]}" up -d --build --scale worker=1 --scale "control=$CONTROLS"
+    await_armed_worker "$(first_worker)"
     start_missing_workers
+}
+
+await_armed_worker() {
+    local armed=$1 deadline=$((SECONDS + CRASH_EXIT_TIMEOUT_SECONDS)) health
+    while (( SECONDS < deadline )); do
+        health=$(container_field "$armed" '{{.State.Health.Status}} {{.State.Status}}')
+        if [[ $health == healthy* || $health == *exited ]]; then
+            return
+        fi
+        sleep 1
+    done
+    echo "The armed worker was neither healthy nor stopped within $CRASH_EXIT_TIMEOUT_SECONDS s" >&2
+    return 1
 }
 
 start_missing_workers() {
