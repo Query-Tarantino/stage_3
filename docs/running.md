@@ -11,8 +11,8 @@ curl 'http://localhost:8080/books/1342'
 curl 'http://localhost:8080/search/filters'
 curl 'http://localhost:8081/control/workers'                                 # the three workers and their roles
 curl 'http://localhost:8081/index/status'                                    # design, generation and index version
-java -jar checks/target/checks-1.0-SNAPSHOT.jar                              # the functional checks
-java -jar checks/target/checks-1.0-SNAPSHOT.jar equivalence workload/expected/sample-queries.json
+docker compose -f docker-compose.dev.yml run --rm checks                    # the functional checks, inside the Compose network
+docker compose -f docker-compose.dev.yml run --rm checks equivalence workload/expected/sample-queries.json
 docker compose -f docker-compose.dev.yml down -v                             # stop and delete the data
 ```
 
@@ -26,7 +26,7 @@ TARANTINO_INDEX_DESIGN=grid docker compose -f docker-compose.dev.yml up -d --bui
 
 | Setting | How |
 | --- | --- |
-| Entry ports | The gateway publishes 8080, the public search API, and 8081, operations, on `127.0.0.1`; on the lab they are 80 and 8081 |
+| Entry ports | The gateway publishes 8080, the public search API, and 8081, operations, on `127.0.0.1`; on the lab they are `TARANTINO_PUBLIC_PORT` and 8081. Building it needs BuildKit, as Docker Desktop and the CI runner have, because of its `Dockerfile.dockerignore` |
 | Worker and `control` ports | 7000 and 7004 inside the Compose network, with `/health`, `/ready/query` and `/internal/`: `docker compose -f docker-compose.dev.yml exec worker curl -s localhost:7000/ready/query` |
 | Workers | `--scale worker=3`; each gets its own datalake volume and uses its hostname as its node |
 | Roles | `TARANTINO_ROLES` for the first assignment; afterwards `PUT /control/workers/{worker_id}/roles` |
