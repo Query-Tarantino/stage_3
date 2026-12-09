@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPOutputStream;
 
@@ -77,6 +78,28 @@ class TraceToolTest {
     }
 
     @Test
+    void waitsUntilConsulNoLongerReportsTheInstancePassing(@TempDir Path runDirectory) throws IOException {
+        AtomicInteger polls = new AtomicInteger();
+        HttpServer consul = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        consul.createContext("/v1/health/service/tarantino-query", exchange -> {
+            byte[] body = consulAnswer(polls.incrementAndGet() < 3 ? "passing" : "critical").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        consul.start();
+        try {
+            TraceTool.run(List.of("command", runDirectory.toString(), "role_move", "1", "true", "n2-w1", "10.0.0.12:7000"), Clock.systemUTC());
+
+            assertEquals(TraceTool.DONE, TraceTool.run(List.of("await", runDirectory.toString(), "critical", "5"), Clock.systemUTC(),
+                    Map.of("TARANTINO_CONSUL", "http://127.0.0.1:" + consul.getAddress().getPort())));
+        } finally {
+            consul.stop(0);
+        }
+        assertEquals(3, polls.get());
+    }
+
+    @Test
     void refusesAnUnknownCaseOrAMissingArgument(@TempDir Path runDirectory) {
         String run = runDirectory.toString();
 
@@ -84,6 +107,14 @@ class TraceToolTest {
         assertEquals(TraceTool.WRONG_USAGE, TraceTool.run(List.of("command", run, "join", "0", "true", "n4-w1", NEW_INSTANCE), Clock.systemUTC()));
         assertEquals(TraceTool.WRONG_USAGE, TraceTool.run(List.of("await", run, "ready"), Clock.systemUTC()));
         assertEquals(TraceTool.FAILED, TraceTool.run(List.of("close", run), Clock.systemUTC()));
+    }
+
+    private static String consulAnswer(String status) {
+        return """
+                [{"Node": {"Node": "n2"},
+                  "Service": {"ID": "n2-w1-query", "Address": "10.0.0.12", "Port": 7000, "Meta": {"worker_id": "n2-w1"}},
+                  "Checks": [{"CheckID": "service:n2-w1-query", "ServiceID": "n2-w1-query", "Status": "%s"}]}]
+                """.formatted(status);
     }
 
     private static void writeRun(Path runDirectory) throws IOException {

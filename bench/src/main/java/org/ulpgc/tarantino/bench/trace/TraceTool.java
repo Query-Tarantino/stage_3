@@ -2,6 +2,9 @@ package org.ulpgc.tarantino.bench.trace;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.health.ConsulHealthClient;
+import org.ulpgc.tarantino.bench.health.HealthStatus;
+import org.ulpgc.tarantino.bench.health.HttpConsulHealthClient;
 import org.ulpgc.tarantino.bench.logs.RunNodes;
 import org.ulpgc.tarantino.bench.trace.TraceAnalyzer.AnalysisInput;
 import org.ulpgc.tarantino.bench.trace.TraceAnalyzer.TraceAnalysisResult;
@@ -15,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.IntPredicate;
 
@@ -24,9 +28,10 @@ import java.util.function.IntPredicate;
  * <ul>
  *     <li>{@code bench trace command <run dir> <join|leave|recover|role_move> <repetition> <true|false> <worker> <host:port>}
  *     opens a case just before its command, with whether it counts;</li>
- *     <li>{@code bench trace await <run dir> <health|ready|unready> <timeout seconds>} waits until the instance of the
- *     last case answers {@code /health} or {@code /ready/query} with {@code 200}, and records that instant, or until
- *     {@code /ready/query} no longer does;</li>
+ *     <li>{@code bench trace await <run dir> <health|ready|unready|critical> <timeout seconds>} waits until the
+ *     instance of the last case answers {@code /health} or {@code /ready/query} with {@code 200}, and records that
+ *     instant; until {@code /ready/query} no longer does; or until Consul at {@code TARANTINO_CONSUL} no longer reports
+ *     it passing, so that the gateways take it out of {@code query_ready};</li>
  *     <li>{@code bench trace rejoin <run dir>} records the second command of a role move, and {@code bench trace close
  *     <run dir>} the end of the case.</li>
  * </ul>
@@ -43,9 +48,12 @@ public final class TraceTool {
     private static final Logger LOGGER = LoggerFactory.getLogger(TraceTool.class);
     private static final String USAGE = "Usage: bench trace <run dir>"
             + " | command <run dir> <join|leave|recover|role_move> <repetition> <true|false> <worker> <host:port>"
-            + " | await <run dir> <health|ready|unready> <timeout seconds> | rejoin <run dir> | close <run dir>";
+            + " | await <run dir> <health|ready|unready|critical> <timeout seconds> | rejoin <run dir> | close <run dir>";
     private static final String LOAD_GATEWAY = "n1";
     private static final String DESIGN_VARIABLE = "TARANTINO_INDEX_DESIGN";
+    private static final String CONSUL_VARIABLE = "TARANTINO_CONSUL";
+    private static final String CRITICAL = "critical";
+    private static final Duration CONSUL_PERIOD = Duration.ofMillis(200);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(1);
     private static final int COMMAND_ARGUMENTS = 7;
     private static final int AWAIT_ARGUMENTS = 4;
@@ -55,17 +63,21 @@ public final class TraceTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, Clock.systemUTC());
+        return run(args, Clock.systemUTC(), System.getenv());
     }
 
     static int run(List<String> args, Clock clock) {
+        return run(args, clock, System.getenv());
+    }
+
+    static int run(List<String> args, Clock clock, Map<String, String> environment) {
         if (args.isEmpty()) {
             return usage();
         }
         try {
             return switch (args.getFirst()) {
                 case "command" -> args.size() == COMMAND_ARGUMENTS ? command(args, clock) : usage();
-                case "await" -> args.size() == AWAIT_ARGUMENTS ? await(args, clock) : usage();
+                case "await" -> args.size() == AWAIT_ARGUMENTS ? await(args, clock, environment) : usage();
                 case "rejoin" -> args.size() == MARK_ARGUMENTS ? mark(args, TraceCaseLog.REJOIN_COMMAND_AT, clock) : usage();
                 case "close" -> args.size() == MARK_ARGUMENTS ? mark(args, TraceCaseLog.WINDOW_END_AT, clock) : usage();
                 default -> args.size() == 1 ? analyze(Path.of(args.getFirst())) : usage();
@@ -93,10 +105,14 @@ public final class TraceTool {
         return DONE;
     }
 
-    private static int await(List<String> args, Clock clock) throws IOException, InterruptedException {
+    private static int await(List<String> args, Clock clock, Map<String, String> environment) throws IOException, InterruptedException {
         TraceCaseLog log = new TraceCaseLog(Path.of(args.get(1)), clock);
-        String endpoint = log.lastEndpoint().orElseThrow(() -> new IllegalStateException("no case to wait for"));
         Duration timeout = Duration.ofSeconds(Long.parseLong(args.get(3)));
+        if (args.get(2).equals(CRITICAL)) {
+            return awaitOutOfConsul(log.lastField(TraceCaseLog.INSTANCE).orElseThrow(() -> new IllegalStateException("no case to wait for")),
+                    timeout, clock, environment);
+        }
+        String endpoint = log.lastField(TraceCaseLog.ENDPOINT).orElseThrow(() -> new IllegalStateException("no case to wait for"));
         Awaited awaited = Awaited.of(args.get(2));
         Optional<Instant> at;
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build()) {
@@ -110,6 +126,32 @@ public final class TraceTool {
             log.mark(awaited.field().get(), at.get());
         }
         return DONE;
+    }
+
+    private static int awaitOutOfConsul(String worker, Duration timeout, Clock clock, Map<String, String> environment)
+            throws InterruptedException {
+        String consul = Optional.ofNullable(environment.get(CONSUL_VARIABLE))
+                .orElseThrow(() -> new IllegalStateException(CONSUL_VARIABLE + " is not set"));
+        Instant deadline = clock.instant().plus(timeout);
+        try (ConsulHealthClient health = new HttpConsulHealthClient(consul)) {
+            while (!clock.instant().isAfter(deadline)) {
+                if (!passes(health, worker)) {
+                    return DONE;
+                }
+                Thread.sleep(CONSUL_PERIOD);
+            }
+        }
+        LOGGER.warn("Consul still reports {} passing after {}", worker, timeout);
+        return FAILED;
+    }
+
+    private static boolean passes(ConsulHealthClient health, String worker) throws InterruptedException {
+        try {
+            return health.fetch().stream().anyMatch(instance -> instance.workerId().equals(worker)
+                    && instance.aggregateStatus() == HealthStatus.PASSING);
+        } catch (ConsulHealthClient.ConsulQueryException unanswered) {
+            return true;
+        }
     }
 
     private static int mark(List<String> args, String field, Clock clock) throws IOException {

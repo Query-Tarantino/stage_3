@@ -25,6 +25,8 @@ final class TraceCaseLog {
     static final String READY_OK_AT = TraceCasesReader.FIELD_READY_OK_AT;
     static final String REJOIN_COMMAND_AT = TraceCasesReader.FIELD_REJOIN_COMMAND_AT;
     static final String WINDOW_END_AT = TraceCasesReader.FIELD_WINDOW_END_AT;
+    static final String ENDPOINT = TraceCasesReader.FIELD_ENDPOINT;
+    static final String INSTANCE = TraceCasesReader.FIELD_INSTANCE;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String TEMPORARY_SUFFIX = ".tmp";
@@ -62,12 +64,12 @@ final class TraceCaseLog {
         mark(field, clock.instant());
     }
 
-    /** The {@code host:port} of the instance of the last case. */
-    Optional<String> lastEndpoint() throws IOException {
+    /** {@code field} of the last case, such as its {@link #INSTANCE} or its {@link #ENDPOINT}. */
+    Optional<String> lastField(String field) throws IOException {
         if (!Files.isRegularFile(file)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(lastCase(document()).get(TraceCasesReader.FIELD_ENDPOINT)).map(JsonNode::asText);
+        return Optional.ofNullable(lastCase(document()).get(field)).map(JsonNode::asText);
     }
 
     private ObjectNode document() throws IOException {
