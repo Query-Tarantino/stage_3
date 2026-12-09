@@ -54,7 +54,12 @@ require_design() {
 
 recovery_run() {
     trap close_run EXIT
+    build_bench
     "$@"
+}
+
+build_bench() {
+    "${COMPOSE[@]}" build bench
 }
 
 seed_mirror() {
