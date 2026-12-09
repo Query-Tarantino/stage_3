@@ -11,7 +11,7 @@ Rules for every section, as in Stage 2:
 
 ## Runs that are not official
 
-Every run under `benchmarks/runs/` is from the lab, but these are not official and no figure of this file comes from them:
+These runs are from the lab but not official, and no figure of this file comes from them:
 
 - `20261209-133209-lab-network-617bc7c`, session `20261209-132724`: its manifest has `git.clean: false`: the tree had changes, most likely `cluster/resources.env`, which `session.sh start` wrote because it was not yet in the repository. Its network figures describe the lab of that day and stay as such.
 - `20261209-140556-campaign-617bc7c`, same session: block `comparison` stopped by hand during its first step, so its manifest has `end: null`. The run `20261209-140703-design-comparison-617bc7c` that its `runs.txt` and `log.txt` name is not in the repository: it was interrupted, and its gateway logs and load files were over GitHub's 100 MB limit. Its `log.txt` keeps the durations of the three trials that finished.
