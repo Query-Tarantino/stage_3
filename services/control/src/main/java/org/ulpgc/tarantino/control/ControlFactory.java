@@ -12,6 +12,7 @@ import org.ulpgc.tarantino.control.adapters.LocalMirror;
 import org.ulpgc.tarantino.control.adapters.broker.BrokerQueueSizes;
 import org.ulpgc.tarantino.control.adapters.broker.BrokerTaskQueue;
 import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
+import org.ulpgc.tarantino.control.adapters.grid.HazelcastGenerationMaps;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.HttpDocumentReplicator;
 import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
@@ -44,6 +45,7 @@ import org.ulpgc.tarantino.control.commands.ResolveIndexingBooksCommand;
 import org.ulpgc.tarantino.control.commands.SeedCommand;
 import org.ulpgc.tarantino.control.commands.SwitchGenerationCommand;
 import org.ulpgc.tarantino.control.ports.DownloadQueue;
+import org.ulpgc.tarantino.control.ports.GenerationMaps;
 import org.ulpgc.tarantino.control.ports.IndexQueue;
 import org.ulpgc.tarantino.control.ports.LeaderLease;
 import org.ulpgc.tarantino.control.ports.NodeWorkers;
@@ -176,7 +178,12 @@ public final class ControlFactory {
     }
 
     private static DropOldGenerationsCommand dropOldGenerations(TarantinoConfig config, Connections connections) {
-        return new DropOldGenerationsCommand(new MongoOldGenerations(connections.database(), config.gc()));
+        return new DropOldGenerationsCommand(new MongoOldGenerations(connections.database(), config.gc()),
+                generationMaps(config, connections));
+    }
+
+    private static GenerationMaps generationMaps(TarantinoConfig config, Connections connections) {
+        return config.indexDesign() == IndexDesign.GRID ? new HazelcastGenerationMaps(connections.hazelcast()) : GenerationMaps.NONE;
     }
 
     private static TransitionLog transitionLog(TarantinoConfig config) {
