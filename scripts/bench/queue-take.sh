@@ -53,7 +53,7 @@ run_rows() {
     for (( repetition = 1; repetition <= RUNS_PER_ROW; repetition++ )); do
         for row in "${ROWS[@]}"; do
             opened=$(TARANTINO_QUEUE_TAKE=$take TARANTINO_INDEX_DESIGN=local "scripts/recovery/$row.sh" < /dev/null \
-                | tee /dev/stderr | sed -n 's/^Opened run \([^ ]*\) .*/\1/p') || failures=$((failures + 1))
+                | tee >(cat >&2) | sed -n 's/^Opened run \([^ ]*\) .*/\1/p') || failures=$((failures + 1))
             if [[ -n $opened ]]; then
                 run_dirs+=("$RUNS_DIR/$opened")
             fi
