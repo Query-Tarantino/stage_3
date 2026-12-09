@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.bench.usage;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.bench.record.NodeHostSample;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.bench.fault.FaultRun;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
@@ -28,7 +29,6 @@ class UsageToolTest {
     private static final Instant RESTORED_AT = START.plusSeconds(20);
     private static final String TRIAL = "design-grid-config-W2-rep-1";
     private static final long MIB = 1 << 20;
-    private static final String HOST_HEADER = "instant,cpu_percent,memory_used_bytes,received_bytes,sent_bytes";
     private static final String STATS_HEADER = "instant,container,cpu_percent,memory_bytes";
     private static final String FAULT_LOAD_HEADER = "sequence,scheduled_at,started_at,completed_at,path,kind,status,"
             + "latency_us,request_id,worker,node,index_version,error_kind,probe";
@@ -87,6 +87,16 @@ class UsageToolTest {
     }
 
     @Test
+    void refusesAFaultRunWhoseFaultWasNotRestored(@TempDir Path run) throws IOException {
+        Files.writeString(run.resolve(FaultRun.FILE_NAME), TarantinoJson.write(new FaultRun("F1-one-node", "grid", "W4",
+                List.of("n3"), "stop", true, FAILED_AT, null, null)));
+        writeHost(run, "n1", second -> 50.0);
+
+        assertEquals(UsageTool.FAILED, UsageTool.run(List.of(run.toString())));
+        assertFalse(Files.exists(run.resolve(SummaryStats.FILE_NAME)));
+    }
+
+    @Test
     void addsNothingWithoutRecordedNodesAndRefusesAWrongTrial(@TempDir Path run) throws IOException {
         Files.writeString(run.resolve(FaultRun.FILE_NAME), TarantinoJson.write(new FaultRun("F1-one-node", "local", "W4",
                 List.of("n3"), "stop", true, FAILED_AT, RESTORED_AT, null)));
@@ -103,7 +113,7 @@ class UsageToolTest {
         Path csv = Files.createDirectories(run.resolve("nodes").resolve(node)).resolve("host.csv");
         Files.write(csv, IntStream.rangeClosed(0, 30).mapToObj(second -> START.plusSeconds(second) + "," + cpu.applyAsDouble(second)
                 + "," + (100 + second) * MIB + "," + second * MIB + "," + 2L * second * MIB).toList());
-        Files.writeString(csv, HOST_HEADER + System.lineSeparator() + Files.readString(csv));
+        Files.writeString(csv, NodeHostSample.CSV_HEADER + System.lineSeparator() + Files.readString(csv));
     }
 
     private static void writeStats(Path run, String node) throws IOException {

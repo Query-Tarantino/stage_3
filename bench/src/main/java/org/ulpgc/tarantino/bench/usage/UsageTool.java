@@ -28,6 +28,9 @@ public final class UsageTool {
     static final int WRONG_USAGE = 2;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UsageTool.class);
+    private static final String LABEL_SEPARATOR = ",";
+    private static final String NODE = ",node=";
+    private static final String PROCESS = ",process=";
     private static final int TRIAL_ARGUMENTS = 2;
 
     private record Scope(String configuration, List<UsageWindow> windows) {
@@ -58,6 +61,9 @@ public final class UsageTool {
 
     private static Scope fault(Path runDirectory) {
         FaultRun fault = FaultRun.read(runDirectory);
+        if (fault.failedAt() == null || fault.restoredAt() == null) {
+            throw new IllegalStateException(FaultRun.FILE_NAME + " has no failed_at or restored_at");
+        }
         return new Scope(fault.summaryConfiguration(), UsageWindows.ofFault(runDirectory, fault));
     }
 
@@ -77,14 +83,14 @@ public final class UsageTool {
     }
 
     private static long addNode(Path summary, Scope scope, UsageWindow window, NodeSamples node) {
-        String configuration = scope.configuration() + "," + window.label() + ",node=" + node.node();
+        String configuration = scope.configuration() + LABEL_SEPARATOR + window.label() + NODE + node.node();
         List<Figure> nodeFigures = UsageFigures.ofNode(node.host(), window);
         if (nodeFigures.isEmpty()) {
             LOGGER.warn("Node {} has no host sample in {}", node.node(), window.label());
         }
         Map<String, List<Figure>> processes = UsageFigures.ofProcesses(node.processes(), window);
         append(summary, configuration, nodeFigures);
-        processes.forEach((process, figures) -> append(summary, configuration + ",process=" + process, figures));
+        processes.forEach((process, figures) -> append(summary, configuration + PROCESS + process, figures));
         return nodeFigures.size() + processes.values().stream().mapToLong(List::size).sum();
     }
 

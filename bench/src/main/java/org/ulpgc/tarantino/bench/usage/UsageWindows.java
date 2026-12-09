@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
@@ -92,17 +93,14 @@ final class UsageWindows {
             return Optional.empty();
         }
         try {
-            List<Instant> sent = sendInstants(file);
-            return sent.stream().min(Comparator.naturalOrder())
-                    .flatMap(first -> sent.stream().max(Comparator.naturalOrder())
-                            .map(last -> new UsageWindow(CLIENTS + name.group(2), first, last)));
+            return sendWindow(file, CLIENTS + name.group(2));
         } catch (RuntimeException e) {
             LOGGER.warn("Skipped {}, which cannot be read whole: {}", file, e.getMessage());
             return Optional.empty();
         }
     }
 
-    private static List<Instant> sendInstants(Path loadFile) {
+    private static Optional<UsageWindow> sendWindow(Path loadFile, String label) {
         try (BufferedReader rows = new BufferedReader(new InputStreamReader(
                 new GZIPInputStream(Files.newInputStream(loadFile)), StandardCharsets.UTF_8))) {
             String header = rows.readLine();
@@ -110,7 +108,10 @@ final class UsageWindows {
                 throw new IllegalStateException(loadFile + " does not start with the column " + INSTANT_COLUMN);
             }
             return rows.lines().filter(row -> !row.isBlank())
-                    .map(row -> Instant.parse(row.substring(0, row.indexOf(SEPARATOR)))).toList();
+                    .map(row -> Instant.parse(row.substring(0, row.indexOf(SEPARATOR))))
+                    .collect(Collectors.teeing(Collectors.minBy(Comparator.<Instant>naturalOrder()),
+                            Collectors.maxBy(Comparator.<Instant>naturalOrder()),
+                            (first, last) -> first.flatMap(start -> last.map(end -> new UsageWindow(label, start, end)))));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
