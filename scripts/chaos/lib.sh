@@ -23,25 +23,26 @@ fail_usage() {
 }
 
 print_scenario_row() {
-    echo "Scenario: $SCENARIO at $CONFIGURATION; stops ${STOPPED_NODES[*]} at the same instant, failure kind $FAILURE_KIND; they host $HOSTED; within the declared tolerance: $WITHIN_TOLERANCE; runs per design: $RUNS_PER_DESIGN"
+    local stopped="${STOPPED_NODES[*]}"
+    [[ $FAILURE_KIND == process ]] && stopped="the $STOPPED_PROCESS process of ${STOPPED_NODES[*]}"
+    echo "Scenario: $SCENARIO at $CONFIGURATION; stops $stopped at the same instant, failure kind $FAILURE_KIND; they host $HOSTED; within the declared tolerance: $WITHIN_TOLERANCE; runs per design: $RUNS_PER_DESIGN"
 }
 
 fault_commands() {
     local node verb=$1
     for node in "${STOPPED_NODES[@]}"; do
-        printf 'scripts/chaos/%s-node.sh %s; ' "$verb" "$node"
+        if [[ $FAILURE_KIND == process ]]; then
+            printf 'scripts/chaos/%s-process.sh %s %s; ' "$verb" "$node" "$STOPPED_PROCESS"
+        else
+            printf 'scripts/chaos/%s-node.sh %s; ' "$verb" "$node"
+        fi
     done
 }
 
 print_steps() {
     local design=$1 fault restore
-    if [[ $FAILURE_KIND == pause ]]; then
-        fault=$(fault_commands pause)
-        restore=$(fault_commands resume)
-    else
-        fault=$(fault_commands kill)
-        restore=$(fault_commands restore)
-    fi
+    fault=$(fault_commands "$(fault_verb)")
+    restore=$(fault_commands "$(restore_verb)")
     echo "Step 1: cluster/teardown.sh, cluster/deploy.sh $design $CONFIGURATION with TARANTINO_CANDIDATES=tranche1_ids.txt; wait for the 2,000 books PUBLISHED and every alive worker with the role query ready on one index version; checks equivalence workload/expected/tranche1-queries.json and bench integrity, or the run stops and does not count"
     echo "Step 2: bench fault-load, TARANTINO_FAULT_RATE requests per second in an open loop to the gateway of n1, one in five a probe of workload/expected/probes.json"
     echo "Step 3: POST /ingest/{book_id} for the 800 books of workload/tranche2_ids.txt; once 200 are PUBLISHED, bench held into held.json, then failed_at and ${fault%; }"
@@ -68,7 +69,11 @@ open_run() {
 on_every_stopped_node() {
     local verb=$1 node pids=()
     for node in "${STOPPED_NODES[@]}"; do
-        "scripts/chaos/$verb-node.sh" "$node" &
+        if [[ $FAILURE_KIND == process ]]; then
+            "scripts/chaos/$verb-process.sh" "$node" "$STOPPED_PROCESS" &
+        else
+            "scripts/chaos/$verb-node.sh" "$node" &
+        fi
         pids+=("$!")
     done
     wait "${pids[@]}"
@@ -79,7 +84,11 @@ fault_verb() {
 }
 
 restore_verb() {
-    [[ $FAILURE_KIND == pause ]] && echo resume || echo restore
+    case $FAILURE_KIND in
+        pause) echo resume ;;
+        process) echo start ;;
+        *) echo restore ;;
+    esac
 }
 
 stop_in_order() {
