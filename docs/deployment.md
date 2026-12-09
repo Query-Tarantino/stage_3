@@ -48,6 +48,23 @@ Every SSH connection goes as `TARANTINO_SSH_USER` if it is set, else as the one 
 export TARANTINO_SSH_USER=<the account on the nodes>
 ```
 
+`ssh-copy-id` needs the account's password, and SSH refuses an empty one. Where the lab account has none, as in S6, put the operator machine's key on every node by hand before `session.sh start`. On the operator machine, which serves only the public key:
+
+```bash
+mkdir -p ~/key && cat ~/.ssh/id_*.pub > ~/key/key.pub   # ssh-keygen -t ed25519 first if there is none
+cd ~/key && python3 -m http.server 8000                 # Ctrl+C once every node has it
+```
+
+On every node, at its keyboard:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+curl -fsS http://<address of the operator machine>:8000/key.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+Then `ssh <address of the node> true` on the operator machine answers without a password, and `session.sh start` installs no key.
+
 ## Starting a session
 
 On the operator machine, with a commit of `dev` whose images CI has pushed to Docker Hub:
@@ -145,6 +162,7 @@ The resource samples are not collected afterwards: `bench record` streams them f
 | Symptom | Look at |
 | --- | --- |
 | `session.sh start` asks for a password on every command | The key was not installed: run it again and type the password when `ssh-copy-id` asks |
+| `ssh-copy-id` says `Permission denied` to an account without a password | SSH refuses an empty password: put the key on the nodes by hand, as above |
 | A pull fails with `toomanyrequests` | Docker Hub's limit for the lab's address: `docker login` with the team's read-only token, then start again |
 | `session.sh start` refuses a computer | Its model, RAM or free disk differ from `n1`'s: use another free computer |
 | `session.sh start` says a node shares its home with another computer | The lab mounts the same home on several computers (NFS?): each node needs its own `~/tarantino`, so use computers that do not share it |
