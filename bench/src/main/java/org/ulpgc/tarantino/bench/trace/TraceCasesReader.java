@@ -33,17 +33,17 @@ public final class TraceCasesReader {
 
     public static final String FILE_NAME = "trace-cases.json";
 
-    private static final String FIELD_CASES = "cases";
-    private static final String FIELD_KIND = "kind";
-    private static final String FIELD_REPETITION = "repetition";
-    private static final String FIELD_COUNTED = "counted";
-    private static final String FIELD_INSTANCE = "instance";
-    private static final String FIELD_ENDPOINT = "endpoint";
-    private static final String FIELD_COMMAND_AT = "command_at";
-    private static final String FIELD_HEALTH_OK_AT = "health_ok_at";
-    private static final String FIELD_READY_OK_AT = "ready_ok_at";
-    private static final String FIELD_REJOIN_COMMAND_AT = "rejoin_command_at";
-    private static final String FIELD_WINDOW_END_AT = "window_end_at";
+    static final String FIELD_CASES = "cases";
+    static final String FIELD_KIND = "kind";
+    static final String FIELD_REPETITION = "repetition";
+    static final String FIELD_COUNTED = "counted";
+    static final String FIELD_INSTANCE = "instance";
+    static final String FIELD_ENDPOINT = "endpoint";
+    static final String FIELD_COMMAND_AT = "command_at";
+    static final String FIELD_HEALTH_OK_AT = "health_ok_at";
+    static final String FIELD_READY_OK_AT = "ready_ok_at";
+    static final String FIELD_REJOIN_COMMAND_AT = "rejoin_command_at";
+    static final String FIELD_WINDOW_END_AT = "window_end_at";
 
     private static final char UTF8_BOM = '\uFEFF';
     private static final int MIN_PORT = 1;
