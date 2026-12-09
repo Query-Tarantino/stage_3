@@ -17,7 +17,8 @@ import java.util.UUID;
 /**
  * The cases of a routing trace as {@code routing-trace.sh} runs them (SPEC §12.4), in the run's
  * {@code trace-cases.json}: each command opens a case with its instant on the operator machine's clock, and the
- * instants after it go to the last case. The file is replaced whole on every change, so a reader never sees half of it.
+ * instants after it go to the last case, {@code window_end_at} among them: where the script ended the case, which no
+ * measure uses (see {@link TraceTool}). The file is replaced whole on every change, so a reader never sees half of it.
  */
 final class TraceCaseLog {
 

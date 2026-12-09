@@ -32,7 +32,9 @@ import java.util.function.IntPredicate;
  *     instant; until {@code /ready/query} no longer does; or until Consul at {@code TARANTINO_CONSUL} reports it
  *     passing, or no longer does, which is when the gateways put it in {@code query_ready} or take it out;</li>
  *     <li>{@code bench trace rejoin <run dir>} records the second command of a role move, and {@code bench trace close
- *     <run dir>} the end of the case.</li>
+ *     <run dir>} where the script ended the case, its {@code window_end_at}: the run's log reads by it, while the
+ *     analysis searches a case's events until the next case's command, since a gateway's {@code routing} line or the
+ *     first routed request may come later.</li>
  * </ul>
  * Then {@code bench trace <run dir> <local|grid>} puts the cases, the load of {@code n1}'s gateway, its {@code routing} lines,
  * {@code health.csv} and the {@code role} and {@code migration} lines of the workers on one timeline, and writes
