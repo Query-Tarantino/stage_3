@@ -22,6 +22,7 @@ public final class HealthTool {
     static final String CONSUL_ENV = "TARANTINO_CONSUL";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(HealthTool.class);
+    private static final int DONE = 0;
     private static final int WRONG_USAGE = 2;
     private static final int FAILED = 1;
 
@@ -74,6 +75,7 @@ public final class HealthTool {
                 ? Thread.ofPlatform().name("bench-health-shutdown").unstarted(() -> {
                     stopSignal.countDown();
                     closeQuietly(recorder, client);
+                    Runtime.getRuntime().halt(DONE);
                 })
                 : null;
         if (shutdownHook != null) {
@@ -82,10 +84,10 @@ public final class HealthTool {
         try {
             recorder.start();
             stopSignal.await();
-            return 0;
+            return DONE;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return 0;
+            return DONE;
         } finally {
             closeQuietly(recorder, client);
             removeShutdownHookQuietly(shutdownHook);

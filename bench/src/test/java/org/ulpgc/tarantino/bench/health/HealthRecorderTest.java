@@ -240,7 +240,7 @@ class HealthRecorderTest {
         }
 
         assertTrue(snapshotCalls.get() >= 2);
-        assertEquals(1, errorCalls.get());
+        assertEquals(2, errorCalls.get());
     }
 
     @Test

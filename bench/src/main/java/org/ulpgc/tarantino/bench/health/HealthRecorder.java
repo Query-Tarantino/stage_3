@@ -93,7 +93,10 @@ public final class HealthRecorder implements AutoCloseable {
         this.stopTimeout = stopTimeout;
     }
 
-    /** Starts periodic fixed-delay polling on a single daemon thread; idempotent while already running. */
+    /**
+     * Starts polling at a fixed rate on a single daemon thread, so a slow poll does not stretch the period; idempotent
+     * while already running.
+     */
     public void start() {
         synchronized (lifecycleLock) {
             if (stopping) {
@@ -105,7 +108,7 @@ public final class HealthRecorder implements AutoCloseable {
             ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
                     Thread.ofPlatform().daemon().name(POLL_THREAD).factory());
             scheduler = executor;
-            executor.scheduleWithFixedDelay(
+            executor.scheduleAtFixedRate(
                     this::scheduledTick, 0L, interval.toNanos(), TimeUnit.NANOSECONDS);
         }
     }
@@ -141,6 +144,11 @@ public final class HealthRecorder implements AutoCloseable {
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 return PollOutcome.STOPPED;
+            } catch (RuntimeException failure) {
+                LOGGER.warn("Consul health poll failed: {}", failure.getMessage());
+                deliverError(new HealthPollError(
+                        sampledAt, serviceName, ConsulQueryException.Kind.INVALID_RESPONSE, null, failure.getMessage()));
+                return PollOutcome.ERROR;
             }
         } finally {
             synchronized (pollWaitLock) {
