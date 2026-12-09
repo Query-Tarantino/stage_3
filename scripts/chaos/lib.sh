@@ -178,7 +178,7 @@ fault_run() {
     local design=$1 run_dir=$2
     trap stop_background EXIT
     print_expectations "$design"
-    cluster/bench.sh fault "$run_dir" start "$SCENARIO" "$design" "$CONFIGURATION" "$FAILURE_KIND" "$WITHIN_TOLERANCE" \
+    cluster/bench.sh fault "$run_dir" start "$SCENARIO" "$design" "$CONFIGURATION" "$FAILURE_KIND" "${WITHIN_TOLERANCE%%,*}" \
         "${STOPPED_NODES[@]}"
     if ! healthy_baseline "$design" "$run_dir"; then
         echo "Step 1: the baseline is not healthy, so $run_dir stops here and does not count"
