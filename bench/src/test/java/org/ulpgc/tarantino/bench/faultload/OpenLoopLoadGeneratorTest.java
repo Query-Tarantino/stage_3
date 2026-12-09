@@ -399,7 +399,7 @@ class OpenLoopLoadGeneratorTest {
         WorkloadSelector selector = WorkloadSelector.queriesAndProbes(
                 List.of("/documents/love", "/documents/time"), catalog);
         FaultLoadConfig config = FaultLoadConfig.dropOnSaturation(
-                50.0, Optional.empty(), Duration.ofSeconds(2), 16);
+                50.0, Optional.empty(), Duration.ofSeconds(2), 32);
         MutableClock clock = new MutableClock(T0);
         ManualTickScheduler scheduler = new ManualTickScheduler();
         RecordingSink sink = new RecordingSink();
