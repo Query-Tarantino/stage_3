@@ -47,9 +47,15 @@ public final class RecordTool {
             streams.stopAll();
             Runtime.getRuntime().halt(outcome.completeOnTimeout(FAILED, STOP_SECONDS, TimeUnit.SECONDS).join());
         }));
-        int status = run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
-        outcome.complete(status);
-        return status;
+        try {
+            int status = run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
+            outcome.complete(status);
+            return status;
+        } catch (RuntimeException failure) {
+            outcome.complete(FAILED);
+            LOGGER.error("Could not record the nodes: {}", failure.getMessage());
+            return FAILED;
+        }
     }
 
     static int run(List<String> args, Path inventoryFile, Map<String, String> environment, LineStreams streams, Clock clock) {
