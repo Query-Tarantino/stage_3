@@ -24,7 +24,7 @@ expected_bounds() {
     local after="recovered_at within TARANTINO_PHASE_TIMEOUT_SECONDS of restored_at; integrity.json without data loss"
     case $1 in
         local) echo "requests_ok 0 from failed_at to restored_at; the first 200 within 120 s of restored_at, which covers MongoDB's election, the startup retries, the leader lease and the load of the index; $after" ;;
-        grid) echo "requests_ok 0 from failed_at until the rebuild is switched in; the first 200 within 120 s of restored_at plus the rebuild of every published book at the W4 indexing rate of design grid that design-comparison measures; $after" ;;
+        grid) echo "requests_ok 0 from failed_at until the rebuild is switched in; the first 200 within 240 s of restored_at: the 120 s of design local plus 120 s to rebuild the 2,200 published books into the next generation; $after" ;;
     esac
 }
 
