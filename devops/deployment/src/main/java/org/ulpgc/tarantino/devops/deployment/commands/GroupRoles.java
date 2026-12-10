@@ -25,13 +25,25 @@ public final class GroupRoles {
     }
 
     public ClusterRoles current() {
-        Group group = group();
-        return control.roles(addresses(group, List.of(Seat.N1, Seat.N2)), PlanDeployment.mongoUri(addresses(group, Seat.QUORUM)));
+        return control.roles(gateways(), mongoUri());
+    }
+
+    public List<ClusterWorker> workers() {
+        return control.workers(gateways());
+    }
+
+    /** The addresses of the group's gateways, on {@code n1} and {@code n2} (SPEC §2.4). */
+    public List<String> gateways() {
+        return addresses(group(), List.of(Seat.N1, Seat.N2));
+    }
+
+    public String mongoUri() {
+        return PlanDeployment.mongoUri(addresses(group(), Seat.QUORUM));
     }
 
     /** The roles this computer's workers have active, read without asking MongoDB. */
     public Optional<List<String>> activeHere() {
-        return node().map(node -> control.workers(addresses(group(), List.of(Seat.N1, Seat.N2))).stream()
+        return node().map(node -> workers().stream()
                 .filter(worker -> worker.node().equals(node)).flatMap(worker -> worker.rolesActive().stream()).distinct().sorted().toList());
     }
 
@@ -49,7 +61,7 @@ public final class GroupRoles {
         if (!ClusterRoles.ROLES.containsAll(roles) || roles.stream().distinct().count() != roles.size()) {
             throw new IllegalArgumentException("Roles are crawler, indexer and query, each at most once: " + roles);
         }
-        return control.assign(addresses(group(), List.of(Seat.N1, Seat.N2)), workerId, roles);
+        return control.assign(gateways(), workerId, roles);
     }
 
     private Group group() {

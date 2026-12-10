@@ -32,8 +32,8 @@ class GroupRolesTest {
     @Test
     void marksAsNeededTheRolesNoAliveWorkerHasActive() {
         ClusterRoles roles = ClusterRoles.of("local", "control-n1", "10.0.0.11:27017", List.of(
-                new ClusterWorker("n1-w1", "n1", true, List.of("crawler", "query"), List.of("crawler", "query"), 1),
-                new ClusterWorker("n2-w1", "n2", false, List.of("indexer"), List.of("indexer"), 1)));
+                new ClusterWorker("n1-w1", "n1", "10.0.0.11", 7000, true, List.of("crawler", "query"), List.of("crawler", "query"), 1),
+                new ClusterWorker("n2-w1", "n2", "10.0.0.12", 7000, false, List.of("indexer"), List.of("indexer"), 1)));
 
         assertEquals(List.of("indexer"), roles.needed());
     }
@@ -98,7 +98,7 @@ class GroupRolesTest {
         @Override
         public ClusterWorker assign(List<String> gateways, String workerId, List<String> roles) {
             assigned.add(workerId + " " + roles);
-            return new ClusterWorker(workerId, workerId.substring(0, 2), true, roles, List.of(), 2);
+            return new ClusterWorker(workerId, workerId.substring(0, 2), "10.0.0.12", 7000, true, roles, List.of(), 2);
         }
     }
 }
