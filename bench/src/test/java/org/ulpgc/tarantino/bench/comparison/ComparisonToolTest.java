@@ -66,6 +66,31 @@ class ComparisonToolTest {
     }
 
     @Test
+    void comparesTheDesignsOnOneComputerAgainstOneWorkerProcess() throws IOException {
+        List<Path> block = new ArrayList<>();
+        for (int repetition = 1; repetition <= 3; repetition++) {
+            block.add(run("2026121" + repetition + "-100000-local-comparison-" + BLOCK_COMMIT,
+                    List.of("design-local-config-P1-rep-" + repetition, "design-grid-config-P1-rep-" + repetition,
+                            "design-local-config-P4-rep-" + repetition, "design-grid-config-P4-rep-" + repetition),
+                    "index_throughput,\"design=local,config=P1\"," + (9 + repetition) + ",0,0,0,0,0,books/s",
+                    "index_throughput,\"design=grid,config=P1\"," + (40 + repetition) + ",0,0,0,0,0,books/s",
+                    "index_throughput,\"design=local,config=P4\"," + (20 + repetition) + ",0,0,0,0,0,books/s",
+                    "index_throughput,\"design=grid,config=P4\"," + (80 + repetition) + ",0,0,0,0,0,books/s"));
+        }
+
+        Path output = ComparisonTool.compare(block, GIT);
+
+        assertContains(Files.readAllLines(output.resolve(ComparisonTool.COMPARISON)),
+                "grid,\"P4\",index_throughput,3,82.00,1.00,2.48,,,,books/s");
+        assertContains(Files.readAllLines(output.resolve(ComparisonTool.PAIRS)),
+                "local-comparison,,\"P1\",index_throughput,\"local\",\"grid\",11.00,42.00,31.00,2.27,yes,books/s");
+        List<String> scaling = Files.readAllLines(output.resolve(ComparisonTool.SCALING));
+        assertTrue(scaling.stream().noneMatch(line -> line.contains("\"P1\"")), String.join("\n", scaling));
+        assertContains(scaling, "local,\"P4\",index_throughput,22.00,11.00,2.00,processes,books/s");
+        assertContains(scaling, "grid,\"P4\",index_throughput,82.00,42.00,1.95,processes,books/s");
+    }
+
+    @Test
     void refusesARunWithTwoRepetitionsOfOneConfiguration() throws IOException {
         Path run = run("20261209-100000-design-comparison-3f2a9c1",
                 List.of("design-local-config-W1-rep-1", "design-local-config-W1-rep-2"),

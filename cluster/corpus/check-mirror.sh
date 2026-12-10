@@ -4,7 +4,7 @@ set -eu
 readonly SHOWN=20
 
 mirror=$1
-checksums=$2
+checksums=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 name=$(basename "$checksums")
 
 listed() {

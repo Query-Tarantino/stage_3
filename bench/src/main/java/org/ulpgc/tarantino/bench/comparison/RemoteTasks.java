@@ -118,7 +118,7 @@ final class RemoteTasks {
     /** The cell of a grid trial's phase, and nothing for a trial of design {@code local}. */
     static Optional<Cell> gridCell(Experiment experiment, String trial, String phase) {
         Matcher designComparison = DESIGN_COMPARISON_TRIAL.matcher(trial);
-        if (experiment == Experiment.DESIGN_COMPARISON && designComparison.matches()) {
+        if (!experiment.isVariant() && designComparison.matches()) {
             return Optional.of(Cell.of(experiment, Experiment.GRID, designComparison.group(1), phaseFactors(phase, Map.of())));
         }
         Matcher gridBackups = GRID_BACKUPS_TRIAL.matcher(trial);
