@@ -34,12 +34,12 @@ import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
 import org.ulpgc.tarantino.devops.deployment.model.Requirements;
 import org.ulpgc.tarantino.frontend.adapters.PeerPortProbe;
-import org.ulpgc.tarantino.frontend.adapters.library.HttpDocumentPeers;
-import org.ulpgc.tarantino.frontend.adapters.library.HttpPublishedBooks;
-import org.ulpgc.tarantino.frontend.adapters.library.MongoBookCatalog;
-import org.ulpgc.tarantino.frontend.commands.BookFactsCache;
-import org.ulpgc.tarantino.frontend.commands.BrowseCatalog;
-import org.ulpgc.tarantino.frontend.commands.ReadBook;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.HttpDocumentPeers;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.HttpPublishedBooks;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.MongoBookCatalog;
+import org.ulpgc.tarantino.devops.monitor.commands.BookFactsCache;
+import org.ulpgc.tarantino.devops.monitor.commands.BrowseCatalog;
+import org.ulpgc.tarantino.devops.monitor.commands.ReadBook;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.net.InetAddress;

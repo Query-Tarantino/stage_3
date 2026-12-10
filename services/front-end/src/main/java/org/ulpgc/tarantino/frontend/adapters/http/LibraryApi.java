@@ -5,9 +5,9 @@ import io.javalin.http.Context;
 import org.ulpgc.tarantino.common.http.BookIds;
 import org.ulpgc.tarantino.common.http.ProblemException;
 import org.ulpgc.tarantino.common.model.ProblemCode;
-import org.ulpgc.tarantino.frontend.commands.BrowseCatalog;
-import org.ulpgc.tarantino.frontend.commands.ReadBook;
-import org.ulpgc.tarantino.frontend.model.library.UnreadableBookException;
+import org.ulpgc.tarantino.devops.monitor.commands.BrowseCatalog;
+import org.ulpgc.tarantino.devops.monitor.commands.ReadBook;
+import org.ulpgc.tarantino.devops.monitor.model.library.UnreadableBookException;
 
 import java.util.NoSuchElementException;
 import java.util.Optional;
