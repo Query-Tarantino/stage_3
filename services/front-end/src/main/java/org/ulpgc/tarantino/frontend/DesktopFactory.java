@@ -9,23 +9,36 @@ import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 import org.ulpgc.tarantino.devops.deployment.adapters.DockerProcessCli;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
+import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
+import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.PrerequisitesOperation;
 import org.ulpgc.tarantino.devops.deployment.commands.CheckPrerequisites;
+import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
+import org.ulpgc.tarantino.devops.deployment.commands.GroupDirectory;
+import org.ulpgc.tarantino.devops.deployment.commands.HostedGroupRegistry;
+import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
+import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
 import org.ulpgc.tarantino.devops.deployment.model.Requirements;
 import org.ulpgc.tarantino.frontend.adapters.PeerPortProbe;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 /** Wires the desktop service by its constructors (SPEC §3 and §14.2). */
 public final class DesktopFactory {
 
     private static final String WORKER_HEAP = "TARANTINO_WORKER_HEAP";
+    private static final String LOOPBACK = "127.0.0.1";
 
     private final DesktopSettings settings;
     private final Path distribution = DistributionRoot.current();
@@ -34,13 +47,21 @@ public final class DesktopFactory {
     private final CheckPrerequisites prerequisites;
     private final OperationCatalog catalog;
     private final BooleanSupplier peerPort;
+    private final Clock clock = Clock.systemUTC();
+    private final HostedGroupRegistry registry;
+    private final Enrollment enrollment;
+    private final GroupDirectory directory = new GroupDirectory(clock);
 
     public DesktopFactory(DesktopSettings settings) {
         this.settings = settings;
         this.peerPort = new PeerPortProbe(settings.peerPort());
         this.jobStore = new FileJobStore(settings.home());
-        this.prerequisites = new CheckPrerequisites(new DockerProcessCli(processes, settings.home()),
-                new JavaHostFacts(settings.home(), settings.lanAddress()), requirements());
+        JavaHostFacts host = new JavaHostFacts(settings.home(), settings.lanAddress());
+        this.prerequisites = new CheckPrerequisites(new DockerProcessCli(processes, settings.home()), host, requirements());
+        FileMachineStore machines = new FileMachineStore(settings.home());
+        LocalMachine machine = new LocalMachine(machines.identity(), hostname(), host.lanAddress().orElse(LOOPBACK));
+        this.registry = new HostedGroupRegistry(new FileRegistryStore(settings.home()));
+        this.enrollment = new Enrollment(machine, settings.peerPort(), machines, registry, new HttpRegistryClient(), clock);
         this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort)));
     }
 
@@ -61,11 +82,36 @@ public final class DesktopFactory {
     }
 
     public JobRunner jobRunner() {
-        return new JobRunner(catalog, jobStore, Clock.systemUTC());
+        return new JobRunner(catalog, jobStore, clock);
     }
 
     public CheckPrerequisites prerequisites() {
         return prerequisites;
+    }
+
+    public Clock clock() {
+        return clock;
+    }
+
+    public HostedGroupRegistry registry() {
+        return registry;
+    }
+
+    public Enrollment enrollment() {
+        return enrollment;
+    }
+
+    public GroupDirectory directory() {
+        return directory;
+    }
+
+    /** Discovery, which also refreshes this computer's copy of its group's registry every 2 s (SPEC §14.3). */
+    public UdpDiscovery discovery() {
+        return new UdpDiscovery(settings.discoveryPort(), enrollment.machine().address(), this::announcement, directory::heard);
+    }
+
+    private Optional<Announcement> announcement() {
+        return enrollment.refresh().flatMap(group -> enrollment.membership().map(membership -> Announcement.of(membership.registry(), group)));
     }
 
     public BooleanSupplier peerPort() {
@@ -75,6 +121,14 @@ public final class DesktopFactory {
     private Requirements requirements() {
         String heap = EnvFiles.read(distribution.resolve("cluster").resolve("resources.env")).get(WORKER_HEAP);
         return Requirements.forWorkerHeap(gibibytes(heap) * Requirements.GIB, settings.peerPort());
+    }
+
+    private static String hostname() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (UnknownHostException unnamed) {
+            return LOOPBACK;
+        }
     }
 
     private static long gibibytes(String heap) {

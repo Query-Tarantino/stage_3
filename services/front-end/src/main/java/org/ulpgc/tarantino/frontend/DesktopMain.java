@@ -6,12 +6,15 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
 import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
+import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
+import org.ulpgc.tarantino.frontend.adapters.http.PeerApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
 import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
 import org.ulpgc.tarantino.frontend.adapters.http.WebServer;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -53,10 +56,20 @@ public final class DesktopMain {
     static Javalin start(DesktopFactory factory) {
         JobRunner jobs = factory.jobRunner();
         jobs.closeInterruptedJobs();
-        PeerServer.start(factory.settings().peerPort(), List.of());
+        PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register));
+        startDiscovery(factory);
         return WebServer.start(factory.settings().desktopPort(), List.of(
                 new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
-                new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register));
+                new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register,
+                new GroupApi(factory.enrollment(), factory.directory())::register));
+    }
+
+    private static void startDiscovery(DesktopFactory factory) {
+        try {
+            factory.discovery().start();
+        } catch (UncheckedIOException discoveryOff) {
+            System.out.println(discoveryOff.getMessage() + ": other computers join this one's group with its code");
+        }
     }
 
     private static void open(DesktopFactory factory, URI page, boolean browse) {
