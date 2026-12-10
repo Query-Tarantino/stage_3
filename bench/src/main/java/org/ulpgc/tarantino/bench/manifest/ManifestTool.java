@@ -10,6 +10,7 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,6 +44,22 @@ public final class ManifestTool {
 
     public static int run(List<String> args) {
         return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator(), System.getenv());
+    }
+
+    /**
+     * {@code manifest start} for a caller in the same JVM, such as the desktop service: opens the run and gives its id,
+     * recording these TARANTINO_ variables with the environment's (SPEC §9 and §14.2).
+     */
+    public static String open(Path runsDirectory, String experiment, int clientConcurrency, List<String> command, Map<String, String> variables) {
+        Map<String, String> environment = new HashMap<>(System.getenv());
+        environment.putAll(variables);
+        return start(runsDirectory, experiment, clientConcurrency, command, new ProcessCommandRunner(), Lab.ofOperator(),
+                ServiceConfiguration.tarantinoVariables(environment)).runId();
+    }
+
+    /** {@code manifest finish} for a caller in the same JVM. */
+    public static void close(Path runDirectory) {
+        finish(runDirectory, Lab.ofOperator());
     }
 
     static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<Lab> lab,
