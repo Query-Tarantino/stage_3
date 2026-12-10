@@ -17,6 +17,7 @@ public record FaultRun(String scenario, String design, String configuration, Lis
                 boolean withinTolerance, Instant failedAt, Instant restoredAt, Instant recoveredAt) {
 
     public static final String FILE_NAME = "fault.json";
+    public static final String PROCESS = "process";
 
     static FaultRun started(String scenario, String design, String configuration, List<String> stoppedNodes,
                             String failureKind, boolean withinTolerance) {
@@ -26,6 +27,11 @@ public record FaultRun(String scenario, String design, String configuration, Lis
     /** The configuration this run's figures go under in {@code summary.csv}, as {@code scenario=F1-one-node,design=grid}. */
     public String summaryConfiguration() {
         return "scenario=" + scenario + ",design=" + design;
+    }
+
+    /** The nodes the scenario stopped, and none when it killed one process of a node that keeps running (SPEC §8.5). */
+    public int nodesLost() {
+        return PROCESS.equals(failureKind) ? 0 : stoppedNodes.size();
     }
 
     public static FaultRun read(Path runDirectory) {

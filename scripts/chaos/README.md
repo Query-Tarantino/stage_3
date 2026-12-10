@@ -16,6 +16,8 @@ Each script runs its runs of the scenario in one design, one after the other, ea
 | `F2-two-nodes.sh <design>` | `W4` | `n3` and `n4` | No: a limit test in both designs |
 | `F3-three-nodes.sh <design>` | `W6` | `n4`, `n5` and `n6`; only in a session with six nodes | No: a limit test in both designs |
 | `L1-majority-loss.sh <design>` | `W4` | `n2` and `n3`: two of the three MongoDB members and Consul servers | No: a limit test in both designs |
+| `P1-worker-process.sh <design>` | `W4` | The worker process of `n3` only: its node, MongoDB secondary, Consul server and `control` follower keep running | Yes, in both designs |
+| `C1-cold-restart.sh <design>` | `W4` | `n1`, `n2`, `n3` and `n4`, every process of the cluster, the gateway of `n1` included | No: a limit test in both designs |
 
 The supported failure limit is one node, in both designs (`SPEC.md` §8.1). What each scenario is expected to do in each design is the table of `SPEC.md` §8.3, and each script prints its line of it before the fault.
 

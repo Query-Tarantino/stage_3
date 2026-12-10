@@ -17,8 +17,9 @@ readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
 readonly COMPARISON_SCRIPTS=(design-comparison grid-backups index-batch doc-replicas)
 readonly BEHAVIOUR_SCRIPTS=(index-freshness routing-trace role-rotation)
 readonly COURSE_CLIENT=course-client
-readonly FAULT_SCENARIOS=(F1-one-node F1p-one-node-paused F2-two-nodes L1-majority-loss)
-declare -rA FAULT_RUNS=([F1-one-node]=3 [F1p-one-node-paused]=1 [F2-two-nodes]=3 [L1-majority-loss]=1)
+readonly FAULT_SCENARIOS=(F1-one-node F1p-one-node-paused F2-two-nodes L1-majority-loss P1-worker-process C1-cold-restart)
+declare -rA FAULT_RUNS=([F1-one-node]=3 [F1p-one-node-paused]=1 [F2-two-nodes]=3 [L1-majority-loss]=1
+    [P1-worker-process]=1 [C1-cold-restart]=1)
 readonly SIX_SCENARIO=F3-three-nodes
 readonly SIX_RUNS=2
 readonly SIX_NODES=6
