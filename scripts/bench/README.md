@@ -31,7 +31,7 @@ java -jar bench/target/bench-1.0-SNAPSHOT.jar oracle benchmarks/cache workload w
 
 | Experiment | Command | Official run |
 | --- | --- | --- |
-| Both designs on `W1` to `W4` and `W2P4`: ingestion, indexing, search, resources and the cost of the copies | `scripts/bench/design-comparison.sh` | |
+| Both designs on `W1` to `W4`, and `W2P4` when `TARANTINO_CONFIGURATIONS` names it: ingestion, indexing, search, resources and the cost of the copies | `scripts/bench/design-comparison.sh` | |
 | Design `grid` at `W4` without backups, against the `W4` grid trials of `design-comparison` | `scripts/bench/grid-backups.sh` | |
 | Both designs at `W4` with batches of 100 books instead of 250, without search phases | `scripts/bench/index-batch.sh` | |
 | Design `local` at `W4` with one copy of each document instead of two, without search phases | `scripts/bench/doc-replicas.sh` | |
