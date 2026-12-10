@@ -1,0 +1,52 @@
+x-bridge: &bridge
+  network_mode: !reset null
+
+x-desktop-environment: &desktop-environment
+  TARANTINO_CONSUL: http://consul:8500
+
+services:
+  worker:
+    <<: *bridge
+    environment:
+      <<: *desktop-environment
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST:?TARANTINO_ADVERTISE_HOST is the node's LAN address}:7000:7000
+      - ${TARANTINO_ADVERTISE_HOST}:5701:5701
+
+  worker2:
+    <<: *bridge
+    environment:
+      <<: *desktop-environment
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST}:7010:7010
+      - ${TARANTINO_ADVERTISE_HOST}:5702:5702
+
+  control:
+    <<: *bridge
+    environment:
+      <<: *desktop-environment
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST}:7004:7004
+
+  mongo:
+    <<: *bridge
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST}:27017:27017
+
+  consul:
+    <<: *bridge
+    environment:
+      CONSUL_BIND_HOST: 0.0.0.0
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST}:8300:8300
+      - ${TARANTINO_ADVERTISE_HOST}:8301:8301/tcp
+      - ${TARANTINO_ADVERTISE_HOST}:8301:8301/udp
+      - ${TARANTINO_ADVERTISE_HOST}:8500:8500
+
+  gateway:
+    <<: *bridge
+    environment:
+      <<: *desktop-environment
+    ports:
+      - ${TARANTINO_ADVERTISE_HOST}:${TARANTINO_PUBLIC_PORT:-80}:${TARANTINO_PUBLIC_PORT:-80}
+      - ${TARANTINO_ADVERTISE_HOST}:8081:8081

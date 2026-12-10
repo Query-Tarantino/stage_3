@@ -1,4 +1,5 @@
 import {api, element} from "./dom.js";
+import {operatorSection, rolesSection} from "./roles.js";
 
 const REFRESH_MS = 2000;
 const CAPACITY = 5;
@@ -13,6 +14,12 @@ const PROCESSES = {
     N4: ["worker", "Consul cliente"]
 };
 const ROLE_LABELS = {crawler: "Explorador", indexer: "Archivista", query: "Bibliotecario"};
+const LOG_LINES = 14;
+const SEAT_STATES = {
+    PREPARING: "Preparando el puesto: imágenes, corpus y procesos…",
+    RUNNING: "En marcha",
+    FAILED: "No se pudo arrancar el puesto. Revisa el registro y pulsa Reintentar."
+};
 
 const holder = (group, seat) => group.members.find(member => member.seat === seat);
 
@@ -75,20 +82,31 @@ function seatTile(state, seat, act) {
         !member && !state.mySeat ? element("button", {class: "primary", onclick: () => act(() => api("/api/group/seat", {method: "PUT", body: {seat}}))}, "Elegir") : null);
 }
 
+function seatStatus(state, missing, act) {
+    if (!state.mySeat || state.mySeat === "OPERATOR") return null;
+    const seatState = state.me.seat_state;
+    const text = seatState === "WAITING_QUORUM" || (seatState === "PREPARING" && missing.length)
+        ? `Puesto guardado · esperando a ${missing.join(", ")} para completar el quórum`
+        : SEAT_STATES[seatState] || "";
+    return element("div", {class: "notice " + seatState.toLowerCase()},
+        element("p", {}, text),
+        seatState === "FAILED" ? element("button", {class: "primary", onclick: () => act(() => api("/api/group/seat/retry", {method: "POST"}))}, "Reintentar") : null,
+        state.log ? element("pre", {class: "log"}, state.log) : null);
+}
+
 function stepTwo(state, act) {
     const missing = QUORUM.filter(seat => !holder(state.group, seat)).map(seat => SEAT_LABELS[seat]);
-    const waiting = state.mySeat && state.mySeat !== "OPERATOR" && missing.length
-        ? element("p", {class: "notice"}, `Puesto guardado · esperando a ${missing.join(", ")} para completar el quórum`)
-        : null;
+    const waiting = seatStatus(state, missing, act);
     return element("section", {class: "panel"},
         element("p", {class: "step"}, state.mySeat ? "Paso 2 de 3 · puesto elegido" : "Paso 2 de 3"),
         element("h1", {}, state.mySeat ? "Tu puesto: " + SEAT_LABELS[state.mySeat] : "Elige tu puesto en el grupo " + state.group.name),
         element("p", {class: "muted"}, "Código para unirse: ", element("code", {}, state.code)),
         waiting,
-        missing.length && !waiting ? element("p", {class: "muted"}, "Le falta al grupo para arrancar: " + missing.join(", ")) : null,
+        missing.length && (!state.mySeat || state.mySeat === "OPERATOR") ? element("p", {class: "muted"}, "Le falta al grupo para arrancar: " + missing.join(", ")) : null,
         element("ul", {class: "seats"}, SEATS.map(seat => seatTile(state, seat, act))),
         state.mySeat ? element("div", {class: "actions"},
-            element("button", {class: "secondary", onclick: () => act(() => api("/api/group/seat", {method: "DELETE"}))}, "Dejar el puesto")) : null,
+            element("button", {class: "secondary", onclick: () => act(() => api("/api/group/seat", {method: "DELETE"}))}, "Dejar el puesto"),
+            state.mySeat !== "OPERATOR" ? element("span", {class: "muted"}, "Para los procesos de este equipo y borra sus datos; el corpus se queda.") : null) : null,
         groupCard(state.group, null));
 }
 
@@ -100,6 +118,11 @@ function joinByCode(act) {
         }},
         element("label", {for: "join-code"}, "¿No ves tu grupo? Únete con su código o con la dirección del equipo que lo creó"),
         element("div", {class: "inline"}, input, element("button", {type: "submit"}, "Unirme")));
+}
+
+async function tail(jobId) {
+    const text = await api(`/api/jobs/${jobId}/log?from=0`).catch(() => "");
+    return String(text).trimEnd().split("\n").slice(-LOG_LINES).join("\n");
 }
 
 export function renderGroup(view) {
@@ -128,8 +151,13 @@ export function renderGroup(view) {
             return;
         }
         const mine = state.group && state.group.members.find(member => member.machine_id === state.machine_id);
+        state.me = mine;
         state.mySeat = mine ? mine.seat : null;
-        live.replaceChildren(state.group ? stepTwo(state, act) : stepOne(state, act));
+        state.log = state.seat_job ? await tail(state.seat_job.job_id) : "";
+        const third = !state.me ? null
+            : state.mySeat === "OPERATOR" ? operatorSection()
+            : state.me.seat_state === "RUNNING" ? await rolesSection(act) : null;
+        live.replaceChildren(state.group ? stepTwo(state, act) : stepOne(state, act), ...(third ? [third] : []));
         if (!state.group && !showingJoin) {
             extra.replaceChildren(joinByCode(act));
             showingJoin = true;

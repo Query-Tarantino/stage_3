@@ -91,3 +91,29 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; backgrou
 .join { margin-top: 1.5rem; display: grid; gap: 0.5rem; }
 .inline { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 input { font: inherit; padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); flex: 1; min-width: 14rem; }
+.notice p { margin: 0 0 0.5rem; }
+.notice.failed { border-left-color: var(--bad); }
+.notice.running { border-left-color: var(--good); }
+.log { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.8rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.5rem 0 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; }
+.role { gap: 0.6rem; }
+.needed { color: var(--bad); font-weight: 600; }
+a.button { display: inline-block; text-decoration: none; font-weight: 600; border-radius: 8px; padding: 0.6rem 1.1rem; border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+
+.catalog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+select { font: inherit; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.books { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.book { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.book p { margin: 0.2rem 0 0; font-size: 0.9rem; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+.small { font-size: 0.85rem; }
+
+.reader-tools { position: sticky; top: 0; display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.75rem 0; background: var(--paper); z-index: 1; }
+.reader { --reader-ink: #2b2620; --reader-paper: #fbf8f1; font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; background: var(--reader-paper); color: var(--reader-ink); border-radius: 12px; padding: 3rem 1.5rem; }
+.reader[data-theme="dark"] { --reader-ink: #ddd6c8; --reader-paper: #1c1b19; }
+.reader > * { max-width: 70ch; margin-left: auto; margin-right: auto; }
+.reader h1 { font-size: 2em; line-height: 1.2; margin-bottom: 0.25em; }
+.reader .byline { font-style: italic; margin-top: 0; }
+.reader .small { font-family: system-ui, sans-serif; }
+.reader-text { line-height: 1.65; white-space: pre-wrap; overflow-wrap: break-word; hyphens: auto; margin-top: 2em; }

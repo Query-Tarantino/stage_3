@@ -4,12 +4,15 @@ import io.javalin.Javalin;
 import org.ulpgc.tarantino.devops.core.adapters.DesktopHome;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
+import org.ulpgc.tarantino.frontend.adapters.SeatKeeper;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
 import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
 import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
+import org.ulpgc.tarantino.frontend.adapters.http.LibraryApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
 import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
+import org.ulpgc.tarantino.frontend.adapters.http.RolesApi;
 import org.ulpgc.tarantino.frontend.adapters.http.WebServer;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
@@ -58,10 +61,13 @@ public final class DesktopMain {
         jobs.closeInterruptedJobs();
         PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register));
         startDiscovery(factory);
+        new SeatKeeper(factory.enrollment(), jobs, factory.roles()).start();
         return WebServer.start(factory.settings().desktopPort(), List.of(
                 new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
                 new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register,
-                new GroupApi(factory.enrollment(), factory.directory())::register));
+                new GroupApi(factory.enrollment(), factory.directory(), jobs, factory.jobStore())::register,
+                new RolesApi(factory.roles())::register,
+                new LibraryApi(factory.booksCatalog(), factory.reader())::register));
     }
 
     private static void startDiscovery(DesktopFactory factory) {

@@ -26,6 +26,10 @@
             <artifactId>devops-deployment</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>devops-monitor</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.javalin</groupId>
             <artifactId>javalin</artifactId>
         </dependency>
@@ -39,6 +43,7 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+
     </dependencies>
 
     <build>

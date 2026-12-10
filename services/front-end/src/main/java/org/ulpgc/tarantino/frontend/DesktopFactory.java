@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.frontend;
 
+import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.DistributionRoot;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
 import org.ulpgc.tarantino.devops.core.adapters.FileJobStore;
@@ -8,27 +9,44 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
+import org.ulpgc.tarantino.devops.deployment.adapters.ClusterFilesSource;
+import org.ulpgc.tarantino.devops.deployment.adapters.DirectoryCorpusMirror;
+import org.ulpgc.tarantino.devops.deployment.adapters.DockerNodeEngine;
 import org.ulpgc.tarantino.devops.deployment.adapters.DockerProcessCli;
+import org.ulpgc.tarantino.devops.deployment.adapters.NetworkQuorumProbe;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatDownOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
+import org.ulpgc.tarantino.devops.deployment.adapters.HttpControlClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
 import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.PrerequisitesOperation;
+import org.ulpgc.tarantino.devops.deployment.commands.BringUpSeat;
 import org.ulpgc.tarantino.devops.deployment.commands.CheckPrerequisites;
 import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
 import org.ulpgc.tarantino.devops.deployment.commands.GroupDirectory;
+import org.ulpgc.tarantino.devops.deployment.commands.GroupRoles;
 import org.ulpgc.tarantino.devops.deployment.commands.HostedGroupRegistry;
+import org.ulpgc.tarantino.devops.deployment.commands.PlanDeployment;
 import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
 import org.ulpgc.tarantino.devops.deployment.model.Requirements;
 import org.ulpgc.tarantino.frontend.adapters.PeerPortProbe;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.HttpDocumentPeers;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.HttpPublishedBooks;
+import org.ulpgc.tarantino.devops.monitor.adapters.library.MongoBookCatalog;
+import org.ulpgc.tarantino.devops.monitor.commands.BookFactsCache;
+import org.ulpgc.tarantino.devops.monitor.commands.BrowseCatalog;
+import org.ulpgc.tarantino.devops.monitor.commands.ReadBook;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -39,6 +57,9 @@ public final class DesktopFactory {
 
     private static final String WORKER_HEAP = "TARANTINO_WORKER_HEAP";
     private static final String LOOPBACK = "127.0.0.1";
+    private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
+    private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
+    private static final String DEFAULT_PUBLIC_PORT = "80";
 
     private final DesktopSettings settings;
     private final Path distribution = DistributionRoot.current();
@@ -51,6 +72,11 @@ public final class DesktopFactory {
     private final HostedGroupRegistry registry;
     private final Enrollment enrollment;
     private final GroupDirectory directory = new GroupDirectory(clock);
+    private final DockerNodeEngine engine;
+    private final JobRunner jobs;
+    private final GroupRoles roles;
+    private final BrowseCatalog catalogOfBooks;
+    private final ReadBook reader;
 
     public DesktopFactory(DesktopSettings settings) {
         this.settings = settings;
@@ -62,7 +88,23 @@ public final class DesktopFactory {
         LocalMachine machine = new LocalMachine(machines.identity(), hostname(), host.lanAddress().orElse(LOOPBACK));
         this.registry = new HostedGroupRegistry(new FileRegistryStore(settings.home()));
         this.enrollment = new Enrollment(machine, settings.peerPort(), machines, registry, new HttpRegistryClient(), clock);
-        this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort)));
+        Distribution packaged = new Distribution(distribution, processes);
+        ClusterFilesSource source = new ClusterFilesSource(packaged);
+        this.engine = new DockerNodeEngine(processes, settings.home(), packaged.cluster());
+        DirectoryCorpusMirror mirror = new DirectoryCorpusMirror(settings.home().resolve(DockerNodeEngine.MIRROR),
+                distribution.resolve("workload").resolve("corpus.sha256"), source.corpusImage(), engine, processes);
+        BringUpSeat bringUp = new BringUpSeat(new PlanDeployment(), source, engine, mirror, new NetworkQuorumProbe());
+        this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)));
+        this.jobs = new JobRunner(catalog, jobStore, clock);
+        this.roles = new GroupRoles(enrollment, new HttpControlClient());
+        BookFactsCache facts = new BookFactsCache();
+        MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
+        Duration peerTimeout = Duration.ofSeconds(Long.parseLong(EnvFiles.read(packaged.cluster().resolve("timing.env")).get(PEER_TIMEOUT)));
+        int publicPort = Integer.parseInt(EnvFiles.read(packaged.cluster().resolve("resources.env")).getOrDefault(PUBLIC_PORT, DEFAULT_PUBLIC_PORT));
+        this.catalogOfBooks = new BrowseCatalog(books, new HttpPublishedBooks(roles::gateways, publicPort), facts);
+        this.reader = new ReadBook(books, new HttpDocumentPeers(roles::workers, peerTimeout), facts);
+
     }
 
     public DesktopSettings settings() {
@@ -82,7 +124,7 @@ public final class DesktopFactory {
     }
 
     public JobRunner jobRunner() {
-        return new JobRunner(catalog, jobStore, clock);
+        return jobs;
     }
 
     public CheckPrerequisites prerequisites() {
@@ -99,6 +141,18 @@ public final class DesktopFactory {
 
     public Enrollment enrollment() {
         return enrollment;
+    }
+
+    public GroupRoles roles() {
+        return roles;
+    }
+
+    public BrowseCatalog booksCatalog() {
+        return catalogOfBooks;
+    }
+
+    public ReadBook reader() {
+        return reader;
     }
 
     public GroupDirectory directory() {
