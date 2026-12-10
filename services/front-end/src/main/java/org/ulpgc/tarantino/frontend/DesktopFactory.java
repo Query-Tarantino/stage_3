@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.frontend;
 
+import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.DistributionRoot;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
 import org.ulpgc.tarantino.devops.core.adapters.FileJobStore;
@@ -8,17 +9,25 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
+import org.ulpgc.tarantino.devops.deployment.adapters.ClusterFilesSource;
+import org.ulpgc.tarantino.devops.deployment.adapters.DirectoryCorpusMirror;
+import org.ulpgc.tarantino.devops.deployment.adapters.DockerNodeEngine;
 import org.ulpgc.tarantino.devops.deployment.adapters.DockerProcessCli;
+import org.ulpgc.tarantino.devops.deployment.adapters.NetworkQuorumProbe;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatDownOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
 import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.PrerequisitesOperation;
+import org.ulpgc.tarantino.devops.deployment.commands.BringUpSeat;
 import org.ulpgc.tarantino.devops.deployment.commands.CheckPrerequisites;
 import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
 import org.ulpgc.tarantino.devops.deployment.commands.GroupDirectory;
 import org.ulpgc.tarantino.devops.deployment.commands.HostedGroupRegistry;
+import org.ulpgc.tarantino.devops.deployment.commands.PlanDeployment;
 import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
 import org.ulpgc.tarantino.devops.deployment.model.Requirements;
@@ -51,6 +60,8 @@ public final class DesktopFactory {
     private final HostedGroupRegistry registry;
     private final Enrollment enrollment;
     private final GroupDirectory directory = new GroupDirectory(clock);
+    private final DockerNodeEngine engine;
+    private final JobRunner jobs;
 
     public DesktopFactory(DesktopSettings settings) {
         this.settings = settings;
@@ -62,7 +73,16 @@ public final class DesktopFactory {
         LocalMachine machine = new LocalMachine(machines.identity(), hostname(), host.lanAddress().orElse(LOOPBACK));
         this.registry = new HostedGroupRegistry(new FileRegistryStore(settings.home()));
         this.enrollment = new Enrollment(machine, settings.peerPort(), machines, registry, new HttpRegistryClient(), clock);
-        this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort)));
+        Distribution packaged = new Distribution(distribution, processes);
+        ClusterFilesSource source = new ClusterFilesSource(packaged);
+        this.engine = new DockerNodeEngine(processes, settings.home(), packaged.cluster());
+        DirectoryCorpusMirror mirror = new DirectoryCorpusMirror(settings.home().resolve(DockerNodeEngine.MIRROR),
+                distribution.resolve("workload").resolve("corpus.sha256"), source.corpusImage(), engine, processes);
+        BringUpSeat bringUp = new BringUpSeat(new PlanDeployment(), source, engine, mirror, new NetworkQuorumProbe());
+        this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)));
+        this.jobs = new JobRunner(catalog, jobStore, clock);
+
     }
 
     public DesktopSettings settings() {
@@ -82,7 +102,7 @@ public final class DesktopFactory {
     }
 
     public JobRunner jobRunner() {
-        return new JobRunner(catalog, jobStore, clock);
+        return jobs;
     }
 
     public CheckPrerequisites prerequisites() {
