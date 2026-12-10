@@ -565,8 +565,8 @@ The scripts in `scripts/` and `cluster/`, and the gateway, also read these. `Tar
 | `TARANTINO_REPETITIONS` | 3 | Every experiment with trials, `local-comparison` included | Repetitions of each configuration (§9) |
 | `TARANTINO_DESIGNS` | `local grid` | `design-comparison`, `local-comparison`, `all.sh` | Designs to run, space-separated |
 | `TARANTINO_LOCAL_PROCESSES` | `1 2 3 4` | `local-comparison` | Worker processes of each trial on one computer, space-separated: `P1` to `P4` (§9) |
-| `TARANTINO_CONFIGURATIONS` | `W1 W2 W3 W4 W2P4` | `design-comparison` | Scaling configurations to run (§9) |
-| `TARANTINO_CLIENTS_LIST` | `8 32 64` | `design-comparison`, `local-comparison` | Concurrent clients of each search phase |
+| `TARANTINO_CONFIGURATIONS` | `W1 W2 W3 W4` | `design-comparison` | Scaling configurations to run (§9); `W2P4` runs only when named, since the campaign cuts it |
+| `TARANTINO_CLIENTS_LIST` | `8 32` | `design-comparison`, `local-comparison` | Concurrent clients of each search phase |
 | `TARANTINO_PHASE_TIMEOUT_SECONDS` | 1800 | Every experiment | Longest wait for a phase before the run gives up |
 | `TARANTINO_FAULT_SECONDS` | 120 | `node-loss` | Time the stopped nodes stay down together (§8.4) |
 | `TARANTINO_FAULT_RATE` | 50 | `node-loss`, `routing-trace` | Requests per second of the open-loop load |
@@ -575,8 +575,8 @@ The `bench` and `checks` jars read these, and nothing else does:
 
 | Variable | Default | Used by | Purpose |
 | --- | --- | --- | --- |
-| `TARANTINO_WARMUP_SECONDS` | 30 | `bench load` | Requests of each phase before the measurement, which are not recorded |
-| `TARANTINO_MEASUREMENT_SECONDS` | 60 | `bench load` | Measured part of each phase (reduced from 120 s by the §9 planning cut) |
+| `TARANTINO_WARMUP_SECONDS` | 10 | `bench load` | Requests of each phase before the measurement, which are not recorded (reduced from 30 s by the §9 planning cuts) |
+| `TARANTINO_MEASUREMENT_SECONDS` | 30 | `bench load` | Measured part of each phase (reduced from 120 s by the §9 planning cuts) |
 | `TARANTINO_REQUEST_TIMEOUT_SECONDS` | 20 | `bench load`, `checks` | Absolute client-side request timeout (`HttpRequest.timeout()`, distinct from `connectTimeout`, §6.7 and §12.3); 2 in the open-loop load of the fault tests |
 | `TARANTINO_PUBLIC_URL` | `http://localhost:8080` | `bench`, `checks` | Public port of a gateway (§6.1): `http://<address of n1>:<TARANTINO_PUBLIC_PORT>` on the cluster |
 | `TARANTINO_OPERATIONAL_URL` | `http://localhost:8081` | `bench`, `checks` | Operations port of a gateway |
@@ -1011,7 +1011,7 @@ Every scenario runs in each design, with the roles of every worker at their defa
 | --- | --- | --- | --- | --- | --- |
 | `F1-one-node` | `W4` | `n3` | A worker, a MongoDB secondary, a Consul server and a `control` follower | Yes | 3 |
 | `F1p-one-node-paused` | `W4` | `n3`, by pausing every process instead of killing it | The same | Yes | 1 |
-| `F2-two-nodes` | `W4` | `n3` and `n4` | Two workers, one MongoDB secondary, one Consul server and one `control` follower | No: limit test | 3 |
+| `F2-two-nodes` | `W4` | `n3` and `n4` | Two workers, one MongoDB secondary, one Consul server and one `control` follower | No: limit test | 1 |
 | `F3-three-nodes` | `W6` | `n4`, `n5` and `n6` | Three workers and nothing else | No: limit test | 2 |
 | `L1-majority-loss` | `W4` | `n2` and `n3` | Two workers, two of the three MongoDB members and Consul servers, a gateway and two `control` followers | No: limit test | 1 |
 | `P1-worker-process` | `W4` | None: only the worker of `n3`, with `kill-process.sh n3 worker` | Its worker; `n3`'s MongoDB secondary, Consul server and `control` follower keep running | Yes | 1 |
@@ -1131,7 +1131,7 @@ In `W1` a book has one copy and a partition no backup, because there is one node
 
 | Experiment | Script | Owner | Runs on | Measures (PDF §4.2) |
 | --- | --- | --- | --- | --- |
-| `design-comparison` | `scripts/bench/design-comparison.sh` | B | Both designs, `W1` to `W4` and `W2P4`, `TARANTINO_REPETITIONS` each | Ingestion, indexing, search, resource use and the cost of the copies |
+| `design-comparison` | `scripts/bench/design-comparison.sh` | B | Both designs, `W1` to `W4`, and `W2P4` when `TARANTINO_CONFIGURATIONS` names it, `TARANTINO_REPETITIONS` each | Ingestion, indexing, search, resource use and the cost of the copies |
 | `index-batch` | `scripts/bench/index-batch.sh` | B | Both designs at `W4` with `TARANTINO_INDEX_BATCH=100`, `TARANTINO_REPETITIONS` each, without search phases, against the `W4` trials of `design-comparison`, which have 250 | The batch size of the Stage 2 report, §7.3, on the cluster |
 | `doc-replicas` | `scripts/bench/doc-replicas.sh` | A | Design `local` at `W4` with `TARANTINO_DOCUMENT_REPLICAS=1`, `TARANTINO_REPETITIONS` times, without search phases, against the `W4` `local` trials of `design-comparison`, which have 2 | What the second copy of every document costs |
 | `grid-backups` | `scripts/bench/grid-backups.sh` | B | Design `grid` at `W4` with `TARANTINO_GRID_BACKUPS=0`, `TARANTINO_REPETITIONS` times, against the `W4` grid trials of `design-comparison`, which have 1 | The effect of replication on indexing, search, memory and network (PDF §3.2) |
@@ -1252,16 +1252,16 @@ The report gives every step with its runs, says which one decided, where the cho
 
 A node's clock offset is measured by asking `GET /internal/time` of a worker or of `control` on that node five times and keeping the answer with the shortest round trip: the node's clock minus the midpoint of that round trip on the operator machine. A shift uses the offset measured at the start of the run, and the one at the end only for a node without the first; offsets are never interpolated, and the end one shows the drift. Any figure that subtracts instants of two machines says so, with the offsets of its run.
 
-**The campaign.** `scripts/bench/all.sh` runs everything in four blocks, each also on its own with `--only <block>`, and writes `runs.txt` with each step, its exit code and its run folders. It refuses to start unless the session was started at the checked-out commit, that commit is on `origin/dev`, the tree is clean outside `benchmarks/runs/`, every node answers over SSH with that commit's images loaded and its mirror checked, and the operator machine exports no `TARANTINO_*` variable that a process would read. `--dry-run` prints the steps and checks those same conditions, read-only, refusing as a real run would, without running anything. Block `behaviour` needs `--course-client <path to load-test.jar>`, because the course client's jar is not in the repository.
+**The campaign.** `scripts/bench/all.sh` runs everything in four blocks, each also on its own with `--only <block>`, narrowed to one design with `--design <design>` or to some of its scripts with `--script <script>`, and writes `runs.txt` with each step, its exit code and its run folders. It refuses to start unless the session was started at the checked-out commit, that commit is on `origin/dev`, the tree is clean outside `benchmarks/runs/`, every node answers over SSH with that commit's images loaded and its mirror checked, and the operator machine exports no `TARANTINO_*` variable that a process would read. `--dry-run` prints the steps and checks those same conditions, read-only, refusing as a real run would, without running anything. Block `behaviour` needs `--course-client <path to load-test.jar>`, because the course client's jar is not in the repository.
 
-1. `comparison`: `design-comparison`, `grid-backups`, `index-batch` and `doc-replicas`, their repetitions interleaved.
+1. `comparison`: `design-comparison` and `grid-backups`, their repetitions interleaved.
 2. `behaviour`: for each design, `index-freshness`, `routing-trace`, `role-rotation` and `course-client`.
-3. `faults`: for each design, `F1-one-node` three times, `F1p-one-node-paused` once, `F2-two-nodes` three times, `L1-majority-loss` once, `P1-worker-process` once and `C1-cold-restart` once, the two designs alternating run by run: `all.sh` runs `scripts/chaos/<scenario>.sh <design> --run <n>`, one run each. Then `bench fault-summary` over the runs of each design.
+3. `faults`: for each design, `F1-one-node` three times, `F2-two-nodes` once and `L1-majority-loss` once, the two designs alternating run by run: `all.sh` runs `scripts/chaos/<scenario>.sh <design> --run <n>`, one run each. Then `bench fault-summary` over the runs of each design.
 4. `six`: only in a session with six nodes, `F3-three-nodes` twice for each design, alternating, and `bench fault-summary` again over every fault run of each design.
 
 `queue-take` runs outside `all.sh`, on the development stack. A block may span sessions, once the runs of the earlier sessions are on `dev`, since `bench fault-summary` reads the fault runs in the clone; a trial, a run and a repetition of `design-comparison` never do. Every block runs from one commit. Two blocks may come from different commits only if the diff between them touches nothing under `common/`, `worker/`, `services/`, `cluster/` or `workload/`; otherwise the earlier block runs again.
 
-The first three planning cuts are already applied: `TARANTINO_MEASUREMENT_SECONDS` reduced from 120 to 60 in every trial of both designs (§4.7), and `gateway-retry` and `routing-readiness` removed from block `behaviour`. If the timetable F4 measures still does not fit in the lab time left, the blocks first run at the same time on two clusters of five computers, each block on one cluster, when the lab has ten free; each manifest then lists the other cluster's computers, whose traffic shares the lab network. If it still does not fit, the remaining cuts apply in this order until it does, and nothing else is cut: `C1-cold-restart`; `P1-worker-process`; `F1p-one-node-paused`; `doc-replicas`; `W2P4`; `index-batch`; the 64-client phase; the third run of `F2-two-nodes`. Never cut: `W1` to `W4` in both designs with three repetitions, `grid-backups`, `queue-take`, which needs no lab time, `checks equivalence` in every trial, `F1-one-node` three times in each design, and the integrity check of every fault run.
+The campaign runs in one lab session of about four and a half hours, on two clusters of five computers at the same time, each manifest listing the other cluster's computers, whose traffic shares the lab network: block `comparison` and block `behaviour` of design `local`, but for its `role-rotation`, on one; block `faults`, block `behaviour` of design `grid` and that `role-rotation` on the other. To fit it, every planning cut is applied: `TARANTINO_MEASUREMENT_SECONDS` reduced from 120 to 30 and `TARANTINO_WARMUP_SECONDS` from 30 to 10 in every trial of both designs (§4.7); `gateway-retry` and `routing-readiness` removed from block `behaviour`; `C1-cold-restart`, `P1-worker-process` and `F1p-one-node-paused`, whose scripts stay for a later session; `doc-replicas`, `W2P4` and `index-batch`; the 64-client phase; the second and third runs of `F2-two-nodes`; and the second and third repetitions of `routing-trace` (§12.4). Never cut: `W1` to `W4` in both designs with three repetitions, `grid-backups`, `queue-take`, which needs no lab time, `checks equivalence` in every trial, `F1-one-node` three times in each design, and the integrity check of every fault run.
 
 ## 10. Earlier stages
 
@@ -1402,7 +1402,7 @@ Each gateway is one container, `tarantino-gateway`, in which nginx runs as a dae
 
 ### 12.4 Routing traces
 
-`scripts/bench/routing-trace.sh <design>` deploys `W3` with `TARANTINO_CANDIDATES=mirror`, so that `n4` runs no worker, and waits until the corpus is published. It starts the open-loop load of §8.4 through the gateway of `n1`, and `bench health`, which records the Consul state of every `tarantino-query` instance every 200 ms. Then it runs the four cases below in this order, three times. Before each case it waits until every worker the case starts from is ready on the index version of `GET /index/status` and, in design `grid`, the cluster is safe. At the end of each repetition, `kill-process.sh n4 worker` takes the cluster back to `W3`; its events are recorded and not counted.
+`scripts/bench/routing-trace.sh <design>` deploys `W3` with `TARANTINO_CANDIDATES=mirror`, so that `n4` runs no worker, and waits until the corpus is published. It starts the open-loop load of §8.4 through the gateway of `n1`, and `bench health`, which records the Consul state of every `tarantino-query` instance every 200 ms. Then it runs the four cases below in this order, once (§9 cuts the second and third repetitions). Before each case it waits until every worker the case starts from is ready on the index version of `GET /index/status` and, in design `grid`, the cluster is safe. At the end, `kill-process.sh n4 worker` takes the cluster back to `W3`; its events are recorded and not counted.
 
 1. **A new instance joins.** `start-process.sh n4 worker`. Events: the command, `/health` of `n4-w1` answers `200`, its role `query` is `ACTIVE`, its `/ready/query` answers `200`, Consul reports it passing, it is in `query_ready`, it answers its first routed request.
 2. **An instance becomes unavailable.** `kill-process.sh n3 worker`. Events: the command, the first request the gateway retried or failed because of it, Consul reports it critical, it is out of `query_ready`.
