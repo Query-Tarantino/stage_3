@@ -34,12 +34,19 @@ import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
 import org.ulpgc.tarantino.devops.deployment.model.Requirements;
 import org.ulpgc.tarantino.frontend.adapters.PeerPortProbe;
+import org.ulpgc.tarantino.frontend.adapters.library.HttpDocumentPeers;
+import org.ulpgc.tarantino.frontend.adapters.library.HttpPublishedBooks;
+import org.ulpgc.tarantino.frontend.adapters.library.MongoBookCatalog;
+import org.ulpgc.tarantino.frontend.commands.BookFactsCache;
+import org.ulpgc.tarantino.frontend.commands.BrowseCatalog;
+import org.ulpgc.tarantino.frontend.commands.ReadBook;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -50,6 +57,9 @@ public final class DesktopFactory {
 
     private static final String WORKER_HEAP = "TARANTINO_WORKER_HEAP";
     private static final String LOOPBACK = "127.0.0.1";
+    private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
+    private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
+    private static final String DEFAULT_PUBLIC_PORT = "80";
 
     private final DesktopSettings settings;
     private final Path distribution = DistributionRoot.current();
@@ -65,6 +75,8 @@ public final class DesktopFactory {
     private final DockerNodeEngine engine;
     private final JobRunner jobs;
     private final GroupRoles roles;
+    private final BrowseCatalog catalogOfBooks;
+    private final ReadBook reader;
 
     public DesktopFactory(DesktopSettings settings) {
         this.settings = settings;
@@ -86,6 +98,12 @@ public final class DesktopFactory {
                 new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)));
         this.jobs = new JobRunner(catalog, jobStore, clock);
         this.roles = new GroupRoles(enrollment, new HttpControlClient());
+        BookFactsCache facts = new BookFactsCache();
+        MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
+        Duration peerTimeout = Duration.ofSeconds(Long.parseLong(EnvFiles.read(packaged.cluster().resolve("timing.env")).get(PEER_TIMEOUT)));
+        int publicPort = Integer.parseInt(EnvFiles.read(packaged.cluster().resolve("resources.env")).getOrDefault(PUBLIC_PORT, DEFAULT_PUBLIC_PORT));
+        this.catalogOfBooks = new BrowseCatalog(books, new HttpPublishedBooks(roles::gateways, publicPort), facts);
+        this.reader = new ReadBook(books, new HttpDocumentPeers(roles::workers, peerTimeout), facts);
 
     }
 
@@ -127,6 +145,14 @@ public final class DesktopFactory {
 
     public GroupRoles roles() {
         return roles;
+    }
+
+    public BrowseCatalog booksCatalog() {
+        return catalogOfBooks;
+    }
+
+    public ReadBook reader() {
+        return reader;
     }
 
     public GroupDirectory directory() {

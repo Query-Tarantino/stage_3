@@ -8,6 +8,7 @@ import org.ulpgc.tarantino.frontend.adapters.SeatKeeper;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
 import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
 import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
+import org.ulpgc.tarantino.frontend.adapters.http.LibraryApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
 import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
@@ -65,7 +66,8 @@ public final class DesktopMain {
                 new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
                 new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register,
                 new GroupApi(factory.enrollment(), factory.directory(), jobs, factory.jobStore())::register,
-                new RolesApi(factory.roles())::register));
+                new RolesApi(factory.roles())::register,
+                new LibraryApi(factory.booksCatalog(), factory.reader())::register));
     }
 
     private static void startDiscovery(DesktopFactory factory) {
