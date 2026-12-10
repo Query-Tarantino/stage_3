@@ -18,7 +18,7 @@ health_pid=""
 ingest_pid=""
 
 fail_usage() {
-    echo "Usage: $0 <local|grid> [--dry-run]" >&2
+    echo "Usage: $0 <local|grid> [--dry-run | --run <1 to $RUNS_PER_DESIGN>]" >&2
     exit "$WRONG_USAGE"
 }
 
@@ -178,7 +178,7 @@ fault_run() {
     local design=$1 run_dir=$2
     trap stop_background EXIT
     print_expectations "$design"
-    cluster/bench.sh fault "$run_dir" start "$SCENARIO" "$design" "$CONFIGURATION" "$FAILURE_KIND" "$WITHIN_TOLERANCE" \
+    cluster/bench.sh fault "$run_dir" start "$SCENARIO" "$design" "$CONFIGURATION" "$FAILURE_KIND" "${WITHIN_TOLERANCE%%,*}" \
         "${STOPPED_NODES[@]}"
     if ! healthy_baseline "$design" "$run_dir"; then
         echo "Step 1: the baseline is not healthy, so $run_dir stops here and does not count"
@@ -194,29 +194,38 @@ fault_run() {
     collect "$run_dir"
 }
 
-run_every_repetition() {
-    local design=$1 repetition run_dir
+run_repetitions() {
+    local design=$1 first=$2 last=$3 repetition run_dir
     require_inventory
     export_cluster_environment
-    for (( repetition = 1; repetition <= RUNS_PER_DESIGN; repetition++ )); do
+    for (( repetition = first; repetition <= last; repetition++ )); do
         run_dir=$(open_run "$design" "$repetition")
         echo "Opened run $(basename "$run_dir") for $SCENARIO in design $design, run $repetition of $RUNS_PER_DESIGN"
         fault_run "$design" "$run_dir" 2>&1 | tee -a "$run_dir/log.txt"
     done
 }
 
+is_repetition() {
+    [[ $1 =~ ^[1-9][0-9]*$ ]] && (( $1 <= RUNS_PER_DESIGN ))
+}
+
 run_scenario() {
-    if (( $# < 1 || $# > 2 )) || [[ $# == 2 && $2 != --dry-run ]]; then
-        fail_usage
-    fi
+    case "$#:${2:-}" in
+        1:) ;;
+        2:--dry-run) ;;
+        3:--run) is_repetition "$3" || fail_usage ;;
+        *) fail_usage ;;
+    esac
     case $1 in
         local | grid) ;;
         *) fail_usage ;;
     esac
-    if (( $# == 2 )); then
-        print_expectations "$1"
-        print_steps "$1"
-        return
-    fi
-    run_every_repetition "$1"
+    case ${2:-} in
+        --dry-run)
+            print_expectations "$1"
+            print_steps "$1"
+            ;;
+        --run) run_repetitions "$1" "$3" "$3" ;;
+        *) run_repetitions "$1" 1 "$RUNS_PER_DESIGN" ;;
+    esac
 }
