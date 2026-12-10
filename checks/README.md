@@ -2,10 +2,10 @@
 
 Every command runs from the root of the repository, against whatever is deployed: the single-host stack by default, or the lab with the two URLs of a gateway.
 
-Run the functional API checks and validate every response against `api/openapi.yaml`:
+Run the functional API checks and validate every response against `api/openapi.yaml`. On the development stack they run inside its Compose network, where they reach `control` and every worker, as CI runs them:
 
 ```bash
-java -jar checks/target/checks-1.0-SNAPSHOT.jar
+docker compose -f docker-compose.dev.yml run --rm checks
 ```
 
 On the lab, from the operator machine, where the jar runs from the `tarantino-bench` image:
@@ -19,7 +19,7 @@ They cover the public routes, `/documents/{words}` against `/search`, the filter
 Check that every ready instance answers the query set exactly as expected, every one on the same index version, before any speed is compared (`SPEC.md` §9). It compares the `total` and the complete ordered list of books, page by page:
 
 ```bash
-java -jar checks/target/checks-1.0-SNAPSHOT.jar equivalence workload/expected/sample-queries.json   # development stack and CI
+docker compose -f docker-compose.dev.yml run --rm checks equivalence workload/expected/sample-queries.json   # development stack and CI
 cluster/checks.sh equivalence workload/expected/corpus-queries.json                                 # the lab, with the whole corpus
 ```
 
