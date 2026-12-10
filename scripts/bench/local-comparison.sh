@@ -103,20 +103,24 @@ require_inputs() {
     [[ -f $BENCH_JAR ]] || fail "$BENCH_JAR is missing: mvn -DskipTests package first"
     [[ -f $CORPUS_QUERIES ]] || fail "$CORPUS_QUERIES is missing"
     (( $(find "$MIRROR" -type f | wc -l) >= $(corpus_books) )) || fail "$MIRROR holds fewer books than $CORPUS_SHA"
-    command -v java > /dev/null || fail "java is missing: bench stats runs on this computer, where docker is"
+    command -v java > /dev/null || fail "java is missing: bench stats and bench manifest run on this computer, where docker is"
 }
 
 in_stack() {
-    "${COMPOSE[@]}" run --rm -T "$@" < /dev/null
+    "${COMPOSE[@]}" run --rm -T --no-deps -e "TARANTINO_PUBLIC_URL=$PUBLIC_URL" -e "TARANTINO_OPERATIONAL_URL=$OPERATIONAL_URL" "$@" < /dev/null
 }
 
 bench() {
     in_stack bench "$@"
 }
 
+bench_here() {
+    java -jar "$BENCH_JAR" "$@" < /dev/null
+}
+
 start_stats() {
     mkdir -p "$1/nodes/$NODE"
-    java -jar "$BENCH_JAR" stats "$1/nodes/$NODE" < /dev/null > /dev/null 2>&1 &
+    bench_here stats "$1/nodes/$NODE" > /dev/null 2>&1 &
     stats_pid=$!
 }
 
@@ -131,8 +135,8 @@ stop_stats() {
 deploy() {
     local design=$1 processes=$2
     "${COMPOSE[@]}" --profile tools down -v < /dev/null > /dev/null 2>&1 || true
-    TARANTINO_INDEX_DESIGN=$design TARANTINO_CANDIDATES=mirror \
-        "${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 300 --scale "worker=$processes" < /dev/null
+    export TARANTINO_INDEX_DESIGN=$design TARANTINO_CANDIDATES=mirror
+    "${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 300 --scale "worker=$processes" < /dev/null
 }
 
 collect_logs() {
@@ -173,7 +177,7 @@ run_trial() {
     echo "Step 6 at $(instant): the logs are collected, the indexing measured and the trial recorded"
     collect_logs "$run_dir" "$trial"
     bench indexing "$run_dir" "$trial" || { echo "Trial $trial: bench indexing has no measures"; outcome=1; }
-    bench manifest trial "$run_dir" "$trial" || echo "Trial $trial: bench manifest trial failed"
+    bench_here manifest trial "$run_dir" "$trial" || echo "Trial $trial: bench manifest trial failed"
     return "$outcome"
 }
 
@@ -184,13 +188,13 @@ finish_run() {
     while read -r trial design processes; do
         bench usage "$run_dir" "$trial" || echo "Trial $trial: bench usage has no measures"
     done < <(trials_of "$repetition")
-    bench manifest finish "$run_dir" || echo "bench manifest finish failed"
+    bench_here manifest finish "$run_dir" || echo "bench manifest finish failed"
     "${COMPOSE[@]}" --profile tools down -v < /dev/null > /dev/null 2>&1 || true
 }
 
 measure_repetition() {
     local repetition=$1 run_id run_dir failed=0 trial design processes
-    run_id=$(bench manifest start "$RUNS_DIR" "$EXPERIMENT" 0 -- "$0" --repetition "$repetition" | tr -d '\r' | tail -n 1) \
+    run_id=$(bench_here manifest start "$RUNS_DIR" "$EXPERIMENT" 0 -- "$0" --repetition "$repetition" | tr -d '\r' | tail -n 1) \
         || fail "bench manifest start failed"
     run_dir=$RUNS_DIR/$run_id
     echo "Opened run $run_id: repetition $repetition of $REPETITIONS"
