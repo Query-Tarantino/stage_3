@@ -12,20 +12,22 @@ const PREREQUISITES = {
     "lan-address": {label: "Conectado a la red local", action: "Conecta el equipo a la red del laboratorio, o indica su dirección con TARANTINO_LAN_ADDRESS."}
 };
 
+const IN_BYTES = ["memory", "disk"];
+
 function describe(prerequisite) {
     const known = PREREQUISITES[prerequisite.name] || {label: prerequisite.name, action: ""};
-    const gib = prerequisite.value && /^[0-9]+$/.test(prerequisite.value) ? (Number(prerequisite.value) / GIB).toFixed(1) : "";
+    const gib = IN_BYTES.includes(prerequisite.name) ? (Number(prerequisite.value) / GIB).toFixed(1) : "";
     const action = known.action.replace("{value}", prerequisite.value ?? "").replace("{gib}", gib);
-    return {label: known.label, action};
+    return {label: known.label, action, shown: gib ? gib + " GiB" : prerequisite.value ?? ""};
 }
 
 function prerequisiteRow(prerequisite) {
-    const {label, action} = describe(prerequisite);
+    const {label, action, shown} = describe(prerequisite);
     return element("li", {class: prerequisite.met ? "check met" : "check unmet"},
         element("span", {class: "mark", "aria-hidden": "true"}, prerequisite.met ? "✓" : "!"),
         element("div", {},
             element("strong", {}, label),
-            prerequisite.met ? element("span", {class: "value"}, prerequisite.value ?? "") : element("p", {}, action)));
+            prerequisite.met ? element("span", {class: "value"}, shown) : element("p", {}, action)));
 }
 
 export async function renderSetup(view, next) {
