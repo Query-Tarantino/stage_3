@@ -18,6 +18,7 @@
         <module>worker</module>
         <module>bench</module>
         <module>checks</module>
+        <module>devops</module>
     </modules>
 
     <properties>
@@ -42,6 +43,11 @@
             <dependency>
                 <groupId>org.ulpgc.tarantino</groupId>
                 <artifactId>common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-core</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
