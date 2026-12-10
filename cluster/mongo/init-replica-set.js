@@ -6,6 +6,7 @@ const POLL_MILLIS = 1000;
 const NOT_YET_INITIALIZED = 'NotYetInitialized';
 
 const hosts = process.env.TARANTINO_MONGO_URI.split('//')[1].split('/')[0].split(',');
+const acceptElectedPrimary = process.env.TARANTINO_ACCEPT_ELECTED_PRIMARY === 'true';
 
 function initiated() {
     try {
@@ -30,12 +31,17 @@ if (!initiated()) {
     });
 }
 
+function settled(primary) {
+    return acceptElectedPrimary ? hosts.includes(primary) : primary === hosts[0];
+}
+
+const wanted = acceptElectedPrimary ? 'a member' : hosts[0];
 const deadline = Date.now() + WAIT_MILLIS;
-while (db.hello().primary !== hosts[0]) {
+while (!settled(db.hello().primary)) {
     if (Date.now() > deadline) {
-        print(`${hosts[0]} is not the primary of ${REPLICA_SET} after ${WAIT_MILLIS / 1000} s`);
+        print(`${REPLICA_SET} has not elected ${wanted} as its primary after ${WAIT_MILLIS / 1000} s`);
         quit(1);
     }
     sleep(POLL_MILLIS);
 }
-print(`${hosts[0]} is the primary of ${REPLICA_SET}`);
+print(`${db.hello().primary} is the primary of ${REPLICA_SET}`);

@@ -4,7 +4,7 @@ x-process: &process
   restart: "no"
 
 x-node-environment: &node-environment
-  - ../../node.env
+  - ${TARANTINO_NODE_ENV:-../../node.env}
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 5s
