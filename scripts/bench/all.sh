@@ -14,16 +14,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 readonly BLOCKS=(comparison behaviour faults six)
 readonly DESIGNS=(local grid)
 readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
-readonly COMPARISON_SCRIPTS=(design-comparison grid-backups index-batch doc-replicas)
+readonly COMPARISON_SCRIPTS=(design-comparison grid-backups)
 readonly BEHAVIOUR_SCRIPTS=(index-freshness routing-trace role-rotation)
 readonly COURSE_CLIENT=course-client
-readonly FAULT_SCENARIOS=(F1-one-node F1p-one-node-paused F2-two-nodes L1-majority-loss P1-worker-process C1-cold-restart)
-declare -rA FAULT_RUNS=([F1-one-node]=3 [F1p-one-node-paused]=1 [F2-two-nodes]=3 [L1-majority-loss]=1
-    [P1-worker-process]=1 [C1-cold-restart]=1)
+readonly FAULT_SCENARIOS=(F1-one-node F2-two-nodes L1-majority-loss)
+declare -rA FAULT_RUNS=([F1-one-node]=3 [F2-two-nodes]=1 [L1-majority-loss]=1)
 readonly SIX_SCENARIO=F3-three-nodes
 readonly SIX_RUNS=2
 readonly SIX_NODES=6
-readonly CUTS="F1p-one-node-paused; doc-replicas; W2P4; index-batch; the 64-client phase; the third run of F2-two-nodes"
+readonly CUTS="C1-cold-restart; P1-worker-process; F1p-one-node-paused; doc-replicas; W2P4; index-batch; the 64-client phase; the second and third runs of F2-two-nodes; the second and third repetitions of routing-trace; search phases of 10 s of warmup and 30 s of measurement"
 readonly RUNS_DIR=benchmarks/runs
 readonly SESSION_ENV="$HOME/tarantino/session.env"
 readonly INVENTORY=cluster/inventory.env
@@ -43,10 +42,12 @@ readonly SSH_OPTIONS=(-o BatchMode=yes -o ConnectTimeout=5)
 dry_run=false
 only_block=""
 course_client_jar=""
+only_design=""
+only_scripts=()
 
 usage() {
     local IFS='|'
-    echo "Usage: $0 [--dry-run] [--only ${BLOCKS[*]}] [--course-client <path to load-test.jar>]" >&2
+    echo "Usage: $0 [--dry-run] [--only ${BLOCKS[*]}] [--design ${DESIGNS[*]}] [--script <script>]... [--course-client <path to load-test.jar>]" >&2
     exit "$WRONG_USAGE"
 }
 
@@ -62,6 +63,16 @@ read_flags() {
             --course-client)
                 (( $# > 1 )) && [[ $2 != *[[:space:]]* ]] || usage
                 course_client_jar=$(absolute "$2")
+                shift
+                ;;
+            --design)
+                (( $# > 1 )) && [[ " ${DESIGNS[*]} " == *" $2 "* ]] || usage
+                only_design=$2
+                shift
+                ;;
+            --script)
+                (( $# > 1 )) && [[ $2 =~ ^[A-Za-z0-9-]+$ ]] || usage
+                only_scripts+=("$2")
                 shift
                 ;;
             *) usage ;;
@@ -148,8 +159,30 @@ steps() {
             echo "skipped six: the session has $(node_count) nodes, not $SIX_NODES"
             continue
         fi
-        steps_of "$block"
+        steps_of "$block" | selected_steps
     done < <(selected_blocks)
+}
+
+selected_steps() {
+    local step fields script design
+    while read -r step; do
+        read -r -a fields <<< "$step"
+        script=$(basename "${fields[0]}" .sh)
+        design=$(design_of "${fields[@]:1}")
+        [[ -z $only_design || -z $design || $design == "$only_design" ]] || continue
+        (( ${#only_scripts[@]} == 0 )) || [[ " ${only_scripts[*]} " == *" $script "* ]] || continue
+        echo "$step"
+    done
+}
+
+design_of() {
+    local field
+    for field in "$@"; do
+        if [[ " ${DESIGNS[*]} " == *" $field "* ]]; then
+            echo "$field"
+            return
+        fi
+    done
 }
 
 fault_runs() {
@@ -262,7 +295,7 @@ main() {
     mapfile -t planned < <(steps)
     if $dry_run; then
         printf '%s\n' "${planned[@]}"
-        echo "Cuts, in this order, if the timetable F4 measures does not fit: $CUTS"
+        echo "Cut to fit the lab's timetable (SPEC 9): $CUTS"
     fi
     refused=$(refusals)
     if [[ -n $refused ]]; then
