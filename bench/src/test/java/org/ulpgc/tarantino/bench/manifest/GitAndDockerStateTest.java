@@ -2,10 +2,13 @@ package org.ulpgc.tarantino.bench.manifest;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
+import org.ulpgc.tarantino.common.json.TarantinoJson;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -22,6 +25,20 @@ class GitAndDockerStateTest {
                 GitState.BRANCH, "arch-testing\n"));
 
         assertEquals(new GitState("3f2a9c1", true, "arch-testing"), GitState.of(runner));
+    }
+
+    @Test
+    void readsAPackageFromItsManifestAndCallsItDirtyOnceAFileChanges(@TempDir Path root) throws IOException {
+        Path timing = Files.writeString(root.resolve("timing.env"), "TARANTINO_LEASE_SECONDS=30\n");
+        Files.writeString(root.resolve(DistributionManifest.FILE), TarantinoJson.write(new DistributionManifest("1.2",
+                "0123456789abcdef0123456789abcdef01234567", Instant.parse("2026-12-10T12:00:00Z"), Map.of("timing.env", DistributionManifest.sha256(timing)))));
+        CommandRunner noGit = answering(Map.of());
+
+        GitState intact = GitState.of(noGit, root);
+        Files.writeString(timing, "TARANTINO_LEASE_SECONDS=31\n");
+
+        assertEquals(new GitState("0123456", true, "package-1.2"), intact);
+        assertFalse(GitState.of(noGit, root).clean());
     }
 
     @Test
