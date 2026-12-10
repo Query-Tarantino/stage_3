@@ -119,10 +119,16 @@ require_inputs() {
     cluster/sync-mirror.sh --check < /dev/null || fail "the mirror of some node does not match $CORPUS_CHECKSUMS"
 }
 
+stopped_at_limit() {
+    local outcome=$1 elapsed_seconds=$2
+    (( outcome == STOPPED_AT_LIMIT || outcome == KILLED_AT_LIMIT )) && (( elapsed_seconds >= CLIENT_SECONDS ))
+}
+
 run_course_client() {
-    local jar_abs=$1 public_url=$2 run_dir=$3 image outcome=0
+    local jar_abs=$1 public_url=$2 run_dir=$3 image outcome=0 started_at
     image="$BENCH_IMAGE:$(repository_commit "$PWD")"
     docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
+    started_at=$SECONDS
     timeout --kill-after="$KILL_AFTER_SECONDS" "$CLIENT_SECONDS" docker run --rm --pull never --network host --name "$CLIENT_CONTAINER" \
         --user "$(id -u):$(id -g)" \
         --volume /etc/passwd:/etc/passwd:ro \
@@ -133,7 +139,7 @@ run_course_client() {
         -jar /course-client/load-test.jar "$public_url" \
         2>&1 | tee "$run_dir/course-client.log" || outcome=$?
     docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
-    if (( outcome == STOPPED_AT_LIMIT || outcome == KILLED_AT_LIMIT )); then
+    if stopped_at_limit "$outcome" "$(( SECONDS - started_at ))"; then
         echo "course-client: the client never ends, so it was stopped at $CLIENT_SECONDS s, after its ramp"
         return 0
     fi
@@ -196,6 +202,7 @@ measure() {
 }
 
 main() {
+    local jar_abs
     if (( $# < 2 || $# > 3 )); then
         fail_usage
     fi
@@ -206,8 +213,9 @@ main() {
     [[ -n $2 ]] || fail_usage
     if (( $# == 3 )); then
         [[ $3 == --dry-run ]] || fail_usage
-        require_client_jar "$2"
-        print_plan "$1" "$2"
+        jar_abs=$(resolve_path "$2")
+        require_client_jar "$jar_abs"
+        print_plan "$1" "$jar_abs"
         return 0
     fi
     measure "$1" "$2"
