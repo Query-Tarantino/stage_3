@@ -60,16 +60,22 @@ fi
 cat > "${CONF_DIR}/upstreams.conf" <<'EOF'
 upstream query_ready {
     zone query_ready 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
     server 127.0.0.1:1 down;
 }
 
 upstream workers {
     zone workers 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
     server 127.0.0.1:1 down;
 }
 
 upstream control {
     zone control 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
     server 127.0.0.1:1 down;
 }
 EOF

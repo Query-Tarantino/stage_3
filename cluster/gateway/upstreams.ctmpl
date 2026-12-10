@@ -5,6 +5,8 @@
 {{- end -}}
 upstream query_ready {
     zone query_ready 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
 {{- with service (printf "%s|passing" $queryService) }}
 {{-   range . }}
     server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
@@ -16,6 +18,8 @@ upstream query_ready {
 
 upstream workers {
     zone workers 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
 {{- with service "tarantino-worker|passing" }}
 {{-   range . }}
     server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
@@ -27,6 +31,8 @@ upstream workers {
 
 upstream control {
     zone control 64k;
+    keepalive 32;
+    keepalive_timeout 20s;
 {{- with service "tarantino-control|passing" }}
 {{-   range . }}
     server {{ .Address }}:{{ .Port }} max_fails=1 fail_timeout=10s;
