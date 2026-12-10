@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,7 +24,7 @@ class CopiesToolTest {
         placement(run, GRID_TRIAL, "n1-w2", "n1", 220.0, 480.0, "{\"backup_cost_mb\": 60.0}", 300 * MEBIBYTE);
         placement(run, GRID_TRIAL, "n2-w1", "n2", 210.0, 450.0, "{\"backup_cost_mb\": 90.0}", 290 * MEBIBYTE);
 
-        assertEquals(CopiesTool.DONE, CopiesTool.run(run, GRID_TRIAL));
+        assertEquals(CopiesTool.DONE, CopiesTool.run(run, GRID_TRIAL, OptionalDouble::empty));
 
         assertEquals(List.of(
                         "metric,configuration,mean,std_dev,ci_95,p50,p95,p99,unit",
@@ -37,11 +38,12 @@ class CopiesToolTest {
     void countsNoBackupInDesignLocal(@TempDir Path run) throws IOException {
         placement(run, "design-local-config-W1-rep-1", "n1-w1", "n1", 200.0, 650.0, "null", 600 * MEBIBYTE);
 
-        assertEquals(CopiesTool.DONE, CopiesTool.run(run, "design-local-config-W1-rep-1"));
+        assertEquals(CopiesTool.DONE, CopiesTool.run(run, "design-local-config-W1-rep-1", () -> OptionalDouble.of(512.0)));
 
         List<String> rows = Files.readAllLines(run.resolve(SummaryStats.FILE_NAME));
         assertEquals("index_memory,\"design=local,config=W1\",450.00,0.00,0.00,450.00,450.00,450.00,MiB", rows.get(1));
         assertEquals("index_backup_memory,\"design=local,config=W1\",0.00,0.00,0.00,0.00,0.00,0.00,MiB", rows.get(2));
+        assertEquals("index_store,\"design=local,config=W1\",512.00,0.00,0.00,512.00,512.00,512.00,MiB", rows.get(4));
     }
 
     @Test
@@ -49,7 +51,7 @@ class CopiesToolTest {
         Path trial = Files.createDirectories(run.resolve("placement").resolve(GRID_TRIAL));
         Files.writeString(trial.resolve("n1-w1-loaded.json"), "{\"heap_used_mb\": 500.0}");
 
-        assertEquals(CopiesTool.FAILED, CopiesTool.run(run, GRID_TRIAL));
+        assertEquals(CopiesTool.FAILED, CopiesTool.run(run, GRID_TRIAL, OptionalDouble::empty));
         assertFalse(Files.exists(run.resolve(SummaryStats.FILE_NAME)));
     }
 
