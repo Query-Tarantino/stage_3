@@ -13,7 +13,10 @@ readonly RUNS_DIR=benchmarks/runs
 readonly BENCH=cluster/bench.sh
 readonly CHECKS=cluster/checks.sh
 readonly CLIENT_SECONDS=900
+readonly KILL_AFTER_SECONDS=30
 readonly STOPPED_AT_LIMIT=124
+readonly KILLED_AT_LIMIT=137
+readonly CLIENT_JAR_SHA256=fed53e274468d61e478b21d6e3b56532ea9b7134b85b3fdabdb4f5ab0395155d
 readonly CLIENT_CONTAINER=course-client
 readonly CLUSTER_SCRIPTS=(
     cluster/teardown.sh
@@ -92,13 +95,20 @@ print_plan() {
     local design=$1 jar_path=$2
     state_hypotheses "$design"
     echo "Deploy: design $design at $CONFIGURATION with TARANTINO_CANDIDATES=$CANDIDATES, wait until all books of $CORPUS_CHECKSUMS are PUBLISHED and ready"
-    echo "Client: java -jar load-test.jar http://<address of n1>:<TARANTINO_PUBLIC_PORT> using Java from $BENCH_IMAGE (JAR: $jar_path), stopped at $CLIENT_SECONDS s: it never ends, and its ramp takes about 13 to 14 min"
+    echo "Client: java -jar load-test.jar http://<address of n1>:<TARANTINO_PUBLIC_PORT> using Java from $BENCH_IMAGE (JAR: $jar_path, SHA-256 $CLIENT_JAR_SHA256 required), stopped at $CLIENT_SECONDS s: it never ends, and its ramp takes about 13 to 14 min"
     echo "Outputs: course-client.log, collected gateway logs, and documents.json from checks documents"
+}
+
+require_client_jar() {
+    local jar_path=$1
+    [[ -f $jar_path && -r $jar_path ]] || fail "course client JAR not found or unreadable: $jar_path"
+    [[ $(jar_sha256 "$jar_path") == "$CLIENT_JAR_SHA256" ]] \
+        || fail "$jar_path is not the course client built from the professors' JDK9+ source (SHA-256 $CLIENT_JAR_SHA256)"
 }
 
 require_inputs() {
     local jar_abs=$1 script file
-    [[ -f $jar_abs && -r $jar_abs ]] || fail "course client JAR not found or unreadable: $jar_abs"
+    require_client_jar "$jar_abs"
     for script in "${CLUSTER_SCRIPTS[@]}"; do
         [[ -x $script ]] || fail "$script is missing or not executable"
     done
@@ -113,7 +123,7 @@ run_course_client() {
     local jar_abs=$1 public_url=$2 run_dir=$3 image outcome=0
     image="$BENCH_IMAGE:$(repository_commit "$PWD")"
     docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
-    timeout "$CLIENT_SECONDS" docker run --rm --pull never --network host --name "$CLIENT_CONTAINER" \
+    timeout --kill-after="$KILL_AFTER_SECONDS" "$CLIENT_SECONDS" docker run --rm --pull never --network host --name "$CLIENT_CONTAINER" \
         --user "$(id -u):$(id -g)" \
         --volume /etc/passwd:/etc/passwd:ro \
         --volume /etc/group:/etc/group:ro \
@@ -123,7 +133,7 @@ run_course_client() {
         -jar /course-client/load-test.jar "$public_url" \
         2>&1 | tee "$run_dir/course-client.log" || outcome=$?
     docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
-    if (( outcome == STOPPED_AT_LIMIT )); then
+    if (( outcome == STOPPED_AT_LIMIT || outcome == KILLED_AT_LIMIT )); then
         echo "course-client: the client never ends, so it was stopped at $CLIENT_SECONDS s, after its ramp"
         return 0
     fi
@@ -196,6 +206,7 @@ main() {
     [[ -n $2 ]] || fail_usage
     if (( $# == 3 )); then
         [[ $3 == --dry-run ]] || fail_usage
+        require_client_jar "$2"
         print_plan "$1" "$2"
         return 0
     fi
