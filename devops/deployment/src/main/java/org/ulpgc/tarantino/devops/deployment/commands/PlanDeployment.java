@@ -53,7 +53,7 @@ public final class PlanDeployment {
         shared.put("IMAGE_TAG", inputs.imageTag());
         shared.put("TARANTINO_HAZELCAST", withPort(inputs.nodes(), HAZELCAST_PORT) + ","
                 + withPort(inputs.nodes().subList(0, Math.min(SECOND_WORKER_NODES, inputs.nodes().size())), SECOND_HAZELCAST_PORT));
-        shared.put("TARANTINO_MONGO_URI", "mongodb://" + withPort(servers, MONGO_PORT) + "/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary");
+        shared.put("TARANTINO_MONGO_URI", mongoUri(servers.stream().map(NodeAddress::address).toList()));
         shared.put("CONSUL_JOIN", servers.stream().map(NodeAddress::address).collect(Collectors.joining(",")));
         return shared;
     }
@@ -76,6 +76,12 @@ public final class PlanDeployment {
             profiles.addAll(workerServices(workersPerNode));
         }
         return profiles;
+    }
+
+    /** {@code TARANTINO_MONGO_URI} for the replica set of these server addresses (SPEC §2.4). */
+    public static String mongoUri(List<String> servers) {
+        return "mongodb://" + servers.stream().map(server -> server + ":" + MONGO_PORT).collect(Collectors.joining(","))
+                + "/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary";
     }
 
     /** {@code worker}, {@code worker2}, …: the services of a node's workers in {@code cluster/compose.node.yml}. */
