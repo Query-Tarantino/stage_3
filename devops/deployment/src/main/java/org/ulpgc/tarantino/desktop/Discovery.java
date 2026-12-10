@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 
 public final class Discovery implements AutoCloseable {
-    public record Entry(GroupNetwork.Address address, GroupRegistry.Group group) {}
+    public record Entry(GroupNetwork.Address address, GroupRegistry.Group group,String enrollment) {}
     private record Seen(Entry entry, Instant seen) {}
     private static final int PORT = 41753;
     private final Map<UUID,Seen> groups = new ConcurrentHashMap<>();

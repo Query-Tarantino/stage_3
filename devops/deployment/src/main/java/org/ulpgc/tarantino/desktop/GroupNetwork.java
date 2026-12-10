@@ -36,6 +36,8 @@ public final class GroupNetwork implements AutoCloseable {
     private final HttpServer peer;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final Discovery discovery;
+    private String shortInvitation=UUID.randomUUID().toString();
+    private long invitationExpires=System.nanoTime()+Duration.ofMinutes(2).toNanos();
     private volatile Address current;
 
     public GroupNetwork(Path home, String host, int port) throws IOException {
@@ -63,9 +65,13 @@ public final class GroupNetwork implements AutoCloseable {
     private Address localAddress() {
         return new Address(host, peer.getAddress().getPort(), registry.group().id());
     }
-    private Discovery.Entry announcement() {
+    private synchronized Discovery.Entry announcement() {
         var group = registry.group();
-        return group == null ? null : new Discovery.Entry(localAddress(), group);
+        if (System.nanoTime()-invitationExpires>=0) {
+            shortInvitation=UUID.randomUUID().toString();
+            invitationExpires=System.nanoTime()+Duration.ofMinutes(2).toNanos();
+        }
+        return group == null ? null : new Discovery.Entry(localAddress(),group,group.members().size()<5 ? shortInvitation : null);
     }
     private GroupRegistry.Member machine() throws UnknownHostException {
         return new GroupRegistry.Member(identity.id(), InetAddress.getLocalHost().getHostName(), host, null, List.of());
@@ -73,14 +79,27 @@ public final class GroupNetwork implements AutoCloseable {
 
     public synchronized GroupRegistry.Group create(String label) throws IOException {
         if (current != null && registry.group() == null) throw new IllegalStateException("Already joined another group");
+        if (current==null && nearby().stream().anyMatch(e->e.group().label().equals(label)))
+            throw new IllegalStateException("Ya existe un grupo "+label+" en la red");
         var group = registry.create(label, machine(), identity.key());
         remember(localAddress());
         return group;
     }
 
     public synchronized GroupRegistry.Group join(String code) throws Exception {
+        if (!code.contains("/")) {
+            String[] parts=code.strip().split(":");
+            if (parts.length>2) throw new IllegalArgumentException("Expected an IPv4 address");
+            var peer=new Address(parts[0],parts.length==2?Integer.parseInt(parts[1]):41752,UUID.randomUUID());
+            var response=http.send(HttpRequest.newBuilder(peer.uri("/group/offer")).timeout(Duration.ofSeconds(4)).GET().build(),HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode()!=200) throw new IOException("No hay una invitación en esa dirección");
+            var entry=TarantinoJson.read(response.body(),Discovery.Entry.class);
+            if (entry.enrollment()==null) throw new IllegalStateException("El grupo está completo");
+            code=new Address(peer.host(),peer.port(),entry.group().id()).code(entry.enrollment());
+        }
         Address address = Address.parse(code);
         if (current != null && !current.equals(address)) throw new IllegalStateException("Already joined another group");
+        if (address.equals(current)) return group();
         var data = Map.of("member",machine(),"key",identity.key(),"group",address.groupId(),"invitation",code.trim().split("/")[2]);
         var group = request(address, "/group/join", data);
         remember(address);
@@ -123,6 +142,7 @@ public final class GroupNetwork implements AutoCloseable {
                 if (group == null) throw new IllegalStateException("No group on this machine");
                 String path = exchange.getRequestURI().getPath();
                 if (path.equals("/group") && exchange.getRequestMethod().equals("GET")) answer = TarantinoJson.write(group);
+                else if (path.equals("/group/offer") && exchange.getRequestMethod().equals("GET")) answer=TarantinoJson.write(announcement());
                 else {
                     if (!exchange.getRequestMethod().equals("POST") || !"application/json".equals(exchange.getRequestHeaders().getFirst("Content-Type")))
                         throw new IllegalArgumentException("Expected JSON POST");
@@ -135,7 +155,10 @@ public final class GroupNetwork implements AutoCloseable {
                         var member = TarantinoJson.mapper().treeToValue(input.required("member"), GroupRegistry.Member.class);
                         if (member.id() == null || member.name() == null || member.name().length() > 128) throw new IllegalArgumentException("Invalid member");
                         member = new GroupRegistry.Member(member.id(), member.name(), exchange.getRemoteAddress().getAddress().getHostAddress(),null,List.of());
-                        group = registry.join(groupId,input.required("invitation").asText(),member,key);
+                        var offer=announcement();
+                        String supplied=input.required("invitation").asText();
+                        String invite=supplied.equals(offer.enrollment()) ? registry.invitation() : supplied;
+                        group = registry.join(groupId,invite,member,key);
                     } else if (path.equals("/group/assign")) {
                         group = registry.assign(groupId,UUID.fromString(input.required("id").asText()),key,input.required("seat").asText(),
                             List.of(TarantinoJson.mapper().treeToValue(input.required("roles"), String[].class)));

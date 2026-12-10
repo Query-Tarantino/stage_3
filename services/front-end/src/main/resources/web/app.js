@@ -115,7 +115,7 @@ function members(card, g) {
 }
 function join(card, prefill = "") {
   const input = el("input");
-  input.placeholder = "IP:puerto/grupo/código";
+  input.placeholder = "Dirección IPv4 o invitación completa";
   input.value = prefill;
   add(
     card,
@@ -146,14 +146,14 @@ function setup() {
     for (const e of state.nearby) {
       const slot = box(c, "Clúster " + e.group.label);
       members(slot, e.group);
-      if (e.group.members.length < 5)
-        join(
-          slot,
-          e.address.host + ":" + e.address.port + "/" + e.group.id + "/",
-        );
+      if (e.group.members.length < 5 && e.enrollment) slot.append(button("Unirme", async () => {
+        await api("/join",{code:e.address.host+":"+e.address.port+"/"+e.group.id+"/"+e.enrollment});
+        await render();
+      }));
     }
-    const chooser = select(["A", "B"]);
-    add(
+    const available=["A","B"].filter(name=>!state.nearby.some(e=>e.group.label===name));
+    const chooser = select(available);
+    if (available.length) add(
       c,
       label("Nombre del grupo", chooser),
       button(

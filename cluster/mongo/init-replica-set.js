@@ -31,11 +31,15 @@ if (!initiated()) {
 }
 
 const deadline = Date.now() + WAIT_MILLIS;
-while (db.hello().primary !== hosts[0]) {
+const acceptElectedPrimary = process.env.TARANTINO_ACCEPT_ELECTED_PRIMARY === 'true';
+function ready(primary) {
+    return acceptElectedPrimary ? hosts.includes(primary) : primary === hosts[0];
+}
+while (!ready(db.hello().primary)) {
     if (Date.now() > deadline) {
-        print(`${hosts[0]} is not the primary of ${REPLICA_SET} after ${WAIT_MILLIS / 1000} s`);
+        print(`No expected primary of ${REPLICA_SET} after ${WAIT_MILLIS / 1000} s`);
         quit(1);
     }
     sleep(POLL_MILLIS);
 }
-print(`${hosts[0]} is the primary of ${REPLICA_SET}`);
+print(`${db.hello().primary} is the primary of ${REPLICA_SET}`);

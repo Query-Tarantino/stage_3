@@ -70,8 +70,8 @@ public final class NodeDeployment {
         services.put("consul",Map.of("image","hashicorp/consul:1.22.5","command",consul,"ports",List.of("8300:8300","8301:8301","8301:8301/udp","8302:8302","8302:8302/udp","8500:8500"),"volumes",List.of("consul-data:/consul/data")));
         volumes.put("consul-data",Map.of());
         if (server) {
-            services.put("mongo",Map.of("image","mongo:7.0.48","command",List.of("--replSet","tarantino-rs","--bind_ip_all"),
-                "ports",List.of("27017:27017"),"environment",Map.of("TARANTINO_MONGO_URI",mongo),
+            services.put("mongo",Map.of("image","mongo:7.0.48","command",List.of("--replSet","tarantino-rs","--bind_ip_all","--setParameter","disableSplitHorizonIPCheck=true"),
+                "ports",List.of(member.host()+":27017:27017"),"environment",Map.of("TARANTINO_MONGO_URI",mongo,"TARANTINO_ACCEPT_ELECTED_PRIMARY","true"),
                 "volumes",List.of("mongo-data:/data/db",bind(bundle.resolve("cluster/mongo"),"/init"))));
             volumes.put("mongo-data",Map.of());
         }
@@ -104,7 +104,7 @@ public final class NodeDeployment {
         else build.put("args",Map.of("JAR",service.equals("worker")
             ? "worker/target/worker-1.0-SNAPSHOT.jar" : "services/control/target/control-1.0-SNAPSHOT.jar"));
         return Map.of("image","tarantino-desktop-"+service+":"+tag,"build",build,"pull_policy","build",
-            "environment",env,"volumes",mounts,"ports",ports,"restart","on-failure:5");
+            "environment",env,"volumes",mounts,"ports",ports.stream().map(p -> member.host()+":"+p).toList(),"restart","on-failure:5");
     }
 
     private static Map<String,Object> bind(Path source,String target) {

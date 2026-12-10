@@ -13,33 +13,26 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Count the books of the mirror
-      id: count
-      shell: bash
-      env:
-        CANDIDATES: ${{ inputs.candidates }}
-        BOOKS: ${{ inputs.books }}
-      run: echo "books=${BOOKS:-$(grep -c . "$CANDIDATES")}" >> "$GITHUB_OUTPUT"
-
     - name: Restore the mirror
       id: mirror
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: benchmarks/mirror
-        key: mirror-${{ steps.count.outputs.books }}-${{ hashFiles(inputs.candidates) }}
+        key: mirror-${{ inputs.books || 'all' }}-${{ hashFiles(inputs.candidates) }}
+
+    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+      if: steps.mirror.outputs.cache-hit != 'true'
+      with:
+        distribution: temurin
+        java-version: '25'
 
     - name: Download the books into the mirror
       if: steps.mirror.outputs.cache-hit != 'true'
-      shell: bash
+      shell: pwsh
       env:
         CANDIDATES: ${{ inputs.candidates }}
-        TARANTINO_CACHE_BOOKS: ${{ steps.count.outputs.books }}
-        TARANTINO_CACHE_SOURCE: http
-        TARANTINO_WORKLOAD: ${{ runner.temp }}/mirror-workload
-      run: |
-        mkdir -p "$TARANTINO_WORKLOAD"
-        cp "$CANDIDATES" "$TARANTINO_WORKLOAD/book_ids.txt"
-        scripts/fill_cache.sh
+        BOOKS: ${{ inputs.books || 'all' }}
+      run: java devops/builds/src/main/java/org/ulpgc/tarantino/desktop/CorpusFetch.java $env:CANDIDATES $env:BOOKS
 
     - name: Save the mirror
       if: steps.mirror.outputs.cache-hit != 'true'
