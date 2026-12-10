@@ -9,6 +9,13 @@ Rules for every section, as in Stage 2:
 - Both designs are always side by side, with the same units. A difference smaller than its CI is called inconclusive, with the experiment that would settle it.
 - `W1` is the baseline and is never presented as a deployed design. `W2P4` is process scaling and is labelled so in every table and chart.
 
+## Runs that are not official
+
+These runs are from the lab but not official, and no figure of this file comes from them:
+
+- `20261209-133209-lab-network-617bc7c`, session `20261209-132724`: its manifest has `git.clean: false`: the tree had changes, most likely `cluster/resources.env`, which `session.sh start` wrote because it was not yet in the repository. Its network figures describe the lab of that day and stay as such.
+- `20261209-140556-campaign-617bc7c`, same session: block `comparison` stopped by hand during its first step, so its manifest has `end: null`. The run `20261209-140703-design-comparison-617bc7c` that its `runs.txt` and `log.txt` name is not in the repository: it was interrupted, and its gateway logs and load files were over GitHub's 100 MB limit. Its `log.txt` keeps the durations of the three trials that finished.
+
 ## The cluster
 
 To write from the `manifest.json` of the official `W4` deployment of each design: the nodes with their hardware, OS and Docker version; what each node runs; each worker with its node, its roles and its thread counts; the network between the nodes; the clock offsets; the data placement and backups. Physical computers, worker processes and threads are three separate columns.

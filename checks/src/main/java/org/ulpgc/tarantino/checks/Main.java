@@ -35,8 +35,16 @@ public class Main {
     private static final String STOPWORDS = "workload/stopwords.txt";
     private static final String SAMPLE_IDS = "workload/sample_ids.txt";
     private static final String EXPECTED = "checks/expected.json";
+    private static final String RETRY_EVERY_METHOD = "jdk.httpclient.enableAllMethodRetry";
 
+    /**
+     * Runs the checks. A gateway reloads nginx after every render of its upstreams (SPEC §12.3), which closes the idle
+     * connections the client keeps, and the JDK client resends a request that met such a connection only when it is
+     * idempotent: {@code POST /ingest/{book_id}} is idempotent in effect, because the claim decides (SPEC §5.1), so every
+     * method is resent once.
+     */
     public static void main(String[] args) {
+        System.setProperty(RETRY_EVERY_METHOD, Boolean.TRUE.toString());
         int exitCode = run(args, System.getenv());
         if (exitCode != EXIT_OK) {
             System.exit(exitCode);

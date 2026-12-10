@@ -40,7 +40,7 @@ jobs:
           recover=true
           if [[ $EVENT == pull_request && $BASE_REF != main ]]; then
             changed_files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST/files" --paginate --jq '.[].filename')
-            grep -E '^(scripts/recovery/|\.github/workflows/recovery\.yml$)' <<< "$changed_files" > /dev/null || recover=false
+            grep -E '^(scripts/recovery/|\.github/workflows/recovery\.yml$|docker-compose\.dev\.yml$)' <<< "$changed_files" > /dev/null || recover=false
           fi
           echo "recover=$recover" >> "$GITHUB_OUTPUT"
 
