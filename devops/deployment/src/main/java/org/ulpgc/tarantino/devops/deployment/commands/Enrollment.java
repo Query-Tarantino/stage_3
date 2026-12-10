@@ -73,6 +73,11 @@ public final class Enrollment {
                 (address, groupId) -> remote.seat(address, groupId, machine, null));
     }
 
+    public synchronized Group design(String design) {
+        return change(registry -> registry.design(groupId(), machine.machineId(), machine.key(), design),
+                (address, groupId) -> remote.design(address, groupId, machine, design));
+    }
+
     public synchronized Group report(SeatState state, List<String> roles) {
         return change(registry -> registry.report(groupId(), machine.machineId(), machine.key(), state, roles, machine.address()),
                 (address, groupId) -> remote.report(address, groupId, machine, state, roles));

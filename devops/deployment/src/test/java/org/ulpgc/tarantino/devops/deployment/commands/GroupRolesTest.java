@@ -4,15 +4,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
-import org.ulpgc.tarantino.devops.deployment.model.group.Group;
+import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
-import org.ulpgc.tarantino.devops.deployment.model.group.RegistryAddress;
 import org.ulpgc.tarantino.devops.deployment.model.group.Seat;
-import org.ulpgc.tarantino.devops.deployment.model.group.SeatState;
 import org.ulpgc.tarantino.devops.deployment.model.roles.ClusterRoles;
 import org.ulpgc.tarantino.devops.deployment.model.roles.ClusterWorker;
 import org.ulpgc.tarantino.devops.deployment.ports.ControlClient;
-import org.ulpgc.tarantino.devops.deployment.ports.RegistryClient;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -53,35 +50,10 @@ class GroupRolesTest {
     private Enrollment seatedOn(Seat seat) {
         FileMachineStore machines = new FileMachineStore(home);
         Enrollment enrollment = new Enrollment(new LocalMachine(machines.identity(), "pc", "10.0.0.12"), 7071, machines,
-                new HostedGroupRegistry(new FileRegistryStore(home)), unusedRegistry(), Clock.systemUTC());
+                new HostedGroupRegistry(new FileRegistryStore(home)), new HttpRegistryClient(), Clock.systemUTC());
         enrollment.create("A");
         enrollment.claim(seat);
         return enrollment;
-    }
-
-    private static RegistryClient unusedRegistry() {
-        return new RegistryClient() {
-            @Override
-            public Group offer(RegistryAddress registry) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Group join(RegistryAddress registry, String groupId, LocalMachine machine) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Group seat(RegistryAddress registry, String groupId, LocalMachine machine, Seat seat) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public Group report(RegistryAddress registry, String groupId, LocalMachine machine,
-                         SeatState state, List<String> roles) {
-                throw new UnsupportedOperationException();
-            }
-        };
     }
 
     private final class RecordingControl implements ControlClient {

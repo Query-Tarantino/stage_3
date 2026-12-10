@@ -96,6 +96,21 @@ class HostedGroupRegistryTest {
         assertEquals(Reason.GROUP_FULL, refused(() -> registry.join(group.groupId(), member("pc-6"), "key-6")));
     }
 
+    @Test
+    void letsOnlyTheOperatorMachineChangeTheDesign() {
+        HostedGroupRegistry registry = registry();
+        Group group = registry.create("A", member("pc-1"), "key-1");
+        registry.join(group.groupId(), member("pc-2"), "key-2");
+        registry.claim(group.groupId(), "pc-1", "key-1", Seat.OPERATOR);
+        registry.claim(group.groupId(), "pc-2", "key-2", Seat.N1);
+
+        Group changed = registry.design(group.groupId(), "pc-1", "key-1", "grid");
+
+        assertEquals("grid", changed.design());
+        assertEquals(Reason.NOT_A_MEMBER, refused(() -> registry.design(group.groupId(), "pc-2", "key-2", "local")));
+        assertEquals("grid", registry.group().orElseThrow().design());
+    }
+
     private HostedGroupRegistry registry() {
         return new HostedGroupRegistry(new FileRegistryStore(home));
     }
