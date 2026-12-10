@@ -28,10 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AdminApiTest {
 
-    static {
-        System.setProperty("jdk.httpclient.allowRestrictedHeaders", "host");
-    }
-
     private static final OperationName DEPLOY = OperationName.parse("deployment.deploy");
 
     @TempDir
