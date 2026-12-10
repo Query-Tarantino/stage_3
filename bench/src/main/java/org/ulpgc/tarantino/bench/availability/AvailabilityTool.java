@@ -75,7 +75,7 @@ public final class AvailabilityTool {
             return REFUSED;
         }
         List<LoadRequest> requests = FaultLoadFile.read(runDirectory);
-        String configuration = "scenario=" + fault.scenario() + ",design=" + fault.design();
+        String configuration = fault.summaryConfiguration();
         Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
         Arrays.stream(Period.values()).forEach(period -> new PeriodFigures(inPeriod(requests, period, fault)).figures()
                 .forEach((metric, figure) -> append(summary, metric, configuration + ",period=" + period.value(), figure)));

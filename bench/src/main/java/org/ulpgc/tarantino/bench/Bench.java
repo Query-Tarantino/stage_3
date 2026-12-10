@@ -36,6 +36,7 @@ import org.ulpgc.tarantino.bench.resources.ResourceTool;
 import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import org.ulpgc.tarantino.bench.trial.ReadyTool;
+import org.ulpgc.tarantino.bench.usage.UsageTool;
 
 import java.util.List;
 import java.util.Map;
@@ -77,6 +78,7 @@ public final class Bench {
             Map.entry("charts", ChartsTool::run),
             Map.entry("comparison", ComparisonTool::run),
             Map.entry("copies", CopiesTool::run),
+            Map.entry("usage", UsageTool::run),
             Map.entry("freshness", FreshnessTool::run),
             Map.entry("instant", RecoveryTool::printInstant),
             Map.entry("wait", RecoveryTool::waitFor),

@@ -15,6 +15,7 @@ readonly FAULT_SECONDS=${TARANTINO_FAULT_SECONDS:-120}
 
 load_pid=""
 health_pid=""
+record_pid=""
 ingest_pid=""
 
 fail_usage() {
@@ -43,13 +44,13 @@ print_steps() {
         restore=$(fault_commands restore)
     fi
     echo "Step 1: cluster/teardown.sh, cluster/deploy.sh $design $CONFIGURATION with TARANTINO_CANDIDATES=tranche1_ids.txt; wait for the 2,000 books PUBLISHED and every alive worker with the role query ready on one index version; checks equivalence workload/expected/tranche1-queries.json and bench integrity, or the run stops and does not count"
-    echo "Step 2: bench fault-load, TARANTINO_FAULT_RATE requests per second in an open loop to the gateway of n1, one in five a probe of workload/expected/probes.json"
+    echo "Step 2: bench fault-load, TARANTINO_FAULT_RATE requests per second in an open loop to the gateway of n1, one in five a probe of workload/expected/probes.json, with bench health and bench record"
     echo "Step 3: POST /ingest/{book_id} for the 800 books of workload/tranche2_ids.txt; once 200 are PUBLISHED, bench held into held.json, then failed_at and ${fault%; }"
     echo "Step 4: the nodes stay stopped together for TARANTINO_FAULT_SECONDS"
     echo "Step 5: restored_at and ${restore%; }"
     echo "Step 6: wait for the declared recovery condition: both tranches PUBLISHED, every alive worker with the role query ready on the index version of GET /index/status, under_replicated 0, and 30 s of ended load without a failure or a timeout"
-    echo "Step 7: the load and bench health stop, then bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
-    echo "Step 8: cluster/collect.sh <run dir>, bench integrity <run dir> work adds the work checks to integrity.json, and bench availability <run dir> into timeline.csv and summary.csv"
+    echo "Step 7: the load, bench health and bench record stop, then bench integrity, checks equivalence workload/expected/corpus-queries.json on every instance, and placement/<worker>-recovered.json"
+    echo "Step 8: cluster/collect.sh <run dir>, bench integrity <run dir> work adds the work checks to integrity.json, bench availability <run dir> into timeline.csv and summary.csv, and bench usage <run dir> adds each node's resource use per period"
 }
 
 print_expectations() {
@@ -95,9 +96,11 @@ stop_background() {
     stop_in_order "$ingest_pid"
     stop_in_order "$load_pid"
     stop_in_order "$health_pid"
+    stop_in_order "$record_pid"
     ingest_pid=""
     load_pid=""
     health_pid=""
+    record_pid=""
 }
 
 healthy_baseline() {
@@ -111,11 +114,13 @@ healthy_baseline() {
 
 start_load() {
     local run_dir=$1
-    echo "Step 2 at $(instant): the open-loop load to $TARANTINO_PUBLIC_URL and bench health"
+    echo "Step 2 at $(instant): the open-loop load to $TARANTINO_PUBLIC_URL, bench health and bench record"
     cluster/bench.sh fault-load "$run_dir" "$TARANTINO_PUBLIC_URL" &
     load_pid=$!
     cluster/bench.sh health "$run_dir" &
     health_pid=$!
+    cluster/bench.sh record "$run_dir" < /dev/null &
+    record_pid=$!
 }
 
 ingest_until_accepted() {
@@ -157,7 +162,7 @@ wait_for_recovery() {
 
 final_checks() {
     local run_dir=$1
-    echo "Step 7 at $(instant): the load stops, then integrity, equivalence on every instance and the placement"
+    echo "Step 7 at $(instant): the load, bench health and bench record stop, then integrity, equivalence on every instance and the placement"
     stop_background
     cluster/bench.sh integrity "$run_dir" || echo "Step 7: bench integrity found data loss, a result of this run"
     cluster/checks.sh equivalence workload/expected/corpus-queries.json --output "$run_dir/equivalence/recovered.json" \
@@ -171,6 +176,7 @@ collect() {
     cluster/collect.sh "$run_dir"
     cluster/bench.sh integrity "$run_dir" work || echo "Step 8: bench integrity work found data loss, a result of this run"
     cluster/bench.sh availability "$run_dir" || echo "Step 8: bench availability refused the run: the load did not stop cleanly"
+    cluster/bench.sh usage "$run_dir" || echo "Step 8: bench usage found no resource use of this run"
     cluster/bench.sh manifest finish "$run_dir"
 }
 

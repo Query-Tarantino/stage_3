@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /** A container of a Compose service, named {@code <project>-<service>-<replica>} by Compose. */
 public record ComposeReplica(String service, int replica) {
 
-    private static final Pattern NAME = Pattern.compile(".+-([a-z]+)-([1-9]\\d*)");
+    private static final Pattern NAME = Pattern.compile(".+-([a-z][a-z0-9]*)-([1-9]\\d{0,8})");
 
     /** Nothing for a container Compose did not name after a service, such as a {@code bench-run-<id>}. */
     public static Optional<ComposeReplica> of(String container) {
