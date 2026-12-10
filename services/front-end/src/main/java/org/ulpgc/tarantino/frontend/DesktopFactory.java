@@ -9,6 +9,7 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.TeardownOperation;
@@ -116,7 +117,8 @@ public final class DesktopFactory {
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         DeployGroup deploy = new DeployGroup(enrollment, new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL), source, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
         this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
-                new DeployOperation(deploy), new TeardownOperation(deploy)), nodeOperations.stream()).toList());
+                new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(processes, distribution, System.getenv())),
+                nodeOperations.stream()).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);

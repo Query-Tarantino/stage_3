@@ -30,6 +30,10 @@
             <artifactId>devops-monitor</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>devops-integration-test</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.javalin</groupId>
             <artifactId>javalin</artifactId>
         </dependency>
