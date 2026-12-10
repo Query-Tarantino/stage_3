@@ -1,0 +1,79 @@
+package org.ulpgc.tarantino.frontend;
+
+import io.javalin.Javalin;
+import org.ulpgc.tarantino.devops.core.adapters.DesktopHome;
+import org.ulpgc.tarantino.devops.core.commands.JobRunner;
+import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
+import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
+import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
+import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
+import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
+import org.ulpgc.tarantino.frontend.adapters.http.WebServer;
+import org.ulpgc.tarantino.frontend.model.DesktopSettings;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+
+/**
+ * The launcher and the CLI of the desktop service: without arguments, or with {@code --no-browser}, it starts the
+ * service and opens the web interface; with an operation, it runs it in the foreground (SPEC §14.1 and §14.2).
+ */
+public final class DesktopMain {
+
+    private static final String NO_BROWSER = "--no-browser";
+    private static final int OK = 200;
+
+    private DesktopMain() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        DesktopFactory factory = new DesktopFactory(DesktopSettings.read(DesktopHome.current(), System.getenv()));
+        List<String> arguments = List.of(args);
+        if (!arguments.isEmpty() && !arguments.equals(List.of(NO_BROWSER))) {
+            System.exit(new CommandLine(factory.catalog(), System.out).run(arguments));
+        }
+        URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
+        boolean browse = !arguments.contains(NO_BROWSER);
+        if (alreadyRunning(page)) {
+            open(factory, page, browse);
+            return;
+        }
+        start(factory);
+        System.out.println("Query Tarantino is at " + page);
+        open(factory, page, browse);
+        new CountDownLatch(1).await();
+    }
+
+    static Javalin start(DesktopFactory factory) {
+        JobRunner jobs = factory.jobRunner();
+        jobs.closeInterruptedJobs();
+        PeerServer.start(factory.settings().peerPort(), List.of());
+        return WebServer.start(factory.settings().desktopPort(), List.of(
+                new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
+                new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register));
+    }
+
+    private static void open(DesktopFactory factory, URI page, boolean browse) {
+        if (browse && !new BrowserOpener(factory.processes()).open(page)) {
+            System.out.println("Open " + page + " in a browser");
+        }
+    }
+
+    private static boolean alreadyRunning(URI page) {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build()) {
+            HttpRequest request = HttpRequest.newBuilder(page.resolve("/api/health")).timeout(Duration.ofSeconds(2)).GET().build();
+            return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == OK;
+        } catch (IOException noService) {
+            return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+}
