@@ -176,7 +176,7 @@ stage_3/
 │   └── images.sh, sync-mirror.sh, deploy.sh, status.sh, collect.sh, teardown.sh, bench.sh, checks.sh
 ├── scripts/
 │   ├── fill_cache.sh
-│   ├── bench/<experiment>.sh, trials.sh, comparison-block.sh, all.sh
+│   ├── bench/<experiment>.sh, comparison-block.sh, all.sh
 │   ├── chaos/<scenario>.sh, lib.sh, kill-node.sh, restore-node.sh, pause-node.sh, resume-node.sh,
 │   │   kill-process.sh, start-process.sh
 │   └── recovery/<nn>-<row>.sh, lib.sh, recovery.env
@@ -193,7 +193,7 @@ stage_3/
 | `services/query`, `cluster/gateway/`, `cluster/consul/`, `api/openapi.yaml`, `checks/` | C |
 | `services/control`, `scripts/chaos/`, `scripts/recovery/` | D |
 | `bench/` | C, the load generator and the routing and health tools; D, the shared part, the oracle, the network, availability, integrity, matrix and recovery-delay tools and result processing; B, the freshness, ready, indexing, copies, comparison and usage tools |
-| `scripts/bench/<experiment>.sh` | Whoever owns the experiment (§9); `trials.sh`, which they share, is D's, and `comparison-block.sh`, the flags and the trial steps of block `comparison`, and `all.sh` are B's |
+| `scripts/bench/<experiment>.sh` | Whoever owns the experiment (§9); `comparison-block.sh`, the flags and the trial steps of block `comparison`, and `all.sh` are B's |
 | `common`, `worker`, `SPEC.md`, parent `pom.xml`, `workload/` | All four, in a separate PR |
 | `README.md`, `benchmarks/figures.csv` | Each PR updates the lines of its piece; D updates the Status section when each gate closes |
 
