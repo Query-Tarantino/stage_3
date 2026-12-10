@@ -38,7 +38,7 @@ record FaultSummaryRow(String scenario, String design, String runId, String conf
     static FaultSummaryRow of(Path runDirectory) {
         FaultRun fault = FaultRun.read(runDirectory);
         return new FaultSummaryRow(fault.scenario(), fault.design(), runDirectory.getFileName().toString(), fault.configuration(),
-                fault.stoppedNodes().size(), fault.failureKind(), fault.withinTolerance(), interruption(runDirectory),
+                fault.nodesLost(), fault.failureKind(), fault.withinTolerance(), interruption(runDirectory),
                 dataLoss(runDirectory));
     }
 
