@@ -17,7 +17,7 @@ class FiguresToolTest {
 
     @Test
     void passesWhenEveryFigureNamesARunAndAFileThatExist(@TempDir Path benchmarks) throws IOException {
-        Files.createDirectories(benchmarks.resolve("runs").resolve(RUN));
+        run(benchmarks);
         Files.writeString(benchmarks.resolve("runs").resolve(RUN).resolve("summary.csv"), "metric");
         Path figures = write(benchmarks, "Table 3,\"Indexing, both designs\"," + RUN + ",summary.csv,scripts/bench/local-comparison.sh",
                 "Figure 2,The run as a whole," + RUN + ",,scripts/bench/local-comparison.sh");
@@ -27,11 +27,14 @@ class FiguresToolTest {
 
     @Test
     void failsOnARunOrAFileThatIsNotThere(@TempDir Path benchmarks) throws IOException {
-        Files.createDirectories(benchmarks.resolve("runs").resolve(RUN));
+        run(benchmarks);
+        Files.createDirectories(benchmarks.resolve("runs").resolve("not-a-run"));
 
         assertEquals(FiguresTool.FAILED, FiguresTool.check(write(benchmarks, "Table 3,Indexing,20261212-000000-gone-3f2a9c1,,")));
         assertEquals(FiguresTool.FAILED, FiguresTool.check(write(benchmarks, "Table 3,Indexing," + RUN + ",pairs.csv,")));
         assertEquals(FiguresTool.FAILED, FiguresTool.check(write(benchmarks, "Table 3,Indexing," + RUN)));
+        assertEquals(FiguresTool.FAILED, FiguresTool.check(write(benchmarks, "Table 3,Indexing,not-a-run,,")));
+        assertEquals(FiguresTool.FAILED, FiguresTool.check(write(benchmarks, "Table 3,Indexing,..,,")));
     }
 
     @Test
@@ -48,6 +51,11 @@ class FiguresToolTest {
     void readsQuotedFieldsWithCommasAndQuotes() {
         assertEquals(List.of("Table 1", "Search, p95 \"local\"", "run", "", "cmd"),
                 FiguresTool.fields("Table 1,\"Search, p95 \"\"local\"\"\",run,,cmd"));
+    }
+
+    private static void run(Path benchmarks) throws IOException {
+        Path run = Files.createDirectories(benchmarks.resolve("runs").resolve(RUN));
+        Files.writeString(run.resolve("manifest.json"), "{}");
     }
 
     private static Path write(Path benchmarks, String... rows) throws IOException {

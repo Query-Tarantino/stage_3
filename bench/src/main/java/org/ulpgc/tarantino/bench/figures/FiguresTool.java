@@ -14,7 +14,8 @@ import java.util.stream.IntStream;
 /**
  * {@code bench figures [<figures.csv>]} (SPEC §9): checks that every table and figure of the report that
  * {@code benchmarks/figures.csv} lists, with the columns {@code item}, {@code caption}, {@code run_id}, {@code file} and
- * {@code command}, names a run of {@code benchmarks/runs/} and, when it names a file, a file of that run. It fails on
+ * {@code command}, names a run of {@code benchmarks/runs/}, a folder with its {@code manifest.json}, and, when it names a
+ * file, a file of that run. It fails on
  * the first header that is not that one and lists every row it cannot find, so a figure never cites a run that is not in
  * the repository. CI runs it.
  */
@@ -28,6 +29,7 @@ public final class FiguresTool {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FiguresTool.class);
     private static final String RUNS = "runs";
+    private static final String MANIFEST = "manifest.json";
     private static final int COLUMNS = 5;
     private static final int RUN_ID = 2;
     private static final int FILE = 3;
@@ -79,7 +81,7 @@ public final class FiguresTool {
             return Optional.of("Line " + lineNumber + " has " + fields.size() + " columns, not " + COLUMNS + ": " + line);
         }
         String runId = fields.get(RUN_ID);
-        if (runId.isBlank() || !Files.isDirectory(runs.resolve(runId))) {
+        if (runId.isBlank() || !Files.isRegularFile(runs.resolve(runId).resolve(MANIFEST))) {
             return Optional.of("Line " + lineNumber + " names run " + runId + ", which is not in " + runs);
         }
         String file = fields.get(FILE);
