@@ -122,9 +122,7 @@ function joinByCode(act) {
 
 async function tail(jobId) {
     const text = await api(`/api/jobs/${jobId}/log?from=0`).catch(() => "");
-    return String(text).trimEnd().split("
-").slice(-LOG_LINES).join("
-");
+    return String(text).trimEnd().split("\n").slice(-LOG_LINES).join("\n");
 }
 
 export function renderGroup(view) {
