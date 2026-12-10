@@ -18,7 +18,10 @@ readonly BENCH_JAR=bench/target/bench-1.0-SNAPSHOT.jar
 readonly PUBLIC_URL=http://gateway
 readonly OPERATIONAL_URL=http://gateway:8081
 readonly NODE=local
-readonly COMPOSE=(docker compose -f docker-compose.dev.yml)
+readonly PROJECT=tarantino-local
+readonly COMPOSE_FILE=docker-compose.dev.yml
+readonly COMPOSE=(docker compose -f "$COMPOSE_FILE")
+export COMPOSE_FILE COMPOSE_PROJECT_NAME=$PROJECT
 read -r -a DESIGNS <<< "${TARANTINO_DESIGNS:-$KNOWN_DESIGNS}"
 read -r -a PROCESSES <<< "${TARANTINO_LOCAL_PROCESSES:-$KNOWN_PROCESSES}"
 
@@ -100,10 +103,17 @@ print_plan() {
 }
 
 require_inputs() {
+    local others
     [[ -f $BENCH_JAR ]] || fail "$BENCH_JAR is missing: mvn -DskipTests package first"
     [[ -f $CORPUS_QUERIES ]] || fail "$CORPUS_QUERIES is missing"
-    (( $(find "$MIRROR" -type f | wc -l) >= $(corpus_books) )) || fail "$MIRROR holds fewer books than $CORPUS_SHA"
     command -v java > /dev/null || fail "java is missing: bench stats and bench manifest run on this computer, where docker is"
+    others=$(docker ps --format '{{.Names}}' | grep -v "^$PROJECT-" | tr '\n' ' ' || true)
+    [[ -z ${others// /} ]] || fail "other containers run on this computer, $others: bench stats would count them as processes of the stack"
+}
+
+check_corpus() {
+    "${COMPOSE[@]}" run --rm -T --no-deps --entrypoint sh bench cluster/corpus/check-mirror.sh "$MIRROR" "$CORPUS_SHA" < /dev/null \
+        || fail "$MIRROR does not match $CORPUS_SHA"
 }
 
 in_stack() {
@@ -218,6 +228,7 @@ main() {
     fi
     require_inputs
     "${COMPOSE[@]}" --profile tools build < /dev/null
+    check_corpus
     local repetition
     for repetition in $(repetitions); do
         measure_repetition "$repetition"
