@@ -19,7 +19,7 @@ readonly WRONG_USAGE=2
 readonly EVERY_PROFILE="*"
 readonly DESIGNS=(local grid)
 readonly DEFAULT_TAKE=transactional
-readonly BENCH_ENVIRONMENT=(-e TARANTINO_PUBLIC_URL=http://worker:7000 -e TARANTINO_OPERATIONAL_URL=http://control:7004 -e TARANTINO_WORKLOAD=workload)
+readonly BENCH_ENVIRONMENT=(-e TARANTINO_PUBLIC_URL=http://gateway -e TARANTINO_OPERATIONAL_URL=http://control:7004 -e TARANTINO_WORKLOAD=workload)
 
 COMPOSE=(docker compose -f docker-compose.dev.yml --env-file scripts/recovery/recovery.env)
 mapfile -t SERVICES < <("${COMPOSE[@]}" config --services)
