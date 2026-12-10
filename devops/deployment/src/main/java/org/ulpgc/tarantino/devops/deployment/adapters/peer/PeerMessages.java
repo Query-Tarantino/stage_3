@@ -13,6 +13,9 @@ public final class PeerMessages {
     public static final String SEAT = MEMBERS + "/{machine_id}/seat";
     public static final String STATE = MEMBERS + "/{machine_id}/state";
     public static final String MACHINE_KEY = "X-Tarantino-Machine-Key";
+    public static final String OPERATIONS = "/peer/operations/{operation}";
+    public static final String JOB = "/peer/jobs/{job_id}";
+    public static final String JOB_LOG = JOB + "/log";
     public static final String MACHINE_ID = "machine_id";
 
     private PeerMessages() {

@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.devops.deployment.model.group.EnrollmentException;
 import org.ulpgc.tarantino.devops.deployment.model.group.EnrollmentException.Reason;
 import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.LocalMachine;
+import org.ulpgc.tarantino.devops.deployment.model.group.Member;
 import org.ulpgc.tarantino.devops.deployment.model.group.Membership;
 import org.ulpgc.tarantino.devops.deployment.model.group.RegistryAddress;
 import org.ulpgc.tarantino.devops.deployment.model.group.Seat;
@@ -16,6 +17,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * This computer's side of its group: creating one, joining one by its code, and claiming, giving back and reporting
@@ -77,6 +79,16 @@ public final class Enrollment {
     }
 
     /** The group as its registry has it now, or the last copy while the registry cannot be reached. */
+    /**
+     * Whether a request from this address comes from the group's operator machine: its {@code OPERATOR} seat in this
+     * computer's copy of the registry, read again when it differs (SPEC §14.4).
+     */
+    public boolean fromOperator(String groupId, String address) {
+        Predicate<Optional<Group>> operatorAt = group -> group.filter(found -> found.groupId().equals(groupId))
+                .flatMap(found -> found.holder(Seat.OPERATOR)).map(Member::address).filter(address::equals).isPresent();
+        return operatorAt.test(membership().map(Membership::copy)) || operatorAt.test(refresh());
+    }
+
     public synchronized Optional<Group> refresh() {
         return membership().map(membership -> {
             try {
