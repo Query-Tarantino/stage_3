@@ -15,5 +15,6 @@
 
     <modules>
         <module>core</module>
+        <module>deployment</module>
     </modules>
 </project>
