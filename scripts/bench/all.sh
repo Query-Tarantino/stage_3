@@ -123,7 +123,7 @@ steps_of() {
                 runs=${FAULT_RUNS[$scenario]}
                 for (( run = 1; run <= runs; run++ )); do
                     for design in "${DESIGNS[@]}"; do
-                        echo "scripts/chaos/$scenario.sh $design"
+                        echo "scripts/chaos/$scenario.sh $design --run $run"
                     done
                 done
             done
@@ -132,7 +132,7 @@ steps_of() {
         six)
             for (( run = 1; run <= SIX_RUNS; run++ )); do
                 for design in "${DESIGNS[@]}"; do
-                    echo "scripts/chaos/$SIX_SCENARIO.sh $design"
+                    echo "scripts/chaos/$SIX_SCENARIO.sh $design --run $run"
                 done
             done
             printf 'fault-summary %s every-commit\n' "${DESIGNS[@]}"
