@@ -3,17 +3,11 @@ package org.ulpgc.tarantino.devops.integrationtest.adapters.operations;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
-import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
-import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
-import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerDevStack;
 import org.ulpgc.tarantino.devops.integrationtest.commands.RecoverRow;
-import org.ulpgc.tarantino.devops.integrationtest.commands.RunLog;
 import org.ulpgc.tarantino.devops.integrationtest.model.recovery.RecoveryRow;
 import org.ulpgc.tarantino.devops.integrationtest.model.recovery.RecoverySettings;
-import org.ulpgc.tarantino.devops.integrationtest.model.recovery.RecoveryTimings;
+import org.ulpgc.tarantino.devops.integrationtest.ports.RowRecovery;
 
-import java.nio.file.Path;
-import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,13 +24,11 @@ public final class RecoveryOperation implements Operation {
     private static final String DESIGN = "TARANTINO_INDEX_DESIGN";
     private static final String TAKE = "TARANTINO_QUEUE_TAKE";
 
-    private final ProcessRunner processes;
-    private final Path root;
+    private final RowRecovery recovery;
     private final Map<String, String> environment;
 
-    public RecoveryOperation(ProcessRunner processes, Path root, Map<String, String> environment) {
-        this.processes = processes;
-        this.root = root;
+    public RecoveryOperation(RowRecovery recovery, Map<String, String> environment) {
+        this.recovery = recovery;
         this.environment = Map.copyOf(environment);
     }
 
@@ -59,9 +51,6 @@ public final class RecoveryOperation implements Operation {
             output.line("Usage: " + usage());
             return WRONG_USAGE;
         }
-        RecoverySettings settings = new RecoverySettings(design, take);
-        RunLog log = new RunLog(output);
-        DockerDevStack stack = new DockerDevStack(processes, root, settings.variables(), log::line);
-        return new RecoverRow(stack, new BenchRunRecords(), root, RecoveryTimings.SCRIPTS, Clock.systemUTC()).run(row.get(), settings, log);
+        return recovery.recover(row.get(), new RecoverySettings(design, take), output);
     }
 }
