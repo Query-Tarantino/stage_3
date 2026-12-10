@@ -1,6 +1,6 @@
 # Query Tarantino · Stage 3 · SPEC
 
-Version 2.2 · December 10, 2026
+Version 2.3 · December 10, 2026
 
 Stage 3 contracts. Everything shared by two or more modules has its literal name here and, in code, lives only in `common`. If something is not here, ask before inventing it.
 
@@ -1550,7 +1550,7 @@ A group is one cluster: five computers, the operator machine and `n1` to `n4`. I
 | `TARANTINO_PEER_PORT`, 7071 | The LAN address | The peer API: the group's registry, the jobs a group's operator runs for the other computers of its group, and the node operations of §14.7 |
 | `TARANTINO_DISCOVERY_PORT`, 7072 UDP | Every address | Discovery |
 
-- The peer API answers only the members of the group, by `machine_id` and `machine_key`, except `GET /peer/group`, its offer to join, and `POST /peer/group/members`, the join itself. The lab network is trusted (§1): the key keeps one computer from moving another's seat, not an attacker out.
+- The peer API answers only the members of the group, by `machine_id` and `machine_key`, except `GET /peer/group`, its offer to join, `POST /peer/group/members`, the join itself, and the routes of an operator machine's benchmarks and runs, which any computer of the lab may call: one page starts and follows both groups' benchmarks (§14.5). The lab network is trusted (§1): the key keeps one computer from moving another's seat, not an attacker out.
 
 | Route of the peer API | Body | Answer |
 | --- | --- | --- |
@@ -1558,6 +1558,11 @@ A group is one cluster: five computers, the operator machine and `n1` to `n4`. I
 | `POST /peer/group/members` | `group_id`, `machine_id`, `machine_key`, `hostname`, `address` | The registry with the computer in it; a computer that joins again keeps its seat and gives its new address. `409` `SEAT_TAKEN` when the group has its five computers |
 | `PUT /peer/group/members/{machine_id}/seat` | `group_id`, `seat`: `OPERATOR`, `N1` to `N4`, or `null` to give it back | The registry; `409` `SEAT_TAKEN` when another member holds it or this one holds another, and the computer then reads `GET /peer/group` |
 | `PUT /peer/group/members/{machine_id}/state` | `group_id`, `seat_state`, `roles`, `address` | The registry. `seat_state` is `PENDING`, `PREPARING`, `WAITING_QUORUM`, `RUNNING` or `FAILED` |
+| `POST /peer/operations/{operation}` | `group_id`, `arguments` | Only from the group's operator machine to a node: starts one operation of §14.7 on this computer as a job, `202` with the job (§14.2). Another operation is `400` `INVALID_PARAMETER`, and another caller `403` `NOT_A_MEMBER` |
+| `GET /peer/jobs/{job_id}`, `GET /peer/jobs/{job_id}/log?from=<byte>` | | A job of this computer and its log from that byte, for a member of its group; a benchmark job, for any computer. `404` for another job |
+| `POST /peer/benchmarks` | `group_id`, `pack`, `arguments`, `dry_run` | Only on the group's operator machine: with `dry_run` false, starts the pack's operation (§14.5) as a job, `202` with the job, or `409` `GROUP_BUSY` with the job that holds the lock. With `dry_run` true, `200` with `{"group_id", "operator", "pack", "designs", "nodes", "steps"}` from the operation's `--dry-run`, and nothing starts. A pack that is not in §14.5, or arguments it refuses, are `400` `INVALID_PARAMETER` |
+| `GET /peer/benchmarks` | | The operator machine's benchmark jobs, latest first |
+| `GET /peer/runs/{run_id}/files`, `GET /peer/runs/{run_id}/files/{path}` | | The paths and sizes of the files of a run under `benchmarks/runs/<run_id>/` on the operator machine, and one of them, read only. `404` for a run or a path that is not there, and a path that leaves the run's directory |
 
   A member's requests carry its key in `X-Tarantino-Machine-Key`; a wrong one is `403` `NOT_A_MEMBER`, and a `group_id` this computer does not keep is `400` `INVALID_PARAMETER`.
 - A broadcast leaves by the interface of `TARANTINO_LAN_ADDRESS` or the detected address, never by a virtual adapter, and does not come back to the computer that sent it: its own group is in its list directly. Windows asks, the first time, whether Java may use private networks: the peer API and discovery need that answer to be yes.
@@ -1570,18 +1575,27 @@ A group is one cluster: five computers, the operator machine and `n1` to `n4`. I
 
 `services/front-end` serves it, in Spanish, with four sections: `Configuración`, `Clúster y roles`, `Benchmark` and `Biblioteca`. Every state it shows is read back from the desktop service, so a reload loses nothing: the installation and its checks, the group and the seat, every job. It calls only the admin API of its own computer; the public search API of the gateways stays as §6.1 says, and nothing administrative is added to it.
 
-**Benchmark.** Two independent actions, `Arrancar benchmark clúster A` and `Arrancar benchmark clúster B`, each with its own pack selector: the person chooses what each group runs, the same pack or different ones, and starting one never starts the other. Each action sends the job to its group's operator machine, which runs it (§14.2). Before it starts, the page shows the group, its operator machine, the pack, the designs, the nodes and the steps it will run, from the operation's `--dry-run`. Each group has its own progress: the job's status, its log, its errors, its `run_id`s and links to their files, read from that group's operator machine. The page only reads the job and the files of its runs, so it adds no search traffic to a measured window.
+**Benchmark.** Two independent actions, `Arrancar benchmark clúster A` and `Arrancar benchmark clúster B`, each with its own pack selector: the person chooses what each group runs, the same pack or different ones, and starting one never starts the other. Each action sends the job to its group's operator machine, which runs it (§14.2): the desktop service finds the group's registry by discovery (§14.4), reads the address of its `OPERATOR` seat from `GET /peer/group` and calls `POST /peer/benchmarks` there. Before it starts, the page shows the group, its operator machine, the pack, the designs, the nodes and the steps it will run, from the operation's `--dry-run`. Each group has its own progress: the job's status, its log, its errors, its `run_id`s and links to their files, read from that group's operator machine. The page only reads the job and the files of its runs, so it adds no search traffic to a measured window.
 
-| Pack | What it measures | Designs | Needs | Results |
-| --- | --- | --- | --- | --- |
-| `design-comparison` | Ingestion, indexing, search, resource use and the copies, `W1` to `W4` (§9) | Both | The group's five computers | `<…>-design-comparison-<commit>` |
-| `comparison` | Block `comparison`: `design-comparison` and `grid-backups` | Both | The same | One run per script and repetition |
-| `behaviour` | Block `behaviour`: `index-freshness`, `routing-trace`, `role-rotation` and `course-client` | One or both | The course load client's jar on the operator machine, with the SHA-256 of §9, unless `--script` leaves out `course-client` | One run per script and design |
-| `faults` | Block `faults`: the scenarios of §8.3 the campaign keeps and `bench fault-summary` | One or both | The group's five computers | One run per scenario, design and run |
-| `e2e` | The end to end of §2.4 | One | The group's five computers | `<…>-e2e-<design>-<commit>` |
-| `six` | Block `six` | One or both | Six nodes and the operator machine: not available to a group of five | — |
+| Pack | What it measures | Operation | Designs | Needs | Results |
+| --- | --- | --- | --- | --- | --- |
+| `design-comparison` | Ingestion, indexing, search, resource use and the copies, `W1` to `W4` (§9) | `integration-test.design-comparison` | Both | The group's five computers | `<…>-design-comparison-<commit>` |
+| `comparison` | Block `comparison`: `design-comparison` and `grid-backups` | `integration-test.campaign --only comparison` | Both | The same | One run per script and repetition |
+| `behaviour` | Block `behaviour`: `index-freshness`, `routing-trace`, `role-rotation` and `course-client` | `integration-test.campaign --only behaviour` | One or both | The course load client's jar on the operator machine, with the SHA-256 of §9, unless `--script` leaves out `course-client` | One run per script and design |
+| `faults` | Block `faults`: the scenarios of §8.3 the campaign keeps and `bench fault-summary` | `integration-test.campaign --only faults` | One or both | The group's five computers | One run per scenario, design and run |
+| `e2e` | The end to end of §2.4 | `integration-test.e2e <design>` | One | The group's five computers | `<…>-e2e-<design>-<commit>` |
+| `six` | Block `six` | `integration-test.campaign --only six` | One or both | Six nodes and the operator machine: not available to a group of five | — |
 
 A pack that takes a design or scripts applies the same refusals as `all.sh --design` and `--script` (§9). `local-comparison` is a third action, apart from both groups, `Comparar en este ordenador`, which runs on the computer whose page starts it (§9).
+
+The page reaches the operator machines through its own desktop service:
+
+| Request | Response |
+| --- | --- |
+| `GET /api/benchmarks` | `{"groups": [{"group_id", "name", "operator", "packs", "job", "run_ids"}]}`: each group discovery sees, with the address of its operator machine or `null`, the packs it can run, and its latest benchmark job from `GET /peer/benchmarks` |
+| `POST /api/benchmarks/{group_id}` | `{"pack", "arguments", "dry_run"}`, forwarded to `POST /peer/benchmarks` on that group's operator machine; its answer comes back as it is, and `503` (`DEPENDENCY_UNAVAILABLE`) when the group has no operator machine or it does not answer |
+| `GET /api/benchmarks/{group_id}/jobs/{job_id}/log?from=<byte>` | The job's log from that operator machine |
+| `GET /api/benchmarks/{group_id}/runs/{run_id}/files[/{path}]` | The run's files from that operator machine |
 
 **Biblioteca.** §14.6.
 
