@@ -3,16 +3,16 @@ package org.ulpgc.tarantino.bench.index;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.coordination.TransitionLogs;
+import org.ulpgc.tarantino.bench.run.MongoUri;
 import org.ulpgc.tarantino.bench.run.TrialName;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import org.ulpgc.tarantino.bench.throughput.ThroughputWindow;
-import org.ulpgc.tarantino.common.config.TarantinoConfig;
-import org.ulpgc.tarantino.common.config.TarantinoService;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -21,8 +21,8 @@ import java.util.Optional;
  * from the first claim to {@code INDEXING} to the last batch published, read from the transition lines that
  * {@code cluster/collect.sh} brought to {@code logs/<trial>/}. {@code index_throughput} counts the books published in it,
  * and {@code index_postings_throughput} the {@code posting_count} of the published batches, read from the MongoDB of
- * {@code TARANTINO_MONGO_URI}, so it runs before the next trial tears the deployment down. The window subtracts
- * instants of two nodes; the manifest keeps their clock offsets.
+ * {@link MongoUri}, only once the window is found, so it runs before the next trial tears the deployment down. The window
+ * subtracts instants of two nodes; the manifest keeps their clock offsets.
  */
 public final class IndexingTool {
 
@@ -41,13 +41,16 @@ public final class IndexingTool {
     }
 
     public static int run(List<String> args) {
+        return run(args, System.getenv());
+    }
+
+    static int run(List<String> args, Map<String, String> environment) {
         if (args.size() != ARGUMENTS || !TrialName.isValid(args.get(1))) {
             LOGGER.error("Usage: bench indexing <run dir> <trial>");
             return WRONG_USAGE;
         }
-        TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
         return run(Path.of(args.getFirst()), args.get(1),
-                new MongoPublishedPostings(MongoDatabases.database(config.mongoUri())));
+                () -> new MongoPublishedPostings(MongoDatabases.database(MongoUri.of(environment))).count());
     }
 
     static int run(Path runDirectory, String trial, PublishedPostings postings) {

@@ -41,6 +41,10 @@ on_node() {
     ssh -o BatchMode=yes "$(ssh_destination "$(node_address "$node")")" "$@"
 }
 
+corpus_books() {
+    grep -c '[0-9]' "$CORPUS_CHECKSUMS"
+}
+
 corpus_image() {
     echo "$CORPUS_IMAGE:$(sha256sum "$CORPUS_CHECKSUMS" | cut -c1-"$CORPUS_TAG_LENGTH")"
 }

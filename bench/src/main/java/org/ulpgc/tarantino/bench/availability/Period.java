@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Locale;
 
 /** The three periods of a fault run's load, by the instant the open loop planned each request (SPEC §8.4). */
-enum Period {
+public enum Period {
 
     BEFORE, DURING, AFTER;
 
@@ -17,7 +17,7 @@ enum Period {
         return scheduledAt.isBefore(fault.restoredAt()) ? DURING : AFTER;
     }
 
-    String value() {
+    public String value() {
         return name().toLowerCase(Locale.ROOT);
     }
 }
