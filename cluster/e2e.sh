@@ -37,7 +37,7 @@ tranche1_books() {
     grep -c '[0-9]' "workload/$CANDIDATES"
 }
 
-checks() {
+end_to_end_steps() {
     step "the $(tranche1_books) books of tranche 1 PUBLISHED" "$BENCH" wait PUBLISHED "$(tranche1_books)" "$PHASE_TIMEOUT_SECONDS" || return 1
     step "every instance ready on one index version, and a safe grid" "$BENCH" ready "$TARANTINO_OPERATIONAL_URL" "$PHASE_TIMEOUT_SECONDS" || return 1
     step "what each worker holds" "$BENCH" placement "$run_dir" loaded
@@ -53,7 +53,7 @@ main() {
         *) fail_usage ;;
     esac
     local design=$1 run_id failed deployed=PASS
-    cluster/teardown.sh < /dev/null
+    cluster/teardown.sh < /dev/null || echo "cluster/teardown.sh failed: the deployment may start over the old one's data"
     TARANTINO_CANDIDATES=$CANDIDATES cluster/deploy.sh "$design" "$CONFIGURATION" < /dev/null || deployed=FAIL
     export_lab_defaults
     run_id=$("$BENCH" manifest start "$RUNS_DIR" "e2e-$design" 0 -- "$0" "$design" < /dev/null | tr -d '\r' | tail -n 1)
@@ -61,7 +61,7 @@ main() {
     echo "$deployed  deploy $design at $CONFIGURATION with tranche 1, before the run opened, so its manifest records this deployment" \
         | tee -a "$run_dir/log.txt"
     if [[ $deployed == PASS ]]; then
-        checks 2>&1 | tee -a "$run_dir/log.txt" || true
+        end_to_end_steps 2>&1 | tee -a "$run_dir/log.txt" || true
     fi
     cluster/collect.sh "$run_dir" < /dev/null > /dev/null || echo "collect.sh did not copy every log"
     "$BENCH" manifest finish "$run_dir" < /dev/null > /dev/null || echo "bench manifest finish failed"
