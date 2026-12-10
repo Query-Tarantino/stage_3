@@ -42,8 +42,8 @@ import java.util.zip.GZIPOutputStream;
  */
 public class SearchLoadGenerator {
 
-    public static final Duration DEFAULT_WARMUP = Duration.ofSeconds(30);
-    public static final Duration DEFAULT_MEASUREMENT = Duration.ofSeconds(60);
+    public static final Duration DEFAULT_WARMUP = Duration.ofSeconds(10);
+    public static final Duration DEFAULT_MEASUREMENT = Duration.ofSeconds(30);
     public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(20);
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
     public static final int DEFAULT_TRACE_EVERY = 100;

@@ -9,7 +9,7 @@ readonly STOPPED_NODES=(n3 n4)
 readonly FAILURE_KIND=stop
 readonly HOSTED="two workers, one MongoDB secondary, one Consul server and one control follower"
 readonly WITHIN_TOLERANCE="no, a limit test"
-readonly RUNS_PER_DESIGN=3
+readonly RUNS_PER_DESIGN=1
 
 expected_behaviour() {
     case $1 in

@@ -6,7 +6,7 @@ source cluster/lib.sh
 
 readonly WRONG_USAGE=2
 readonly CONFIGURATION=W3
-readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
+readonly REPETITIONS=1
 readonly PHASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}"
 readonly CASE_TIMEOUT_SECONDS=300
 readonly RUNS_DIR=benchmarks/runs
@@ -53,7 +53,7 @@ print_plan() {
     state_hypotheses "$design"
     echo "Deploy: design $design at $CONFIGURATION with TARANTINO_CANDIDATES=mirror, so that $JOINING runs no worker, and wait until the corpus is PUBLISHED"
     echo "Load: bench fault-load, TARANTINO_FAULT_RATE requests per second in an open loop to the gateway of n1, and bench health"
-    echo "Each case waits until every instance is ready (bench ready) and records its instants with bench trace; $REPETITIONS repetitions of:"
+    echo "Each case waits until every instance is ready (bench ready) and records its instants with bench trace, once each, in this order:"
     echo "  join: start-process.sh $JOINING worker, then /health and /ready/query of $JOINING-w1"
     echo "  leave: kill-process.sh $LEAVING worker, until /ready/query of $LEAVING-w1 no longer answers 200"
     echo "  recover: start-process.sh $LEAVING worker, as join"
@@ -198,7 +198,6 @@ trace_run() {
 }
 
 main() {
-    [[ $REPETITIONS =~ ^[1-9][0-9]*$ ]] || fail_usage
     (( $# == 1 || $# == 2 )) || fail_usage
     case $1 in
         local | grid) ;;

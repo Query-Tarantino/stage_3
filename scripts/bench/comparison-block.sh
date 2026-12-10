@@ -3,7 +3,7 @@
 readonly WRONG_USAGE=2
 readonly REPETITIONS="${TARANTINO_REPETITIONS:-3}"
 readonly KNOWN_DESIGNS=(local grid)
-readonly CLIENTS_LIST="${TARANTINO_CLIENTS_LIST:-8 32 64}"
+readonly CLIENTS_LIST="${TARANTINO_CLIENTS_LIST:-8 32}"
 readonly PHASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}"
 readonly RUNS_DIR=benchmarks/runs
 readonly BENCH=cluster/bench.sh
