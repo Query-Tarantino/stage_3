@@ -7,6 +7,11 @@ import org.ulpgc.tarantino.devops.core.adapters.FileJobStore;
 import org.ulpgc.tarantino.devops.core.adapters.SystemProcessRunner;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
+import org.ulpgc.tarantino.devops.core.model.OperationName;
+import org.ulpgc.tarantino.devops.core.ports.Operation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
+import org.ulpgc.tarantino.devops.deployment.model.node.NodeAction;
+import org.ulpgc.tarantino.devops.monitor.NodeLogs;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 import org.ulpgc.tarantino.devops.deployment.adapters.ClusterFilesSource;
@@ -46,6 +51,9 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -67,6 +75,7 @@ public final class DesktopFactory {
     private final JobStore jobStore;
     private final CheckPrerequisites prerequisites;
     private final OperationCatalog catalog;
+    private final Set<OperationName> nodeOperationNames;
     private final BooleanSupplier peerPort;
     private final Clock clock = Clock.systemUTC();
     private final HostedGroupRegistry registry;
@@ -94,17 +103,23 @@ public final class DesktopFactory {
         DirectoryCorpusMirror mirror = new DirectoryCorpusMirror(settings.home().resolve(DockerNodeEngine.MIRROR),
                 distribution.resolve("workload").resolve("corpus.sha256"), source.corpusImage(), engine, processes);
         BringUpSeat bringUp = new BringUpSeat(new PlanDeployment(), source, engine, mirror, new NetworkQuorumProbe());
-        this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort),
-                new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)));
-        this.jobs = new JobRunner(catalog, jobStore, clock);
         this.roles = new GroupRoles(enrollment, new HttpControlClient());
+        List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)),
+                Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
+        this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
+        this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort)), nodeOperations.stream()).toList());
+        this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
         Duration peerTimeout = Duration.ofSeconds(Long.parseLong(EnvFiles.read(packaged.cluster().resolve("timing.env")).get(PEER_TIMEOUT)));
         int publicPort = Integer.parseInt(EnvFiles.read(packaged.cluster().resolve("resources.env")).getOrDefault(PUBLIC_PORT, DEFAULT_PUBLIC_PORT));
         this.catalogOfBooks = new BrowseCatalog(books, new HttpPublishedBooks(roles::gateways, publicPort), facts);
         this.reader = new ReadBook(books, new HttpDocumentPeers(roles::workers, peerTimeout), facts);
+    }
 
+    /** The operations of SPEC §14.7 a node runs for its group's operator machine. */
+    public Set<OperationName> nodeOperations() {
+        return nodeOperationNames;
     }
 
     public DesktopSettings settings() {
