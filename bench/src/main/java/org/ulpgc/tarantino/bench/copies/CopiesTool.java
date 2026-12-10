@@ -71,12 +71,12 @@ public final class CopiesTool {
                 LOGGER.error("Trial {} has no worker with both its empty and loaded placement", trial);
                 return FAILED;
             }
+            OptionalDouble stored = indexStore.mebibytes();
             Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
             String configuration = TrialName.configuration(trial);
             append(summary, INDEX_MEMORY, configuration, values(workers, WorkerPlacement::indexMemoryMb));
             append(summary, INDEX_BACKUP_MEMORY, configuration, values(workers, WorkerPlacement::backupCostMb));
             append(summary, DOCUMENT_BYTES, configuration, documentMebibytesPerNode(workers));
-            OptionalDouble stored = indexStore.mebibytes();
             if (stored.isPresent()) {
                 append(summary, INDEX_STORE, configuration, List.of(stored.getAsDouble()));
             }

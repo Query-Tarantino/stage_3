@@ -47,6 +47,16 @@ class CopiesToolTest {
     }
 
     @Test
+    void addsNoRowWhenTheIndexStatusCannotBeRead(@TempDir Path run) throws IOException {
+        placement(run, "design-local-config-W1-rep-1", "n1-w1", "n1", 200.0, 650.0, "null", 600 * MEBIBYTE);
+
+        assertEquals(CopiesTool.FAILED, CopiesTool.run(run, "design-local-config-W1-rep-1", () -> {
+            throw new IllegalStateException("/index/status answered 503");
+        }));
+        assertFalse(Files.exists(run.resolve(SummaryStats.FILE_NAME)));
+    }
+
+    @Test
     void addsNothingForATrialWithoutBothPlacementsOfAnyWorker(@TempDir Path run) throws IOException {
         Path trial = Files.createDirectories(run.resolve("placement").resolve(GRID_TRIAL));
         Files.writeString(trial.resolve("n1-w1-loaded.json"), "{\"heap_used_mb\": 500.0}");

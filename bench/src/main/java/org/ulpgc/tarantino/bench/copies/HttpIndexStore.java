@@ -20,6 +20,7 @@ final class HttpIndexStore implements IndexStore {
     private static final String LOCAL = "local";
     private static final String INDEX_SIZE_MB = "index_size_mb";
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final int HTTP_OK = 200;
 
     private final String operationalUrl;
 
@@ -27,17 +28,25 @@ final class HttpIndexStore implements IndexStore {
         this.operationalUrl = operationalUrl;
     }
 
+    /** Throws when the answer is not a {@code 200} that names the design, as a {@code 503} Problem Details is not. */
     @Override
     public OptionalDouble mebibytes() {
         JsonNode status = status();
-        return LOCAL.equals(status.path(DESIGN).asText()) ? OptionalDouble.of(status.path(INDEX_SIZE_MB).asDouble())
+        if (!status.hasNonNull(DESIGN)) {
+            throw new IllegalStateException(INDEX_STATUS + " named no " + DESIGN);
+        }
+        return LOCAL.equals(status.get(DESIGN).asText()) ? OptionalDouble.of(status.path(INDEX_SIZE_MB).asDouble())
                 : OptionalDouble.empty();
     }
 
     private JsonNode status() {
         HttpRequest request = HttpRequest.newBuilder(URI.create(operationalUrl + INDEX_STATUS)).timeout(TIMEOUT).GET().build();
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return TarantinoJson.mapper().readTree(client.send(request, HttpResponse.BodyHandlers.ofString()).body());
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != HTTP_OK) {
+                throw new IllegalStateException(INDEX_STATUS + " answered " + response.statusCode());
+            }
+            return TarantinoJson.mapper().readTree(response.body());
         } catch (IOException unanswered) {
             throw new UncheckedIOException(unanswered);
         } catch (InterruptedException interrupted) {
