@@ -12,7 +12,7 @@ import org.bson.json.JsonWriterSettings;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.bench.run.MongoUri;
 import org.ulpgc.tarantino.common.model.BatchStatus;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
@@ -97,7 +97,7 @@ public class ExplainPlanExporter {
     public static void main(String[] args) {
         try {
             Path explainDir = Paths.get(args.length > 0 ? args[0] : DEFAULT_EXPLAIN_DIRECTORY);
-            String mongoUri = args.length > 1 ? args[1] : System.getenv().getOrDefault(TarantinoConfig.MONGO_URI, TarantinoConfig.DEFAULT_MONGO_URI);
+            String mongoUri = args.length > 1 ? args[1] : MongoUri.of(System.getenv());
             int generation = args.length > 2 ? Integer.parseInt(args[2]) : IndexState.FIRST_GENERATION;
             exportPlans(mongoUri, explainDir, generation);
         } catch (Exception exception) {
