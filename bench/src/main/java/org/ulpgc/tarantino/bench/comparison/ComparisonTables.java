@@ -54,14 +54,14 @@ final class ComparisonTables {
 
     List<String> comparison() {
         return lines(COMPARISON_HEADER, series.entrySet().stream()
-                .filter(entry -> entry.getKey().cell().experiment() == Experiment.DESIGN_COMPARISON
+                .filter(entry -> !entry.getKey().cell().experiment().isVariant()
                         || entry.getKey().cell().experiment() == Experiment.GRID_BACKUPS)
                 .map(entry -> comparisonLine(entry.getKey(), entry.getValue())));
     }
 
     List<String> pairs() {
         Stream<String> designs = series.keySet().stream()
-                .filter(key -> key.cell().experiment() == Experiment.DESIGN_COMPARISON && Experiment.LOCAL.equals(key.cell().design()))
+                .filter(key -> !key.cell().experiment().isVariant() && Experiment.LOCAL.equals(key.cell().design()))
                 .flatMap(local -> pairLine(local, local.withDesign(Experiment.GRID), "", Experiment.LOCAL, Experiment.GRID).stream());
         Stream<String> variants = series.keySet().stream()
                 .filter(key -> key.cell().experiment().isVariant())
@@ -72,8 +72,8 @@ final class ComparisonTables {
 
     List<String> scaling() {
         return lines(SCALING_HEADER, series.keySet().stream()
-                .filter(key -> key.cell().experiment() == Experiment.DESIGN_COMPARISON)
-                .filter(key -> !Experiment.BASELINE.equals(key.cell().configurationName()))
+                .filter(key -> !key.cell().experiment().isVariant())
+                .filter(key -> !key.cell().experiment().baseline().equals(key.cell().configurationName()))
                 .flatMap(key -> scalingLine(key).stream()));
     }
 
@@ -109,7 +109,7 @@ final class ComparisonTables {
         double mean = mean(series.get(key).values());
         double baselineMean = mean(baseline.values());
         String ratio = baselineMean == 0 ? "" : number(mean / baselineMean);
-        String kind = Experiment.PROCESS_SCALING.equals(key.cell().configurationName()) ? PROCESSES : MACHINES;
+        String kind = key.cell().experiment().scalesProcesses(key.cell().configurationName()) ? PROCESSES : MACHINES;
         return Optional.of(String.join(COLUMN_SEPARATOR, key.cell().design(), quoted(key.cell().configuration()), key.metric(),
                 number(mean), number(baselineMean), ratio, kind, baseline.unit()));
     }
@@ -149,7 +149,7 @@ final class ComparisonTables {
         }
 
         Key atBaseline() {
-            return new Key(cell.at(Experiment.BASELINE), metric);
+            return new Key(cell.at(cell.experiment().baseline()), metric);
         }
     }
 

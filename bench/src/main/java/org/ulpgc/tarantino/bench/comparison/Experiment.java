@@ -9,19 +9,24 @@ import java.util.regex.Pattern;
 /**
  * The experiments of block {@code comparison} (SPEC §9), with what their trial names leave implicit: {@code grid-backups}
  * runs design {@code grid} and {@code doc-replicas} design {@code local}, every variant runs at {@code W4}, and each
- * variant changes one factor against the {@code W4} trials of {@code design-comparison}.
+ * variant changes one factor against the {@code W4} trials of {@code design-comparison}. {@code local-comparison} is
+ * the benchmark on one computer (SPEC §9): its configurations {@code P1} to {@code P4} are one to four worker processes
+ * on the same host, so all its scaling is of processes, against {@code P1}.
  */
 enum Experiment {
 
     DESIGN_COMPARISON("design-comparison", null, null),
     GRID_BACKUPS("grid-backups", Experiment.GRID, "backups"),
     INDEX_BATCH("index-batch", null, "batch"),
-    DOC_REPLICAS("doc-replicas", Experiment.LOCAL, "replicas");
+    DOC_REPLICAS("doc-replicas", Experiment.LOCAL, "replicas"),
+    LOCAL_COMPARISON("local-comparison", null, null);
 
     static final String BASELINE = "W1";
     static final String BASE_CONFIGURATION = "W4";
     static final String PROCESS_SCALING = "W2P4";
-    static final List<String> CONFIGURATIONS = List.of(BASELINE, "W2", "W3", BASE_CONFIGURATION, PROCESS_SCALING);
+    static final String LOCAL_BASELINE = "P1";
+    static final List<String> CONFIGURATIONS = List.of(BASELINE, "W2", "W3", BASE_CONFIGURATION, PROCESS_SCALING,
+            LOCAL_BASELINE, "P2", "P3", "P4");
     static final String GRID = "grid";
     static final String LOCAL = "local";
 
@@ -63,5 +68,15 @@ enum Experiment {
 
     boolean isVariant() {
         return variantFactor != null;
+    }
+
+    /** The configuration every other one of this experiment scales against: {@code W1}, or {@code P1} on one computer. */
+    String baseline() {
+        return this == LOCAL_COMPARISON ? LOCAL_BASELINE : BASELINE;
+    }
+
+    /** Whether going from the baseline to {@code configuration} adds processes on the same computers, not computers. */
+    boolean scalesProcesses(String configuration) {
+        return this == LOCAL_COMPARISON || PROCESS_SCALING.equals(configuration);
     }
 }
