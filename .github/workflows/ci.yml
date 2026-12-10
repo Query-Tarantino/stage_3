@@ -80,12 +80,17 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: End-to-end checks
+    name: End-to-end checks in ${{ matrix.design }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        design: [local, grid]
     env:
       COMPOSE_FILE: docker-compose.dev.yml
+      TARANTINO_INDEX_DESIGN: ${{ matrix.design }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -104,7 +109,10 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 300 --scale worker=3
 
       - name: Run the functional API checks
-        run: docker compose run --rm checks
+        run: docker compose run --rm --no-deps checks
+
+      - name: Check that every instance and the gateway give the expected answers
+        run: docker compose run --rm --no-deps checks equivalence workload/expected/sample-queries.json
 
       - name: Collect the service logs
         if: ${{ failure() }}
@@ -114,7 +122,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: compose-logs
+          name: compose-logs-${{ matrix.design }}
           path: compose.log
           retention-days: 7
 
