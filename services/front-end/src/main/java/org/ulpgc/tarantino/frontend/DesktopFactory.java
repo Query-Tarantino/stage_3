@@ -18,6 +18,7 @@ import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatDownOperati
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
+import org.ulpgc.tarantino.devops.deployment.adapters.HttpControlClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
 import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
@@ -26,6 +27,7 @@ import org.ulpgc.tarantino.devops.deployment.commands.BringUpSeat;
 import org.ulpgc.tarantino.devops.deployment.commands.CheckPrerequisites;
 import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
 import org.ulpgc.tarantino.devops.deployment.commands.GroupDirectory;
+import org.ulpgc.tarantino.devops.deployment.commands.GroupRoles;
 import org.ulpgc.tarantino.devops.deployment.commands.HostedGroupRegistry;
 import org.ulpgc.tarantino.devops.deployment.commands.PlanDeployment;
 import org.ulpgc.tarantino.devops.deployment.model.group.Announcement;
@@ -62,6 +64,7 @@ public final class DesktopFactory {
     private final GroupDirectory directory = new GroupDirectory(clock);
     private final DockerNodeEngine engine;
     private final JobRunner jobs;
+    private final GroupRoles roles;
 
     public DesktopFactory(DesktopSettings settings) {
         this.settings = settings;
@@ -82,6 +85,7 @@ public final class DesktopFactory {
         this.catalog = new OperationCatalog(List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)));
         this.jobs = new JobRunner(catalog, jobStore, clock);
+        this.roles = new GroupRoles(enrollment, new HttpControlClient());
 
     }
 
@@ -119,6 +123,10 @@ public final class DesktopFactory {
 
     public Enrollment enrollment() {
         return enrollment;
+    }
+
+    public GroupRoles roles() {
+        return roles;
     }
 
     public GroupDirectory directory() {

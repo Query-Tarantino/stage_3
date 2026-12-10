@@ -95,3 +95,6 @@ input { font: inherit; padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px
 .notice.failed { border-left-color: var(--bad); }
 .notice.running { border-left-color: var(--good); }
 .log { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.8rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.5rem 0 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; }
+.role { gap: 0.6rem; }
+.needed { color: var(--bad); font-weight: 600; }
+a.button { display: inline-block; text-decoration: none; font-weight: 600; border-radius: 8px; padding: 0.6rem 1.1rem; border: 1px solid var(--line); color: var(--ink); background: var(--card); }

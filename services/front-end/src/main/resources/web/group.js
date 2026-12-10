@@ -1,4 +1,5 @@
 import {api, element} from "./dom.js";
+import {operatorSection, rolesSection} from "./roles.js";
 
 const REFRESH_MS = 2000;
 const CAPACITY = 5;
@@ -155,7 +156,10 @@ export function renderGroup(view) {
         state.me = mine;
         state.mySeat = mine ? mine.seat : null;
         state.log = state.seat_job ? await tail(state.seat_job.job_id) : "";
-        live.replaceChildren(state.group ? stepTwo(state, act) : stepOne(state, act));
+        const third = !state.me ? null
+            : state.mySeat === "OPERATOR" ? operatorSection()
+            : state.me.seat_state === "RUNNING" ? await rolesSection(act) : null;
+        live.replaceChildren(state.group ? stepTwo(state, act) : stepOne(state, act), ...(third ? [third] : []));
         if (!state.group && !showingJoin) {
             extra.replaceChildren(joinByCode(act));
             showingJoin = true;

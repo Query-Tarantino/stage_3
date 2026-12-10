@@ -4,11 +4,13 @@ import org.ulpgc.tarantino.devops.core.commands.GroupBusyException;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
 import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
+import org.ulpgc.tarantino.devops.deployment.commands.GroupRoles;
 import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.Member;
 import org.ulpgc.tarantino.devops.deployment.model.group.Membership;
 import org.ulpgc.tarantino.devops.deployment.model.group.SeatState;
 
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -18,7 +20,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Starts {@code deployment.seat-up} when this computer's node seat was just claimed or retried, and when the quorum
- * it was waiting for is complete (SPEC §14.3). A failed seat waits for {@code Reintentar}.
+ * it was waiting for is complete (SPEC §14.3). A failed seat waits for {@code Reintentar}. A running seat tells its
+ * group the roles its workers have active whenever they change.
  */
 public final class SeatKeeper implements AutoCloseable {
 
@@ -26,11 +29,13 @@ public final class SeatKeeper implements AutoCloseable {
 
     private final Enrollment enrollment;
     private final JobRunner jobs;
+    private final GroupRoles roles;
     private final ScheduledExecutorService schedule = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("seat-keeper").factory());
 
-    public SeatKeeper(Enrollment enrollment, JobRunner jobs) {
+    public SeatKeeper(Enrollment enrollment, JobRunner jobs, GroupRoles roles) {
         this.enrollment = enrollment;
         this.jobs = jobs;
+        this.roles = roles;
     }
 
     public SeatKeeper start() {
@@ -47,9 +52,16 @@ public final class SeatKeeper implements AutoCloseable {
         try {
             enrollment.membership().map(Membership::copy).filter(this::due).ifPresent(group ->
                     jobs.start(SeatUpOperation.NAME, List.of(), group.name()));
-        } catch (GroupBusyException | IllegalStateException notThisTime) {
+            enrollment.membership().map(Membership::copy).flatMap(group -> group.member(enrollment.machine().machineId()))
+                    .filter(member -> member.seatState() == SeatState.RUNNING).ifPresent(this::reportRoles);
+        } catch (GroupBusyException | IllegalStateException | UncheckedIOException notThisTime) {
             return;
         }
+    }
+
+    private void reportRoles(Member me) {
+        roles.activeHere().filter(active -> !active.equals(me.roles()))
+                .ifPresent(active -> enrollment.report(SeatState.RUNNING, active));
     }
 
     private boolean due(Group group) {
