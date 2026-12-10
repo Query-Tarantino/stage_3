@@ -12,11 +12,13 @@ audit-stage-3.md
 CLAUDE.md
 CLAUDE.local.md
 
-### Runtime data (benchmarks/runs/ is versioned) ###
+### Runtime data (benchmarks/runs/ is versioned, but not the gateway logs and load files of its runs) ###
 /datalake/
 /benchmarks/cache/
 /benchmarks/mirror/
 /benchmarks/tmp.noindex/
+/benchmarks/runs/*/gateway/
+/benchmarks/runs/*/load/
 /cluster/inventory.env
 /cluster/deployment.env
 
