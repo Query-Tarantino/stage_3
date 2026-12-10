@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.bench.copies;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.recovery.HttpStack;
 import org.ulpgc.tarantino.bench.run.TrialName;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
@@ -14,6 +15,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -22,7 +24,10 @@ import java.util.stream.Stream;
  * {@code bench copies <run dir> <trial>}: adds what the data copies cost in one trial of block {@code comparison} to the
  * run's {@code summary.csv} (SPEC §9), under the trial's configuration, from the {@code empty} and {@code loaded}
  * placement of every worker: {@code index_memory} and {@code index_backup_memory} in MiB per worker, and
- * {@code document_bytes} in MiB per node, which every worker of a node reports alike (SPEC §6.8).
+ * {@code document_bytes} in MiB per node, which every worker of a node reports alike (SPEC §6.8); and, in design
+ * {@code local}, {@code index_store}, the {@code index_size_mb} of {@code GET /index/status} at
+ * {@code TARANTINO_OPERATIONAL_URL}, which every member of the replica set stores, so it runs while the trial is still
+ * deployed.
  */
 public final class CopiesTool {
 
@@ -32,6 +37,7 @@ public final class CopiesTool {
     static final String INDEX_MEMORY = "index_memory";
     static final String INDEX_BACKUP_MEMORY = "index_backup_memory";
     static final String DOCUMENT_BYTES = "document_bytes";
+    static final String INDEX_STORE = "index_store";
     static final String MEBIBYTES = "MiB";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CopiesTool.class);
@@ -55,24 +61,28 @@ public final class CopiesTool {
             LOGGER.error("Usage: bench copies <run dir> <trial>");
             return WRONG_USAGE;
         }
-        return run(Path.of(args.getFirst()), args.get(1));
+        return run(Path.of(args.getFirst()), args.get(1), new HttpIndexStore(HttpStack.operationalUrl(System.getenv())));
     }
 
-    static int run(Path runDirectory, String trial) {
+    static int run(Path runDirectory, String trial, IndexStore indexStore) {
         try {
             List<WorkerPlacement> workers = read(runDirectory.resolve(PLACEMENT).resolve(trial));
             if (workers.isEmpty()) {
                 LOGGER.error("Trial {} has no worker with both its empty and loaded placement", trial);
                 return FAILED;
             }
+            OptionalDouble stored = indexStore.mebibytes();
             Path summary = runDirectory.resolve(SummaryStats.FILE_NAME);
             String configuration = TrialName.configuration(trial);
             append(summary, INDEX_MEMORY, configuration, values(workers, WorkerPlacement::indexMemoryMb));
             append(summary, INDEX_BACKUP_MEMORY, configuration, values(workers, WorkerPlacement::backupCostMb));
             append(summary, DOCUMENT_BYTES, configuration, documentMebibytesPerNode(workers));
+            if (stored.isPresent()) {
+                append(summary, INDEX_STORE, configuration, List.of(stored.getAsDouble()));
+            }
             LOGGER.info("Trial {}: the copies of {} workers", trial, workers.size());
             return DONE;
-        } catch (IOException | UncheckedIOException | IllegalArgumentException failure) {
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException failure) {
             LOGGER.error("Could not add the cost of the copies of trial {}: {}", trial, failure.getMessage());
             return FAILED;
         }
