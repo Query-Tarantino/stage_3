@@ -206,6 +206,22 @@ compatible_fault_runs() {
     done < <(fault_runs "$design" '[0-9a-f]*')
 }
 
+filter_refusals() {
+    local blocks planned script
+    blocks=" $(selected_blocks | tr '\n' ' ') "
+    planned=$(steps)
+    if [[ -n $only_design && $blocks == *" comparison "* ]]; then
+        echo "--design narrows blocks behaviour, faults and six: each script of block comparison runs both designs"
+    fi
+    if (( ${#only_scripts[@]} > 0 )) && [[ $blocks == *" faults "* || $blocks == *" six "* ]]; then
+        echo "--script cannot narrow blocks faults and six, whose bench fault-summary reads every run of the block"
+    fi
+    for script in "${only_scripts[@]}"; do
+        grep -Eq "(^|/)$script\.sh( |$)" <<< "$planned" || echo "--script $script names no step of the selected blocks"
+    done
+    [[ -n $planned ]] || echo "the filters leave no step to run"
+}
+
 refusals() {
     local commit full_commit lab_network session_commit overrides changes
     commit=$(repo_git rev-parse --short HEAD) || { echo "git cannot read this clone"; return; }
@@ -220,6 +236,7 @@ refusals() {
     [[ -z $overrides ]] || echo "the operator machine exports $overrides; unset them"
     [[ -x $BENCH ]] || echo "$BENCH is missing or not executable"
     docker image inspect "$BENCH_IMAGE:$full_commit" > /dev/null 2>&1 || echo "this machine lacks $BENCH_IMAGE:$full_commit"
+    filter_refusals
     if [[ $(steps) == *"$COURSE_CLIENT.sh"* && ! -f $course_client_jar ]]; then
         echo "block behaviour needs --course-client <path to load-test.jar>"
     fi
