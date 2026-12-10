@@ -1551,6 +1551,16 @@ A group is one cluster: five computers, the operator machine and `n1` to `n4`. I
 | `TARANTINO_DISCOVERY_PORT`, 7072 UDP | Every address | Discovery |
 
 - The peer API answers only the members of the group, by `machine_id` and `machine_key`, except `GET /peer/group`, its offer to join, and `POST /peer/group/members`, the join itself. The lab network is trusted (§1): the key keeps one computer from moving another's seat, not an attacker out.
+
+| Route of the peer API | Body | Answer |
+| --- | --- | --- |
+| `GET /peer/group` | | The registry: `group.json` without the keys, or `404` when this computer keeps none |
+| `POST /peer/group/members` | `group_id`, `machine_id`, `machine_key`, `hostname`, `address` | The registry with the computer in it; a computer that joins again keeps its seat and gives its new address. `409` `SEAT_TAKEN` when the group has its five computers |
+| `PUT /peer/group/members/{machine_id}/seat` | `group_id`, `seat`: `OPERATOR`, `N1` to `N4`, or `null` to give it back | The registry; `409` `SEAT_TAKEN` when another member holds it or this one holds another, and the computer then reads `GET /peer/group` |
+| `PUT /peer/group/members/{machine_id}/state` | `group_id`, `seat_state`, `roles`, `address` | The registry. `seat_state` is `PENDING`, `PREPARING`, `WAITING_QUORUM`, `RUNNING` or `FAILED` |
+
+  A member's requests carry its key in `X-Tarantino-Machine-Key`; a wrong one is `403` `NOT_A_MEMBER`, and a `group_id` this computer does not keep is `400` `INVALID_PARAMETER`.
+- A broadcast leaves by the interface of `TARANTINO_LAN_ADDRESS` or the detected address, never by a virtual adapter, and does not come back to the computer that sent it: its own group is in its list directly. Windows asks, the first time, whether Java may use private networks: the peer API and discovery need that answer to be yes.
 - A node on Linux runs `cluster/compose.node.yml` as §2.4 says, with host networking. A node on Docker Desktop, Windows or macOS, adds `cluster/compose.node.desktop.yml`, which replaces host networking with the ports of §2.4 published on the node's LAN address and points `TARANTINO_CONSUL` at the `consul` service. Every run records `docker_mode`, `engine` or `desktop`, for each node, and the lab's official runs use `engine`.
 - The images are built for `linux/amd64` and `linux/arm64` (§2.4), so a node or an operator on either architecture runs them without emulation.
 - The mirror of a node is the directory `TARANTINO_HOME/mirror`, filled from `tarantino-corpus` and mounted read-only at `/data/mirror`, so the desktop service checks it in Java against `workload/corpus.sha256`.
