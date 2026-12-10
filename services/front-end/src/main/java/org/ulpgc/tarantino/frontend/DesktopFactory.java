@@ -9,7 +9,11 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.TeardownOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpNodeFleet;
+import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
 import org.ulpgc.tarantino.devops.deployment.model.node.NodeAction;
 import org.ulpgc.tarantino.devops.monitor.NodeLogs;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
@@ -65,6 +69,9 @@ public final class DesktopFactory {
 
     private static final String WORKER_HEAP = "TARANTINO_WORKER_HEAP";
     private static final String LOOPBACK = "127.0.0.1";
+    private static final Duration DEPLOY_WAIT = Duration.ofSeconds(300);
+    private static final Duration DEPLOY_POLL = Duration.ofSeconds(2);
+    private static final Duration NODE_JOB_POLL = Duration.ofSeconds(1);
     private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
     private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
     private static final String DEFAULT_PUBLIC_PORT = "80";
@@ -107,7 +114,9 @@ public final class DesktopFactory {
         List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)),
                 Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
-        this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort)), nodeOperations.stream()).toList());
+        DeployGroup deploy = new DeployGroup(enrollment, new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL), source, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
+        this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new DeployOperation(deploy), new TeardownOperation(deploy)), nodeOperations.stream()).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
