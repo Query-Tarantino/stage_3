@@ -59,6 +59,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check that every figure of the report names a run that is in the repository
+        run: java -jar bench/target/bench-1.0-SNAPSHOT.jar figures
+
       - name: Publish the test report
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@4a26df3e2ae132254ba12a53f65a388d0961e786
