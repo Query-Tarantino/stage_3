@@ -206,6 +206,13 @@ compatible_fault_runs() {
     done < <(fault_runs "$design" '[0-9a-f]*')
 }
 
+course_client_refusal() {
+    local refusal
+    [[ -f $course_client_jar ]] || { echo "block behaviour needs --course-client <path to load-test.jar>"; return; }
+    refusal=$("scripts/bench/$COURSE_CLIENT.sh" "${DESIGNS[0]}" "$course_client_jar" --dry-run 2>&1 > /dev/null) \
+        || echo "${refusal#"$COURSE_CLIENT: "}"
+}
+
 filter_refusals() {
     local blocks planned script
     blocks=" $(selected_blocks | tr '\n' ' ') "
@@ -237,8 +244,8 @@ refusals() {
     [[ -x $BENCH ]] || echo "$BENCH is missing or not executable"
     docker image inspect "$BENCH_IMAGE:$full_commit" > /dev/null 2>&1 || echo "this machine lacks $BENCH_IMAGE:$full_commit"
     filter_refusals
-    if [[ $(steps) == *"$COURSE_CLIENT.sh"* && ! -f $course_client_jar ]]; then
-        echo "block behaviour needs --course-client <path to load-test.jar>"
+    if [[ $(steps) == *"$COURSE_CLIENT.sh"* ]]; then
+        course_client_refusal
     fi
     if [[ $only_block == six ]] && (( $(node_count) < SIX_NODES )); then
         echo "block six needs a session with $SIX_NODES nodes"
