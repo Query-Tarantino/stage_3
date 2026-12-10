@@ -12,6 +12,9 @@ readonly PHASE_TIMEOUT_SECONDS="${TARANTINO_PHASE_TIMEOUT_SECONDS:-1800}"
 readonly RUNS_DIR=benchmarks/runs
 readonly BENCH=cluster/bench.sh
 readonly CHECKS=cluster/checks.sh
+readonly CLIENT_SECONDS=900
+readonly STOPPED_AT_LIMIT=124
+readonly CLIENT_CONTAINER=course-client
 readonly CLUSTER_SCRIPTS=(
     cluster/teardown.sh
     cluster/deploy.sh
@@ -89,7 +92,7 @@ print_plan() {
     local design=$1 jar_path=$2
     state_hypotheses "$design"
     echo "Deploy: design $design at $CONFIGURATION with TARANTINO_CANDIDATES=$CANDIDATES, wait until all books of $CORPUS_CHECKSUMS are PUBLISHED and ready"
-    echo "Client: java -jar load-test.jar http://<address of n1>:<TARANTINO_PUBLIC_PORT> using Java from $BENCH_IMAGE (JAR: $jar_path)"
+    echo "Client: java -jar load-test.jar http://<address of n1>:<TARANTINO_PUBLIC_PORT> using Java from $BENCH_IMAGE (JAR: $jar_path), stopped at $CLIENT_SECONDS s: it never ends, and its ramp takes about 13 to 14 min"
     echo "Outputs: course-client.log, collected gateway logs, and documents.json from checks documents"
 }
 
@@ -107,9 +110,10 @@ require_inputs() {
 }
 
 run_course_client() {
-    local jar_abs=$1 public_url=$2 run_dir=$3 image
+    local jar_abs=$1 public_url=$2 run_dir=$3 image outcome=0
     image="$BENCH_IMAGE:$(repository_commit "$PWD")"
-    docker run --rm --pull never --network host \
+    docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
+    timeout "$CLIENT_SECONDS" docker run --rm --pull never --network host --name "$CLIENT_CONTAINER" \
         --user "$(id -u):$(id -g)" \
         --volume /etc/passwd:/etc/passwd:ro \
         --volume /etc/group:/etc/group:ro \
@@ -117,7 +121,13 @@ run_course_client() {
         --entrypoint java \
         "$image" \
         -jar /course-client/load-test.jar "$public_url" \
-        2>&1 | tee "$run_dir/course-client.log"
+        2>&1 | tee "$run_dir/course-client.log" || outcome=$?
+    docker rm -f "$CLIENT_CONTAINER" > /dev/null 2>&1 || true
+    if (( outcome == STOPPED_AT_LIMIT )); then
+        echo "course-client: the client never ends, so it was stopped at $CLIENT_SECONDS s, after its ramp"
+        return 0
+    fi
+    return "$outcome"
 }
 
 run_steps() {
