@@ -91,3 +91,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; backgrou
 .join { margin-top: 1.5rem; display: grid; gap: 0.5rem; }
 .inline { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 input { font: inherit; padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); flex: 1; min-width: 14rem; }
+.notice p { margin: 0 0 0.5rem; }
+.notice.failed { border-left-color: var(--bad); }
+.notice.running { border-left-color: var(--good); }
+.log { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.8rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; margin: 0.5rem 0 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; }
