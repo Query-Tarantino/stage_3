@@ -23,7 +23,7 @@ x-worker: &worker
   volumes:
     - datalake:/data/datalake
     - ../workload:/app/workload:ro
-    - mirror:/data/mirror:ro
+    - ${TARANTINO_MIRROR_DIR:-mirror}:/data/mirror:ro
 
 x-worker-environment: &worker-environment
   TARANTINO_DATALAKE: /data/datalake
@@ -69,7 +69,7 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx256m -XX:+ExitOnOutOfMemoryError
     volumes:
       - ../workload:/app/workload:ro
-      - mirror:/data/mirror:ro
+      - ${TARANTINO_MIRROR_DIR:-mirror}:/data/mirror:ro
     healthcheck:
       <<: *healthcheck-timing
       test: ["CMD", "curl", "-fsS", "http://localhost:7004/health"]

@@ -15,7 +15,8 @@ import java.util.stream.Stream;
 /**
  * The {@code node.env} of every node of a deployment, as SPEC §2.4 derives it: the first three nodes run MongoDB, the
  * Consul servers and {@code control}, the first two a gateway, and the first {@code TARANTINO_WORKER_NODES} their
- * workers.
+ * workers. A group that has its three server nodes and not yet all its worker nodes runs the workers of the nodes it
+ * has (SPEC §14.3).
  */
 public final class PlanDeployment {
 
@@ -33,8 +34,8 @@ public final class PlanDeployment {
     /** Each node's variables, by node, in the order of {@code inputs.nodes()}. */
     public Map<String, Map<String, String>> plan(DeploymentInputs inputs) {
         int workerNodes = number(inputs, WORKER_NODES);
-        if (inputs.nodes().size() < Math.max(SERVER_COUNT, workerNodes)) {
-            throw new IllegalArgumentException(inputs.configuration() + " needs " + SERVER_COUNT + " nodes and one per worker node; there are " + inputs.nodes().size());
+        if (inputs.nodes().size() < SERVER_COUNT) {
+            throw new IllegalArgumentException(inputs.configuration() + " needs at least " + SERVER_COUNT + " nodes; there are " + inputs.nodes().size());
         }
         Map<String, String> shared = shared(inputs);
         Map<String, Map<String, String>> plan = new LinkedHashMap<>();
