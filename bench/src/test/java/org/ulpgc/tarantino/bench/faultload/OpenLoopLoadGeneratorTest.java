@@ -451,6 +451,7 @@ class OpenLoopLoadGeneratorTest {
             }
             assertTrue(sink.awaitCount(24, Duration.ofSeconds(2)));
             releaseSlowFirst.countDown();
+            assertTrue(sink.awaitCount(25, Duration.ofSeconds(2)));
 
             OpenLoopLoadGenerator.RunSummary summary = generator.stop();
             assertEquals(25L, summary.scheduledCount());
