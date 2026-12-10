@@ -15,7 +15,7 @@ import java.util.stream.StreamSupport;
  */
 public record ServiceConfiguration(int replicas, String javaVersion, String javaToolOptions, Map<String, String> tarantinoVariables) {
 
-    static final List<String> CONTAINER_IDS = List.of("docker", "compose", "ps", "--all", "--quiet");
+    static final List<String> CONTAINER_IDS = List.of("docker", "compose", "-f", "docker-compose.dev.yml", "ps", "--all", "--quiet");
     static final List<String> NODE_CONTAINER_IDS = List.of("docker", "ps", "--all", "--quiet");
     static final List<String> INSPECT = List.of("docker", "inspect");
 
@@ -26,7 +26,10 @@ public record ServiceConfiguration(int replicas, String javaVersion, String java
     private static final String ASSIGNMENT = "=";
     private static final String NAME_PREFIX = "/";
 
-    /** Each service of the Compose project by name, stopped containers included, so a run opened after a crash still records the replica that went down. */
+    /**
+     * Each service of the development stack, {@code docker-compose.dev.yml}, by name, stopped containers included, so a run
+     * opened after a crash still records the replica that went down.
+     */
     public static Map<String, ServiceConfiguration> ofComposeServices(CommandRunner runner) {
         return ofContainers(runner, CONTAINER_IDS);
     }
