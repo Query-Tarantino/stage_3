@@ -86,9 +86,9 @@ class OpenApiValidatorTest {
     }
 
     @Test
-    void verifiesOpenApi31AndSpec21Metadata() {
+    void verifiesOpenApi31AndSpec22Metadata() {
         assertEquals("3.1.0", openApiRoot.path("openapi").asText());
-        assertEquals("2.1", openApiRoot.path("info").path("version").asText());
+        assertEquals("2.2", openApiRoot.path("info").path("version").asText());
     }
 
     @Test
