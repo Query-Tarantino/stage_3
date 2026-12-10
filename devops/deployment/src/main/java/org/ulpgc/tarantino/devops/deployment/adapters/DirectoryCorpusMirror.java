@@ -1,6 +1,6 @@
 package org.ulpgc.tarantino.devops.deployment.adapters;
 
-import org.ulpgc.tarantino.devops.core.adapters.Distribution;
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 import org.ulpgc.tarantino.devops.deployment.ports.CorpusMirror;
 import org.ulpgc.tarantino.devops.deployment.ports.NodeEngine;
@@ -48,7 +48,7 @@ public final class DirectoryCorpusMirror implements CorpusMirror {
     public List<String> problems() {
         Map<String, String> listed = listed();
         List<String> differing = listed.entrySet().parallelStream()
-                .filter(book -> !book.getValue().equals(Distribution.sha256(mirror.resolve(book.getKey()).resolve("pg" + book.getKey() + ".txt"))))
+                .filter(book -> !book.getValue().equals(DistributionManifest.sha256(mirror.resolve(book.getKey()).resolve("pg" + book.getKey() + ".txt"))))
                 .map(Map.Entry::getKey).sorted(Comparator.comparingInt(Integer::parseInt)).toList();
         List<String> unlisted = books().stream().filter(book -> !listed.containsKey(book)).sorted().toList();
         List<String> problems = new ArrayList<>();

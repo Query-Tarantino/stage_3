@@ -1,8 +1,8 @@
 package org.ulpgc.tarantino.devops.deployment.adapters;
 
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.SystemProcessRunner;
 
 import java.io.IOException;
@@ -20,7 +20,7 @@ class DirectoryCorpusMirrorTest {
     @Test
     void namesTheBooksThatDifferAndTheOnesNotListed() throws IOException {
         Path mirror = home.resolve("mirror");
-        String intact = Distribution.sha256(book(mirror, "11", "Alice"));
+        String intact = DistributionManifest.sha256(book(mirror, "11", "Alice"));
         book(mirror, "1342", "Pride, changed");
         book(mirror, "84", "Frankenstein");
         Path checksums = Files.writeString(home.resolve("corpus.sha256"), "11 " + intact + "\n1342 " + "0".repeat(64) + "\n");
