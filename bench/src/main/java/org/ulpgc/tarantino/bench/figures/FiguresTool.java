@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.bench.figures;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.manifest.Manifest;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,7 +30,6 @@ public final class FiguresTool {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FiguresTool.class);
     private static final String RUNS = "runs";
-    private static final String MANIFEST = "manifest.json";
     private static final int COLUMNS = 5;
     private static final int RUN_ID = 2;
     private static final int FILE = 3;
@@ -81,7 +81,7 @@ public final class FiguresTool {
             return Optional.of("Line " + lineNumber + " has " + fields.size() + " columns, not " + COLUMNS + ": " + line);
         }
         String runId = fields.get(RUN_ID);
-        if (runId.isBlank() || !Files.isRegularFile(runs.resolve(runId).resolve(MANIFEST))) {
+        if (runId.isBlank() || !Files.isRegularFile(runs.resolve(runId).resolve(Manifest.FILE_NAME))) {
             return Optional.of("Line " + lineNumber + " names run " + runId + ", which is not in " + runs);
         }
         String file = fields.get(FILE);
