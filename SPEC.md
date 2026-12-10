@@ -1,6 +1,6 @@
 # Query Tarantino · Stage 3 · SPEC
 
-Version 2.1 · December 6, 2026
+Version 2.2 · December 10, 2026
 
 Stage 3 contracts. Everything shared by two or more modules has its literal name here and, in code, lives only in `common`. If something is not here, ask before inventing it.
 
@@ -58,6 +58,9 @@ Each term means only this, here and in the team's notes.
 | Ready | A search instance whose `GET /ready/query` answers `200` (§12.2). The gateways route searches only to ready instances |
 | Eligible backend | A search instance that was ready when an update was acknowledged. Freshness is measured on every eligible backend (§9) |
 | Within tolerance | A fault that stops no more than the supported failure limit of §8.1: one node, in both designs. Any other fault is a limit test |
+| Group | One cluster of five computers, an operator machine and `n1` to `n4`, named `A` or `B` (§14.3). Two groups can share the LAN |
+| Seat | The place a computer takes in its group: the operator machine or one of `n1` to `n4` (§14.3) |
+| Desktop service | The process of the downloadable package that runs on every computer of a group: enrollment, its seat's processes and the operations of §14.2 |
 
 ## 2. Architecture
 
@@ -122,6 +125,8 @@ The diagram is the same in both index designs. §11 says what changes: where the
 | `bench` | Load generator, oracle of expected results, the resource recorder and the use per window it gives, the availability, integrity, freshness, ready, indexing, copies, comparison, routing, matrix, network and recovery-delay tools, result processing and XChart charts | Not deployed with the cluster: on the lab it runs on the operator machine from the `tarantino-bench` image (§2.4) |
 | `checks` | Functional API checks and query equivalence (§9) against a running deployment and against `api/openapi.yaml` | Not deployed with the cluster: in the `tarantino-bench` image, like `bench` |
 | `cluster/` | Deployment: the session scripts, one Compose file for a node, one configuration per design and per scaling configuration, Consul, the gateway and corpus images and the scripts that deploy, stop, break and collect | Not a Maven module |
+| `devops/builds`, `devops/integration-test`, `devops/delivery`, `devops/deployment`, `devops/monitor` | The operations of §14.2, which replace the scripts as §14.8 says | Libraries of `services/front-end` |
+| `services/front-end` | The desktop service: launcher, CLI, admin API, peer API and web interface (§14) | The downloadable package, on every computer of a group (§14.1) |
 
 Application workers are the `worker` processes. Everything else is supporting infrastructure and is reported apart (PDF §2.2): the gateways, Consul, MongoDB, `control` and the Hazelcast cluster, which has no process of its own because its members are embedded in the workers.
 
@@ -160,15 +165,18 @@ stage_3/
 │   ├── crawler/
 │   ├── indexer/
 │   ├── query/
-│   └── control/
+│   ├── control/
+│   └── front-end/           the desktop service (§14)
 ├── bench/                   with bench/Dockerfile, the tarantino-bench image
 ├── checks/
+├── devops/                  builds/, integration-test/, delivery/, deployment/, monitor/ (§14.2)
 ├── api/openapi.yaml
 ├── cluster/
 │   ├── session.sh           starts and ends a lab session (§2.4)
 │   ├── inventory.env        the nodes of the current session, written by session.sh; not versioned
 │   ├── resources.env        the heap of every worker and the public port
 │   ├── compose.node.yml     every process of one node, by profile
+│   ├── compose.node.desktop.yml  the same on Docker Desktop (§14.4)
 │   ├── designs/local.env, designs/grid.env
 │   ├── configurations/W1.env, W2.env, W3.env, W4.env, W2P4.env, W6.env
 │   ├── timing.env
@@ -191,7 +199,7 @@ stage_3/
 | `services/crawler`, `cluster/` except `gateway/` and `consul/`, `Dockerfile`, `bench/Dockerfile`, `docker-compose.dev.yml`, `.github/workflows/images.yml` and `corpus.yml`, `docs/` | A |
 | `services/indexer` | B |
 | `services/query`, `cluster/gateway/`, `cluster/consul/`, `api/openapi.yaml`, `checks/` | C |
-| `services/control`, `scripts/chaos/`, `scripts/recovery/` | D |
+| `services/control`, `scripts/chaos/`, `scripts/recovery/`, `devops/`, `services/front-end/`, `.github/workflows/desktop.yml` | D |
 | `bench/` | C, the load generator and the routing and health tools; D, the shared part, the oracle, the network, availability, integrity, matrix and recovery-delay tools and result processing; B, the freshness, ready, indexing, copies, comparison and usage tools |
 | `scripts/bench/<experiment>.sh` | Whoever owns the experiment (§9); `comparison-block.sh`, the flags and the trial steps of block `comparison`, and `all.sh` are B's |
 | `common`, `worker`, `SPEC.md`, parent `pom.xml`, `workload/` | All four, in a separate PR |
@@ -202,7 +210,7 @@ stage_3/
 
 ### 2.4 Deployment
 
-**Images.** One `Dockerfile` on `eclipse-temurin:25-jre`, which copies a jar and adds `curl` for the healthcheck: it builds `tarantino-worker` from `worker/target/worker-1.0-SNAPSHOT.jar` and `tarantino-control` from the `control` jar. `bench/Dockerfile` builds `tarantino-bench` on the same base, with the `bench` and `checks` jars, `openssh-client` and `git`. `cluster/gateway/Dockerfile` builds `tarantino-gateway`, nginx plus consul-template, and `cluster/corpus/Dockerfile` builds `tarantino-corpus`, the corpus mirror on `busybox`. `mongo:7.0`, `hashicorp/consul` and `alpine/git` are used as published, and `busybox` as the corpus image's base, all with pinned versions, never `latest`. CI builds our images for `linux/amd64` and pushes them to Docker Hub, public, as `querytarantino/<image>:<commit>`, with the full commit SHA: `.github/workflows/images.yml` on every push to `dev` and `main`, and `corpus.yml` only when `workload/corpus.sha256` changes, tagged with the first 12 hex digits of its SHA-256. No image for the lab is built on a laptop, which may have another architecture.
+**Images.** One `Dockerfile` on `eclipse-temurin:25-jre`, which copies a jar and adds `curl` for the healthcheck: it builds `tarantino-worker` from `worker/target/worker-1.0-SNAPSHOT.jar` and `tarantino-control` from the `control` jar. `bench/Dockerfile` builds `tarantino-bench` on the same base, with the `bench` and `checks` jars, `openssh-client` and `git`. `cluster/gateway/Dockerfile` builds `tarantino-gateway`, nginx plus consul-template, and `cluster/corpus/Dockerfile` builds `tarantino-corpus`, the corpus mirror on `busybox`. `mongo:7.0`, `hashicorp/consul` and `alpine/git` are used as published, and `busybox` as the corpus image's base, all with pinned versions, never `latest`. CI builds our images for `linux/amd64` and `linux/arm64` and pushes them to Docker Hub, public, as `querytarantino/<image>:<commit>`, with the full commit SHA: `.github/workflows/images.yml` on every push to `dev` and `main`, and `corpus.yml` only when `workload/corpus.sha256` changes, tagged with the first 12 hex digits of its SHA-256. No image for the lab is built on a laptop, which may have another architecture.
 
 **Sessions.** The lab keeps nothing between sessions, so each one starts from nothing. The operator machine needs Bash, `curl`, SSH and Docker, which every lab computer has, and the nodes need Docker and an SSH server:
 
@@ -247,7 +255,7 @@ MongoDB, Consul, `control` and the gateways stay on the same nodes in every conf
 - `deploy.sh` derives, for every node of the inventory and whatever the configuration, the environment of each process the node can run: `TARANTINO_INDEX_DESIGN` (for `control` as well as every worker, because `control-n1` starts first and creates the `current` pointer with its design, §5.1); `TARANTINO_NODE`; `TARANTINO_WORKER_ID`; `TARANTINO_ADVERTISE_HOST`, the node's lab address; `TARANTINO_HAZELCAST`, port 5701 of every node and 5702 of `n1` and `n2`, so that a worker started later still joins; and `TARANTINO_MONGO_URI=mongodb://<n1>:27017,<n2>:27017,<n3>:27017/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary`. It writes them, with the profiles the configuration starts there, to `~/tarantino/node.env` on each node, and `restore-node.sh` and `start-process.sh` (§8.3) start processes from that file. Nothing node-specific is written by hand.
 - `deploy.sh` starts the processes in this order and waits for each step: the three `mongo`, then `cluster/mongo/init-replica-set.js`; Consul, until it has a leader; `control` on `n1`; the workers of the configuration; then, once `control-n1` holds the leadership, `control` on `n2` and `n3`; the gateways. The workers start before `control-n1` leads because `control` waits for Hazelcast before it takes the leadership, and Hazelcast's members are the workers (§4.2). It exits 0 when every worker of the configuration is alive in `GET /control/workers`, and 1 if one still is not after 300 s. So `control-n1` is the leader of every run that does not stop `n1`, and every fault scenario knows where the leader is.
 - A fresh deployment starts with `cluster/teardown.sh`, which stops every process and deletes the volumes of every node: MongoDB data, datalakes and Consul data. A design never starts over the data of the other, and `index_state.current.design` (§4.3) refuses it if someone tries.
-- `cluster/mongo/init-replica-set.js` initiates `tarantino-rs` with `n1` at priority 2, so the primary is on `n1` whenever `n1` is up and the fault scenarios of §8.3 know which member they stop.
+- `cluster/mongo/init-replica-set.js` initiates `tarantino-rs` with `n1` at priority 2, so the primary is on `n1` whenever `n1` is up and the fault scenarios of §8.3 know which member they stop. It waits until `n1` is the primary, or, with `TARANTINO_ACCEPT_ELECTED_PRIMARY=true`, until any member is: a group that enrolls computer by computer (§14.3) starts its members in no order, and `n1` takes the primary over once it is in step.
 - Volumes of a node: `datalake` at `/data/datalake` in its workers, `mongo-data`, `consul-data`, `./workload` read-only at `/app/workload`, and `mirror`, the corpus, read-only at `/data/mirror`, filled once per session by `cluster/sync-mirror.sh` and checked there against `workload/corpus.sha256`.
 - Every JVM gets `JAVA_TOOL_OPTIONS`: `-Xmx<TARANTINO_WORKER_HEAP> -XX:+ExitOnOutOfMemoryError` for a worker and `-Xmx256m -XX:+ExitOnOutOfMemoryError` for `control`, recorded in `manifest.json`. `TARANTINO_WORKER_HEAP` is a quarter of the RAM of the smallest node, rounded down to a whole GiB and never below 2 GiB; F0 writes it in `cluster/resources.env`, and it is the same for every worker in every design, configuration and session. The development stack uses 2 GiB. A JVM that runs out of memory exits, and so does a process whose worker thread or periodic task dies with anything the task does not handle itself; `WorkerThreads`, in `common`, starts and wraps them. Otherwise `/health` would keep answering `UP` with no work behind it.
 - Healthchecks: `curl -fsS http://localhost:<port>/health` for `worker` and `control`, and `mongosh --quiet --eval "db.adminCommand('ping')"` for `mongo`.
@@ -471,6 +479,9 @@ The rebuild (`index_state.rebuild.status`) only has `RUNNING`, written by `POST 
 | `NOT_DOWNLOADED` | 409 | `POST /index/update` for a book that is not downloaded |
 | `NOT_READY` | 503 | A search route on a worker whose role `query` is not active or not ready (§12.2) |
 | `DEPENDENCY_UNAVAILABLE` | 503 | Mongo or Hazelcast do not answer, the generation pointer does not exist yet, another worker did not acknowledge a document, this node could not write a document to its datalake, or the gateway finds no instance (§6.6) |
+| `NOT_A_MEMBER` | 403 | The desktop service's peer API, for a computer that is not in the group or whose `machine_key` is wrong (§14.4) |
+| `SEAT_TAKEN` | 409 | A seat another computer already holds, or a computer that already holds another one (§14.3) |
+| `GROUP_BUSY` | 409 | An operation that changes a group's deployment while another one holds its lock (§14.2) |
 
 ### 4.6 Datalake and documents
 
@@ -559,6 +570,7 @@ The scripts in `scripts/` and `cluster/`, and the gateway, also read these. `Tar
 | Variable | Default | Used by | Purpose |
 | --- | --- | --- | --- |
 | `TARANTINO_SSH_USER` | The current user | `cluster/`, `scripts/chaos/` | User of the SSH connection to each node |
+| `TARANTINO_ACCEPT_ELECTED_PRIMARY` | `false` | `cluster/mongo/init-replica-set.js` | `true` waits for any elected primary instead of `n1` (§2.4, §14.3) |
 | `TARANTINO_ROUTING` | `readiness` | The gateway (§12.3) | Which check feeds the port-80 upstream: `tarantino-query`, or `tarantino-worker` with `liveness`, only for `routing-readiness` (§9) |
 | `TARANTINO_GATEWAY_RETRY` | `on` | The gateway (§12.3) | Whether port 80 retries a failed search on another instance; `off` only for `gateway-retry` (§9) |
 | `TARANTINO_PUBLIC_PORT` | 80 | `cluster/` | Public port of both gateways on the lab, in `cluster/resources.env`: 8080 if F0 finds that a container cannot publish port 80 on the lab computers (§6.1) |
@@ -580,6 +592,16 @@ The `bench` and `checks` jars read these, and nothing else does:
 | `TARANTINO_REQUEST_TIMEOUT_SECONDS` | 20 | `bench load`, `checks` | Absolute client-side request timeout (`HttpRequest.timeout()`, distinct from `connectTimeout`, §6.7 and §12.3); 2 in the open-loop load of the fault tests |
 | `TARANTINO_PUBLIC_URL` | `http://localhost:8080` | `bench`, `checks` | Public port of a gateway (§6.1): `http://<address of n1>:<TARANTINO_PUBLIC_PORT>` on the cluster |
 | `TARANTINO_OPERATIONAL_URL` | `http://localhost:8081` | `bench`, `checks` | Operations port of a gateway |
+
+The desktop service (§14) reads these, and nothing else does:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `TARANTINO_HOME` | `%LOCALAPPDATA%\QueryTarantino` on Windows, `~/Library/Application Support/QueryTarantino` on macOS, `$XDG_DATA_HOME/query-tarantino` or `~/.local/share/query-tarantino` on Linux | Its state: identity, group, seat, `node.env`, mirror, jobs and runs |
+| `TARANTINO_DESKTOP_PORT` | 7070 | The web interface and the admin API, on `127.0.0.1` |
+| `TARANTINO_PEER_PORT` | 7071 | The peer API, on the LAN address |
+| `TARANTINO_DISCOVERY_PORT` | 7072 | UDP discovery of the groups |
+| `TARANTINO_LAN_ADDRESS` | The first site-local IPv4 address of an interface that is up | The address the other computers of the group use |
 
 `scripts/fill_cache.sh`, which prepares the corpus once and starts nothing, keeps its Stage 2 variables: `TARANTINO_CACHE_SOURCE` (`rsync`, or `http` where port 873 is blocked), `TARANTINO_RSYNC_SOURCE`, `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`.
 
@@ -1460,3 +1482,149 @@ A worker that gets `indexer` needs no book on its own node: it reads each one fr
 4. `bench matrix` reads the logs and the load of the run into `matrix.csv`: one row per worker and task, with `node`, `worker_id`, `task` (`ingestion`, `indexing` or `search`), `round`, `assignment`, `count`, and the evidence of the first operation it performed: `evidence_id`, which is the `book_id` of its first `to=DOWNLOADED`, the `batch_id` of its first batch `to=PUBLISHED` or the `request_id` of its first answer, its instant, and the log file and line where it is.
 
 The run fails if a cell of the matrix is empty. The supporting infrastructure is listed apart, from `manifest.json`: the gateways, Consul, the replica set and `control`, each with its node.
+
+## 14. Distribution, enrollment and operations
+
+The cluster is also operated from a downloadable application, so that a lab computer only needs Docker to take part. Every computer of a group runs the same application, the desktop service, which enrolls it, brings up the processes of its seat and, on the operator machine, deploys, measures and breaks the cluster with the same Java operations the CLI runs. Nothing on the host needs Bash, WSL, Git Bash, SSH or GNU tools: the desktop service talks to Docker with separate process arguments and to the other computers over HTTP.
+
+### 14.1 The package
+
+| Artifact | Content |
+| --- | --- |
+| `tarantino-desktop-<version>-<os>-<arch>.<ext>` | `<os>` is `windows`, `linux` or `macos`, `<arch>` is `x64` or `arm64`, and `<ext>` is `zip` on Windows and macOS and `tar.gz` on Linux. A `jpackage` application image with its own Java 25 runtime, the `front-end` jar and its dependencies, `cluster/`, `workload/` and `distribution.json` |
+| `SHA256SUMS` | The SHA-256 of every artifact of the release |
+
+- `.github/workflows/desktop.yml` builds one artifact per system and architecture on a runner of that system, on every push to `dev` and `main` and on every pull request that touches `devops/`, `services/front-end/` or the workflow. On `dev` and `main` it publishes them, with `SHA256SUMS`, in the GitHub release `desktop-<short commit>`, a prerelease; on a pull request it keeps them as workflow artifacts only.
+- `distribution.json` holds `version`, `commit`, the full 40-character SHA it was built from, `built_at` and `files`, the SHA-256 of every file of the image outside the runtime. The images the package deploys are `querytarantino/<image>:<commit>` (§2.4).
+- Its version is `3.<run number>.0` of the workflow, because `jpackage` takes only numbers.
+- The launcher, `Query Tarantino` on Windows and macOS and `bin/query-tarantino` on Linux, starts the desktop service and opens `http://127.0.0.1:<TARANTINO_DESKTOP_PORT>/` in the default browser. A second launch on the same computer only opens the browser: the first one holds the port.
+- The page starts with the prerequisites, each `OK` or with the concrete action that fixes it and the button `Reintentar`: Docker installed, its daemon answering, Compose v2, the free ports of §14.4, the free disk and RAM of the `session.sh start` checks (§2.4) and an IPv4 address on the LAN. What needs permissions, such as installing Docker or opening the firewall, is shown and never done: the service runs without administrator rights. Once all of them pass, the page reaches `Configurar este equipo`.
+- Launching again keeps everything in `TARANTINO_HOME`: the machine identity, the group, the seat, the jobs and the runs.
+
+### 14.2 The desktop service
+
+`devops/` holds the operations and `services/front-end/` the service that runs them:
+
+| Module | Operations |
+| --- | --- |
+| `devops/builds` | Build, verify and build images; the corpus mirror (`fill-cache`) and the images a session loads |
+| `devops/integration-test` | End to end, equivalence, the process-failure matrix (§8.2), the fault scenarios (§8.3), the experiments (§9) and the campaign |
+| `devops/delivery` | Launchers, packages, versions and checksums (§14.1) |
+| `devops/deployment` | Installation, groups and seats (§14.3), the inventory, the configuration, the corpus, deploying, stopping and restoring nodes and processes |
+| `devops/monitor` | Readiness, progress, logs, metrics, the library (§14.6) and the runs |
+| `services/front-end` | The desktop service: the launcher, the CLI, the admin API, the peer API and the web interface (§14.5) |
+
+- Each operation has one name, `<area>.<operation>` as `deployment.deploy`, and runs the same Java code from the CLI, `query-tarantino <area> <operation> <argument>…`, and from the admin API, `POST /api/operations/<area>.<operation>` with `{"arguments": […]}`. Both start a job.
+- A job is `{"job_id", "operation", "arguments", "group", "status", "started_at", "ended_at", "exit_code", "run_ids"}`, with `status` `RUNNING`, `SUCCEEDED` or `FAILED`. Its JSON and its full log are written to `TARANTINO_HOME/jobs/<job_id>/` as it runs, so a reloaded page or a restarted service finds it; a job that was `RUNNING` when its service stopped is `FAILED` with `exit_code` 130 at the next start. `GET /api/jobs`, `GET /api/jobs/<job_id>` and `GET /api/jobs/<job_id>/log?from=<byte>` read them.
+- One group runs one job that changes its deployment at a time: deploying, tearing down, a fault, an experiment and the campaign each take the group's lock, held by its operator machine, and a second one is refused with `409` (`GROUP_BUSY`) and the job that holds it. Two groups never share a lock, so group `B` can start a job while group `A` runs one.
+- `bench` and `checks` run inside the desktop service's JVM, from their own jars, with the arguments and environment their tools take (§9). Their output files are the same, in the same `benchmarks/runs/<run_id>/`.
+- Every process the desktop service starts is `docker` with its arguments as a list, never a shell command line.
+- The model, ports, adapters and commands of §3 apply to every module of `devops/` and to `services/front-end`.
+
+### 14.3 Groups and seats
+
+A group is one cluster: five computers, the operator machine and `n1` to `n4`. Its name is `A` or `B`, so two groups can share a LAN and run at the same time, each with its own `n1`. Which index design it runs is a property of its deployment (§2.4), never of its name.
+
+| Seat | Processes (§2.4, configuration `W4`) |
+| --- | --- |
+| Operator | The desktop service's operations, `bench`, `checks` and the load generator. It runs nothing under test |
+| `n1`, `n2` | `worker`, `control`, `mongo`, Consul server and `gateway` |
+| `n3` | `worker`, `control`, `mongo` and Consul server |
+| `n4` | `worker` and Consul client |
+
+- **Identity.** Each computer's desktop service creates `machine.json` once, with a random `machine_id` and `machine_key`, and keeps it. The key authenticates its own requests to its group.
+- **The group's registry.** The computer that creates the group keeps its registry, `group.json`: `group_id`, `name`, `revision`, `created_by` and its `members`, each with `machine_id`, `hostname`, `address`, `joined_at`, `seat` (`null` while pending), `seat_state` and `roles`. Every change is one compare-and-set on `revision` under the registry's lock, written to `group.json.<uuid>.tmp` and renamed with `ATOMIC_MOVE`. The other members keep a copy, refreshed every 2 s, and their own `membership.json`, so a restarted computer recognises its group and its seat even while the registry's computer is down; it then cannot change seats until that computer is back.
+- **Discovery.** Each desktop service with a group sends, every 2 s, one UDP datagram to the broadcast address of its LAN, port `TARANTINO_DISCOVERY_PORT`, with `{"group_id", "name", "registry", "members", "seats"}`, and listens on that port. A group not heard for 10 s disappears from the list. Where broadcast is blocked, a computer joins with the code the group's page shows, `<registry address>:<peer port>/<group_id>`, or with the registry's address alone.
+- **Step 1, choosing a group.** No role and no seat yet. Without groups: `No hay grupos disponibles` and `Crear un grupo`, which creates `A`, or `B` if `A` is on the LAN, and shows at once its card: its name, `1 de 5 equipos`, the computer that created it and `Puesto pendiente`. Creating a group does not make its creator the operator. With groups: each one with its name, its occupation, `<n> de 5 equipos`, its members with their seats and active roles, `Unirme` while it has room, and `Crear otro grupo` while `A` or `B` is free. A computer belongs to one group at a time.
+- **Step 2, choosing a seat.** The five seats, each `libre`, `pendiente` (taken, its processes not running yet) or `ocupado`, with the processes it brings and what the group still lacks. A seat is claimed with one compare-and-set: of two computers that claim it at once, one gets it and the other gets `409` (`SEAT_TAKEN`) with the current registry, and chooses again. A computer keeps its seat across restarts; it gives it back with `Dejar el puesto`, once its processes are stopped.
+- **Bringing up a seat.** Once a seat is claimed, its desktop service prepares it: the images of the package's commit (§14.4), the corpus mirror checked against `workload/corpus.sha256` (§2.4), and `TARANTINO_HOME/node.env` with the environment `deploy.sh` derives (§2.4) from the members' addresses. A seat that needs `n1`, `n2` and `n3` to have addresses, which is every node seat because of `TARANTINO_MONGO_URI`, waits with `Puesto guardado · esperando a <seats> para completar el quórum`, and starts when the last of them joins. The desktop service of `n1` runs `cluster/mongo/init-replica-set.js` with `TARANTINO_ACCEPT_ELECTED_PRIMARY=true` once the three `mongo` answer. The group's first computer can create it before any MongoDB or Consul exists.
+- **What is shown is what runs.** The leader is `leader` of `GET /control/status` and the primary is the one `mongo` reports, never assumed from the seats.
+- **Step 3, application roles.** For a seat with a worker, one card per role, from `GET /control/workers` and `GET /control/status`: `Crawler · Explorador` (`Descarga libros y guarda sus copias. Sin un crawler activo, dejan de entrar libros nuevos`), `Indexer · Archivista` (`Convierte libros descargados en un índice consultable. Sin un indexer activo, los libros nuevos quedan pendientes de aparecer en las búsquedas`) and `Query · Bibliotecario` (`Atiende búsquedas sobre el índice publicado. El gateway necesita al menos una instancia preparada para servirlas`). A card is marked needed when no alive worker of the group has that role active. A worker may take several; a change is `PUT /control/workers/{worker_id}/roles` (§6.5), and the card shows `roles_assigned` and `roles_active` until the heartbeat confirms it (§13). The operator seat shows its operations instead. An experiment applies and records the roles its configuration needs, as its script does (§9).
+
+### 14.4 Ports, nodes and Docker
+
+| Port | Bound to | What |
+| --- | --- | --- |
+| `TARANTINO_DESKTOP_PORT`, 7070 | `127.0.0.1` | The web interface and the admin API |
+| `TARANTINO_PEER_PORT`, 7071 | The LAN address | The peer API: the group's registry, the jobs a group's operator runs for the other computers of its group, and the node operations of §14.7 |
+| `TARANTINO_DISCOVERY_PORT`, 7072 UDP | Every address | Discovery |
+
+- The peer API answers only the members of the group, by `machine_id` and `machine_key`, except `GET /peer/group`, its offer to join, and `POST /peer/group/members`, the join itself. The lab network is trusted (§1): the key keeps one computer from moving another's seat, not an attacker out.
+- A node on Linux runs `cluster/compose.node.yml` as §2.4 says, with host networking. A node on Docker Desktop, Windows or macOS, adds `cluster/compose.node.desktop.yml`, which replaces host networking with the ports of §2.4 published on the node's LAN address and points `TARANTINO_CONSUL` at the `consul` service. Every run records `docker_mode`, `engine` or `desktop`, for each node, and the lab's official runs use `engine`.
+- The images are built for `linux/amd64` and `linux/arm64` (§2.4), so a node or an operator on either architecture runs them without emulation.
+- The mirror of a node is the directory `TARANTINO_HOME/mirror`, filled from `tarantino-corpus` and mounted read-only at `/data/mirror`, so the desktop service checks it in Java against `workload/corpus.sha256`.
+- Where a host figure cannot be read on the host, the resource recorder reads it inside Docker's VM and every sample of it says `source=docker-vm`; on Linux it is `source=host` (§9).
+
+### 14.5 The web interface
+
+`services/front-end` serves it, in Spanish, with four sections: `Configuración`, `Clúster y roles`, `Benchmark` and `Biblioteca`. Every state it shows is read back from the desktop service, so a reload loses nothing: the installation and its checks, the group and the seat, every job. It calls only the admin API of its own computer; the public search API of the gateways stays as §6.1 says, and nothing administrative is added to it.
+
+**Benchmark.** Two independent actions, `Arrancar benchmark clúster A` and `Arrancar benchmark clúster B`, each with its own pack selector: the person chooses what each group runs, the same pack or different ones, and starting one never starts the other. Each action sends the job to its group's operator machine, which runs it (§14.2). Before it starts, the page shows the group, its operator machine, the pack, the designs, the nodes and the steps it will run, from the operation's `--dry-run`. Each group has its own progress: the job's status, its log, its errors, its `run_id`s and links to their files, read from that group's operator machine. The page only reads the job and the files of its runs, so it adds no search traffic to a measured window.
+
+| Pack | What it measures | Designs | Needs | Results |
+| --- | --- | --- | --- | --- |
+| `design-comparison` | Ingestion, indexing, search, resource use and the copies, `W1` to `W4` (§9) | Both | The group's five computers | `<…>-design-comparison-<commit>` |
+| `comparison` | Block `comparison`: `design-comparison` and `grid-backups` | Both | The same | One run per script and repetition |
+| `behaviour` | Block `behaviour`: `index-freshness`, `routing-trace`, `role-rotation` and `course-client` | One or both | The course load client's jar on the operator machine, with the SHA-256 of §9, unless `--script` leaves out `course-client` | One run per script and design |
+| `faults` | Block `faults`: the scenarios of §8.3 the campaign keeps and `bench fault-summary` | One or both | The group's five computers | One run per scenario, design and run |
+| `e2e` | The end to end of §2.4 | One | The group's five computers | `<…>-e2e-<design>-<commit>` |
+| `six` | Block `six` | One or both | Six nodes and the operator machine: not available to a group of five | — |
+
+A pack that takes a design or scripts applies the same refusals as `all.sh --design` and `--script` (§9). `local-comparison` is a third action, apart from both groups, `Comparar en este ordenador`, which runs on the computer whose page starts it (§9).
+
+**Biblioteca.** §14.6.
+
+### 14.6 The library
+
+The library shows the books of a group that are downloaded, and reads them from the documents on its nodes. It runs in the desktop service, which reaches MongoDB and the workers of its group; the browser only calls the admin API.
+
+| Request | Response |
+| --- | --- |
+| `GET /api/library/books?offset=<n>&limit=<n>&status=<state>` | `{"total", "offset", "limit", "books": [{"book_id", "status", "readable", "published", "title", "author", "language"}]}`: the books of `book_states` in `DOWNLOADED`, `INDEXING` or `PUBLISHED`, ascending, `limit` from 1 to 100. `readable` is true for each of them; `published` is whether the book is `PUBLISHED`; the metadata comes from `GET /books/{book_id}` through a gateway when it is published, and from its header once it has been read, or is `null` |
+| `GET /api/library/books/{book_id}` | `200` with `{"book_id", "status", "published", "title", "author", "language", "header", "body", "sha256", "node"}`, from the first copy whose digest is `book_states.sha256`, read as a worker reads a book (§4.6): the nodes of `locations` in their order, through `GET /internal/documents/{book_id}` of an alive worker of each, skipping a node that does not answer within `TARANTINO_PEER_TIMEOUT_SECONDS` or a copy with another digest. `node` is the node it came from. `404` (`BOOK_NOT_FOUND`) if the book is not downloaded; `503` (`DEPENDENCY_UNAVAILABLE`) when no copy can be read, its `detail` naming each node tried and why: no alive worker, no answer, `404` or another digest. When every node answered without a right copy, the book is what §4.6 calls `NOT_IN_DATALAKE`, and `detail` says so |
+
+- A downloaded book can be read before it is published: the catalog says `Descargado` or `Publicado en el índice`, and `Leer` opens it either way.
+- The reader shows the title and the author, or `Sin título` and `Autor desconocido`, the body as text, never as HTML, with its paragraphs, blank lines and the line breaks of verse and preformatted passages kept, an adjustable font size, a light and a dark theme, a column of about 70 characters and `Volver al catálogo`. When no copy is readable it says why and offers `Reintentar`. Nothing is downloaded from Gutenberg again.
+- The internal routes stay inside: the browser never sees a worker address or an `/internal/` path.
+
+### 14.7 Node operations
+
+The operator machine acts on the nodes of its group through their desktop services, never over SSH. A node's desktop service runs these only for its group's operator machine:
+
+| Operation | Replaces | What |
+| --- | --- | --- |
+| `deployment.node-facts` | `cluster/node-facts.sh` | CPU model, cores, RAM, free disk for Docker, OS, Docker version and mode, from Java and `docker info` |
+| `deployment.node-up <profiles> <environment>` | The `ssh` of `cluster/deploy.sh` | Writes `TARANTINO_HOME/node.env` and runs `docker compose … --profile <profile>… up -d` |
+| `deployment.node-teardown` | The `ssh` of `cluster/teardown.sh` | `down -v` and empties the datalake, MongoDB and Consul volumes |
+| `deployment.node-stop`, `node-restore`, `node-pause`, `node-resume` | `scripts/chaos/kill-node.sh`, `restore-node.sh`, `pause-node.sh`, `resume-node.sh` | Every process of the node killed, started from `node.env`, paused or resumed |
+| `deployment.process-kill <process>`, `process-start <process>` | `scripts/chaos/kill-process.sh`, `start-process.sh` | One process |
+| `deployment.load-images` | `cluster/images.sh` | Loads the images the operator machine streams from its `docker save` into `docker load` |
+| `monitor.node-logs <process>` | The `ssh` of `cluster/collect.sh` | `docker compose logs --no-color --timestamps` |
+| `monitor.node-samples` | The `ssh` streams of `bench record` | `docker stats` and the host's CPU, memory and network, one sample per second, each with its `source` (§14.4) |
+
+### 14.8 From the scripts to Java
+
+Each script below is replaced by the operation of its row and then removed, with every section of this file that cites it. Until its row says `retired`, the script is still the contract of those sections. The scripts that run inside an image, not on a host, stay in it.
+
+| Script | Called by | Operation | Equivalence checked by | State |
+| --- | --- | --- | --- | --- |
+| `cluster/session.sh` | The operator | `deployment.session-start`, `deployment.session-end` | A session on the development stack's simulated group and one on the lab | pending |
+| `cluster/lib.sh`, `scripts/chaos/lib.sh`, `scripts/chaos/node.sh`, `scripts/recovery/lib.sh` | The other scripts | The modules of `devops/` | Their callers' rows | pending |
+| `cluster/images.sh` | `session.sh` | `builds.load-images` and `deployment.load-images` | The images of the commit on every node | pending |
+| `cluster/sync-mirror.sh`, `cluster/corpus/check-mirror.sh` | `session.sh` | `deployment.sync-mirror` | The mirror checked against `workload/corpus.sha256` | pending |
+| `cluster/node-facts.sh` | `session.sh`, `bench manifest` | `deployment.node-facts` | The manifest of a run | pending |
+| `cluster/deploy.sh`, `cluster/teardown.sh` | Experiments, scenarios, the operator | `deployment.deploy <design> <configuration>`, `deployment.teardown` | `integration-test.e2e` | pending |
+| `cluster/status.sh` | The operator | `monitor.status` | The same picture as §2.4 | pending |
+| `cluster/collect.sh` | Experiments and scenarios | `monitor.collect <run dir> [<trial>]` | The files of §9 | pending |
+| `cluster/bench.sh`, `cluster/checks.sh` | Experiments and the operator | `integration-test.bench`, `integration-test.checks` | The same tools, in process | pending |
+| `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | pending |
+| `cluster/consul/start-consul.sh` | The `consul` service | The arguments of `consul agent`, built by `deployment.node-up` | Consul's members after a deployment | pending |
+| `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
+| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
+| `scripts/recovery/<nn>-<row>.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | pending |
+| `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--run <n>]` and §14.7 | A scenario on the lab | pending |
+| `scripts/bench/<experiment>.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment>` | A trial on the lab against one of the script | pending |
+| `scripts/bench/all.sh` | The operator | `integration-test.campaign` | `--dry-run` printing the same steps | pending |
+| `scripts/bench/local-comparison.sh`, `queue-take.sh`, `recovery-delay.sh` | Their owners | `integration-test.local-comparison`, `integration-test.queue-take`, `integration-test.recovery-delay` | A run on one computer | pending |
+
+A run launched from a package names the package's `commit` and is clean only when every file `distribution.json` lists still has its SHA-256 (§9); a run launched from a clone keeps reading git.
