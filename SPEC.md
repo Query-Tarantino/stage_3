@@ -125,7 +125,7 @@ The diagram is the same in both index designs. §11 says what changes: where the
 | `bench` | Load generator, oracle of expected results, the resource recorder and the use per window it gives, the availability, integrity, freshness, ready, indexing, copies, comparison, routing, matrix, network and recovery-delay tools, result processing and XChart charts | Not deployed with the cluster: on the lab it runs on the operator machine from the `tarantino-bench` image (§2.4) |
 | `checks` | Functional API checks and query equivalence (§9) against a running deployment and against `api/openapi.yaml` | Not deployed with the cluster: in the `tarantino-bench` image, like `bench` |
 | `cluster/` | Deployment: the session scripts, one Compose file for a node, one configuration per design and per scaling configuration, Consul, the gateway and corpus images and the scripts that deploy, stop, break and collect | Not a Maven module |
-| `devops/builds`, `devops/integration-test`, `devops/delivery`, `devops/deployment`, `devops/monitor` | The operations of §14.2, which replace the scripts as §14.8 says | Libraries of `services/front-end` |
+| `devops/core`, `devops/builds`, `devops/integration-test`, `devops/delivery`, `devops/deployment`, `devops/monitor` | The operations of §14.2, which replace the scripts as §14.8 says | Libraries of `services/front-end` |
 | `services/front-end` | The desktop service: launcher, CLI, admin API, peer API and web interface (§14) | The downloadable package, on every computer of a group (§14.1) |
 
 Application workers are the `worker` processes. Everything else is supporting infrastructure and is reported apart (PDF §2.2): the gateways, Consul, MongoDB, `control` and the Hazelcast cluster, which has no process of its own because its members are embedded in the workers.
@@ -169,7 +169,7 @@ stage_3/
 │   └── front-end/           the desktop service (§14)
 ├── bench/                   with bench/Dockerfile, the tarantino-bench image
 ├── checks/
-├── devops/                  builds/, integration-test/, delivery/, deployment/, monitor/ (§14.2)
+├── devops/                  core/, builds/, integration-test/, delivery/, deployment/, monitor/ (§14.2)
 ├── api/openapi.yaml
 ├── cluster/
 │   ├── session.sh           starts and ends a lab session (§2.4)
@@ -1507,6 +1507,7 @@ The cluster is also operated from a downloadable application, so that a lab comp
 
 | Module | Operations |
 | --- | --- |
+| `devops/core` | What every operation shares: the operation contract, the jobs and where they are kept, the desktop service's home and the runner of `docker` processes |
 | `devops/builds` | Build, verify and build images; the corpus mirror (`fill-cache`) and the images a session loads |
 | `devops/integration-test` | End to end, equivalence, the process-failure matrix (§8.2), the fault scenarios (§8.3), the experiments (§9) and the campaign |
 | `devops/delivery` | Launchers, packages, versions and checksums (§14.1) |
