@@ -22,5 +22,7 @@ public interface RegistryClient {
     /** Claims {@code seat}, or gives back this computer's seat when it is null. */
     Group seat(RegistryAddress registry, String groupId, LocalMachine machine, Seat seat);
 
+    Group design(RegistryAddress registry, String groupId, LocalMachine machine, String design);
+
     Group report(RegistryAddress registry, String groupId, LocalMachine machine, SeatState state, List<String> roles);
 }

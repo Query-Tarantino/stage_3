@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.devops.deployment.commands;
 
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.NodeAddress;
 import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.Member;
@@ -24,7 +25,6 @@ import java.util.stream.Stream;
  */
 public final class BringUpSeat {
 
-    public static final String CONFIGURATION = "W4";
     private static final int MONGO_PORT = 27017;
     private static final Duration QUORUM_TIMEOUT = Duration.ofMinutes(10);
     private static final Duration POLL = Duration.ofSeconds(2);
@@ -45,7 +45,7 @@ public final class BringUpSeat {
     }
 
     /** {@code WAITING_QUORUM} while a server seat is empty, then {@code RUNNING} or {@code FAILED}. */
-    public SeatState run(Group group, String machineId, OperationOutput output) throws InterruptedException {
+    public SeatState run(Group group, String machineId, DeploymentChoice choice, OperationOutput output) throws InterruptedException {
         Member me = group.member(machineId).filter(member -> member.seat() != null && member.seat().node())
                 .orElseThrow(() -> new IllegalStateException("This computer holds no node seat of group " + group.name()));
         if (!group.missingQuorum().isEmpty()) {
@@ -53,10 +53,10 @@ public final class BringUpSeat {
             return SeatState.WAITING_QUORUM;
         }
         List<NodeAddress> nodes = group.nodes().stream().map(member -> new NodeAddress(member.seat().id(), member.address())).toList();
-        Map<String, String> environment = planner.plan(source.inputs(group.design(), CONFIGURATION, nodes)).get(me.seat().id());
+        Map<String, String> environment = planner.plan(source.inputs(choice.design(), choice.configuration(), nodes)).get(me.seat().id());
         engine.environment(environment);
         output.line("Node " + me.seat().id() + " of group " + group.name() + " runs " + environment.get(PlanDeployment.PROFILES)
-                + " of " + group.design() + " " + CONFIGURATION + " on Docker " + engine.mode());
+                + " of " + choice.design() + " " + choice.configuration() + " on Docker " + engine.mode());
         List<String> profiles = List.of(environment.get(PlanDeployment.PROFILES).split(","));
         List<String> servers = nodes.subList(0, PlanDeployment.SERVER_COUNT).stream().map(NodeAddress::address).toList();
         boolean started = images(output)

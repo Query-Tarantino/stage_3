@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.devops.deployment.adapters.peer;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.ProblemCode;
+import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.DesignRequest;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.JoinRequest;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.SeatRequest;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.StateRequest;
@@ -50,6 +51,12 @@ public final class HttpRegistryClient implements RegistryClient {
     @Override
     public Group seat(RegistryAddress registry, String groupId, LocalMachine machine, Seat seat) {
         return send(registry, authenticated(registry, PeerMessages.seat(machine.machineId()), machine).PUT(json(new SeatRequest(groupId, seat))));
+    }
+
+    @Override
+    public Group design(RegistryAddress registry, String groupId, LocalMachine machine, String design) {
+        DesignRequest request = new DesignRequest(groupId, machine.machineId(), design);
+        return send(registry, authenticated(registry, PeerMessages.DESIGN, machine).PUT(json(request)));
     }
 
     @Override

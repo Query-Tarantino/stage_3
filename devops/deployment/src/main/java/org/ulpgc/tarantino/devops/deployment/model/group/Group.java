@@ -65,6 +65,14 @@ public record Group(String groupId, String name, long revision, String createdBy
         return new Group(groupId, name, revision + 1, createdBy, design, Stream.concat(members.stream(), Stream.of(joined)).toList());
     }
 
+    /** The group running another design, which only {@code deployment.deploy} changes (SPEC §14.3). */
+    public Group withDesign(String next) {
+        if (!DESIGNS.contains(next)) {
+            throw new IllegalArgumentException("A design is local or grid: " + next);
+        }
+        return new Group(groupId, name, revision + 1, createdBy, next, members);
+    }
+
     public Group changing(String machineId, UnaryOperator<Member> change) {
         return new Group(groupId, name, revision + 1, createdBy, design,
                 members.stream().map(member -> member.machineId().equals(machineId) ? change.apply(member) : member).toList());

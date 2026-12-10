@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.devops.deployment.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentInputs;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DockerMode;
@@ -24,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class BringUpSeatTest {
 
+    private static final DeploymentChoice W4_LOCAL = new DeploymentChoice("local", "W4");
+
     private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
 
     private final List<String> composed = new ArrayList<>();
@@ -35,13 +38,13 @@ class BringUpSeatTest {
     void waitsWithoutTouchingDockerWhileAServerSeatIsEmpty() throws InterruptedException {
         Group group = group(Seat.N1, Seat.N2, Seat.N4);
 
-        assertEquals(SeatState.WAITING_QUORUM, bringUp.run(group, "pc-n1", output()));
+        assertEquals(SeatState.WAITING_QUORUM, bringUp.run(group, "pc-n1", W4_LOCAL, output()));
         assertEquals(List.of(), composed);
     }
 
     @Test
     void startsN1InTheOrderOfDeployShAndInitiatesTheReplicaSet() throws InterruptedException {
-        SeatState state = bringUp.run(group(Seat.N1, Seat.N2, Seat.N3, Seat.N4), "pc-n1", output());
+        SeatState state = bringUp.run(group(Seat.N1, Seat.N2, Seat.N3, Seat.N4), "pc-n1", W4_LOCAL, output());
 
         assertEquals(SeatState.RUNNING, state);
         assertEquals(List.of("config --images", "up --detach --wait --wait-timeout 600 mongo",
@@ -53,7 +56,7 @@ class BringUpSeatTest {
 
     @Test
     void startsOnlyConsulAndTheWorkerOnN4() throws InterruptedException {
-        SeatState state = bringUp.run(group(Seat.N1, Seat.N2, Seat.N3, Seat.N4), "pc-n4", output());
+        SeatState state = bringUp.run(group(Seat.N1, Seat.N2, Seat.N3, Seat.N4), "pc-n4", W4_LOCAL, output());
 
         assertEquals(SeatState.RUNNING, state);
         assertEquals(List.of("config --images", "up --detach consul", "up --detach --wait --wait-timeout 600 worker"), composed);

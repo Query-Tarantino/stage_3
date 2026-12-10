@@ -5,6 +5,8 @@ import io.javalin.http.Context;
 import org.ulpgc.tarantino.common.http.ProblemException;
 import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages;
+import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.DesignRequest;
+import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.JoinRequest;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.SeatRequest;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.PeerMessages.StateRequest;
@@ -36,6 +38,7 @@ public final class PeerApi {
         app.post(PeerMessages.MEMBERS, this::join);
         app.put(PeerMessages.SEAT, this::seat);
         app.put(PeerMessages.STATE, this::state);
+        app.put(PeerMessages.DESIGN, this::design);
     }
 
     private void join(Context context) {
@@ -61,6 +64,15 @@ public final class PeerApi {
         List<String> roles = Optional.ofNullable(request.roles()).orElse(List.of());
         context.json(translated(() -> registry.report(request.groupId(), context.pathParam(PeerMessages.MACHINE_ID),
                 context.header(PeerMessages.MACHINE_KEY), request.seatState(), roles, request.address())));
+    }
+
+    private void design(Context context) {
+        DesignRequest request = context.bodyAsClass(DesignRequest.class);
+        required(request.groupId(), request.machineId(), request.design());
+        if (!Group.DESIGNS.contains(request.design())) {
+            throw new ProblemException(ProblemCode.INVALID_PARAMETER, "design", "A design is local or grid");
+        }
+        context.json(translated(() -> registry.design(request.groupId(), request.machineId(), context.header(PeerMessages.MACHINE_KEY), request.design())));
     }
 
     private static void required(Object... fields) {

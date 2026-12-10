@@ -10,6 +10,7 @@ import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
 import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
 import org.ulpgc.tarantino.frontend.adapters.http.LibraryApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerApi;
+import org.ulpgc.tarantino.frontend.adapters.http.PeerJobsApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
 import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
 import org.ulpgc.tarantino.frontend.adapters.http.RolesApi;
@@ -59,7 +60,8 @@ public final class DesktopMain {
     static Javalin start(DesktopFactory factory) {
         JobRunner jobs = factory.jobRunner();
         jobs.closeInterruptedJobs();
-        PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register));
+        PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
+                new PeerJobsApi(factory.enrollment(), factory.nodeOperations(), jobs, factory.jobStore())::register));
         startDiscovery(factory);
         new SeatKeeper(factory.enrollment(), jobs, factory.roles()).start();
         return WebServer.start(factory.settings().desktopPort(), List.of(

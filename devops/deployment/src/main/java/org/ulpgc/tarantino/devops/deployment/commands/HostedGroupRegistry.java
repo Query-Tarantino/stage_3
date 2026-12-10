@@ -83,6 +83,15 @@ public final class HostedGroupRegistry {
         return change(groupId, machineId, key, member -> member.reported(state, roles, address));
     }
 
+    /** The design the group runs, written only by the member that holds {@code OPERATOR} (SPEC §14.4). */
+    public synchronized Group design(String groupId, String machineId, String key, String design) {
+        HostedRegistry hosted = authenticated(groupId, machineId, key);
+        if (!hosted.group().holder(Seat.OPERATOR).map(Member::machineId).filter(machineId::equals).isPresent()) {
+            throw new EnrollmentException(Reason.NOT_A_MEMBER, "Only the operator machine changes the design of group " + hosted.group().name(), hosted.group());
+        }
+        return save(hosted, hosted.group().withDesign(design), Map.of());
+    }
+
     private Group change(String groupId, String machineId, String key, UnaryOperator<Member> change) {
         HostedRegistry hosted = authenticated(groupId, machineId, key);
         return save(hosted, hosted.group().changing(machineId, change), Map.of());
