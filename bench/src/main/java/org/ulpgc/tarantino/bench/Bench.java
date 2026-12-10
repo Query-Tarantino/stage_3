@@ -35,6 +35,7 @@ import org.ulpgc.tarantino.bench.record.RecordTool;
 import org.ulpgc.tarantino.bench.resources.ResourceTool;
 import org.ulpgc.tarantino.bench.roles.RoleRotationTool;
 import org.ulpgc.tarantino.bench.stats.SummaryStats;
+import org.ulpgc.tarantino.bench.trace.TraceTool;
 import org.ulpgc.tarantino.bench.trial.ReadyTool;
 import org.ulpgc.tarantino.bench.usage.UsageTool;
 
@@ -92,6 +93,7 @@ public final class Bench {
             Map.entry("integrity", IntegrityTool::run),
             Map.entry("matrix", MatrixTool::run),
             Map.entry("role-rotation", RoleRotationTool::run),
+            Map.entry("trace", TraceTool::run),
             Map.entry("network", NetworkTool::survey),
             Map.entry("network-server", NetworkTool::serve),
             Map.entry("network-client", NetworkTool::measure)));
