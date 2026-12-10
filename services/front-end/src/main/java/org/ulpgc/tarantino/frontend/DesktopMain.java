@@ -6,6 +6,9 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
 import org.ulpgc.tarantino.frontend.adapters.SeatKeeper;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
+import org.ulpgc.tarantino.frontend.adapters.jobs.AdminJobService;
+import org.ulpgc.tarantino.frontend.adapters.jobs.LocalJobService;
+import org.ulpgc.tarantino.frontend.ports.JobService;
 import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
 import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
 import org.ulpgc.tarantino.frontend.adapters.http.LibraryApi;
@@ -34,6 +37,7 @@ import java.util.concurrent.CountDownLatch;
 public final class DesktopMain {
 
     private static final String NO_BROWSER = "--no-browser";
+    private static final Duration COMMAND_LINE_POLL = Duration.ofMillis(500);
     private static final int OK = 200;
 
     private DesktopMain() {
@@ -42,10 +46,11 @@ public final class DesktopMain {
     public static void main(String[] args) throws Exception {
         DesktopFactory factory = new DesktopFactory(DesktopSettings.read(DesktopHome.current(), System.getenv()));
         List<String> arguments = List.of(args);
-        if (!arguments.isEmpty() && !arguments.equals(List.of(NO_BROWSER))) {
-            System.exit(new CommandLine(factory.catalog(), System.out).run(arguments));
-        }
         URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
+        if (!arguments.isEmpty() && !arguments.equals(List.of(NO_BROWSER))) {
+            JobService jobs = alreadyRunning(page) ? new AdminJobService(page) : new LocalJobService(factory.jobRunner(), factory.jobStore());
+            System.exit(new CommandLine(factory.catalog(), jobs, System.out, COMMAND_LINE_POLL).run(arguments));
+        }
         boolean browse = !arguments.contains(NO_BROWSER);
         if (alreadyRunning(page)) {
             open(factory, page, browse);
