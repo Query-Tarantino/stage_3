@@ -10,33 +10,52 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import java.util.stream.Stream;
 
 /**
  * {@code bench record <run dir>} (SPEC §9): from the operator machine, records the containers and the host of every
  * node of {@code cluster/inventory.env} until it is stopped or every stream ends. A script starts it in the background
- * and stops it when the measured phases end.
+ * and stops it when the measured phases end; on SIGTERM it ends its streams, lets every row be written and exits with
+ * its own status.
  */
 public final class RecordTool {
+
+    /** The folder of a run where each node's samples go, as {@code nodes/<node>/}. */
+    public static final String NODES = "nodes";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecordTool.class);
     private static final int DONE = 0;
     private static final int FAILED = 1;
     private static final int WRONG_USAGE = 2;
     private static final String INTERFACE_PREFIX = "TARANTINO_INTERFACE_";
+    private static final long STOP_SECONDS = 10;
 
     private RecordTool() {
     }
 
     public static int run(List<String> args) {
         ProcessLineStreams streams = new ProcessLineStreams();
-        Runtime.getRuntime().addShutdownHook(new Thread(streams::stopAll));
-        return run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
+        CompletableFuture<Integer> outcome = new CompletableFuture<>();
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            streams.stopAll();
+            Runtime.getRuntime().halt(outcome.completeOnTimeout(FAILED, STOP_SECONDS, TimeUnit.SECONDS).join());
+        }));
+        try {
+            int status = run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
+            outcome.complete(status);
+            return status;
+        } catch (RuntimeException failure) {
+            outcome.complete(FAILED);
+            LOGGER.error("Could not record the nodes: {}", failure.getMessage());
+            return FAILED;
+        }
     }
 
     static int run(List<String> args, Path inventoryFile, Map<String, String> environment, LineStreams streams, Clock clock) {

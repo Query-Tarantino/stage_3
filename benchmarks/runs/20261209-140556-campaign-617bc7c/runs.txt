@@ -1,0 +1,2 @@
+step	exit_code	runs
+scripts/bench/design-comparison.sh --repetition 1	130	20261209-140703-design-comparison-617bc7c

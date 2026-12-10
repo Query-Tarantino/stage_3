@@ -205,12 +205,13 @@ run_trial() {
         "$BENCH" placement "$run_dir" empty "$trial" || echo "Trial $trial: not every worker gave its empty placement"
         measure_trial "$run_dir" "$trial" "$phases" || outcome=1
     fi
-    echo "Step 6 at $(instant): bench record stops, the logs are collected, the indexing and the copies measured and the trial recorded"
+    echo "Step 6 at $(instant): bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded"
     stop_record
     cluster/collect.sh "$run_dir" "$trial" || { echo "Trial $trial: collect.sh did not copy every log"; outcome=1; }
     if $deployed; then
         "$BENCH" indexing "$run_dir" "$trial" || { echo "Trial $trial: bench indexing has no measures"; outcome=1; }
         "$BENCH" copies "$run_dir" "$trial" || { echo "Trial $trial: bench copies has no measures"; outcome=1; }
+        "$BENCH" usage "$run_dir" "$trial" || { echo "Trial $trial: bench usage has no resource use"; outcome=1; }
     fi
     "$BENCH" manifest trial "$run_dir" "$trial" || echo "Trial $trial: bench manifest trial failed"
     return "$outcome"

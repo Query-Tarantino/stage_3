@@ -23,6 +23,11 @@ public record FaultRun(String scenario, String design, String configuration, Lis
         return new FaultRun(scenario, design, configuration, List.copyOf(stoppedNodes), failureKind, withinTolerance, null, null, null);
     }
 
+    /** The configuration this run's figures go under in {@code summary.csv}, as {@code scenario=F1-one-node,design=grid}. */
+    public String summaryConfiguration() {
+        return "scenario=" + scenario + ",design=" + design;
+    }
+
     public static FaultRun read(Path runDirectory) {
         try {
             return TarantinoJson.mapper().readValue(Files.readString(runDirectory.resolve(FILE_NAME)), FaultRun.class);

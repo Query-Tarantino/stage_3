@@ -23,8 +23,6 @@ import java.util.regex.Pattern;
  */
 final class NodeRecorder {
 
-    static final String NODES = "nodes";
-
     private static final String DOCKER_STATS = "docker stats --format '{{json .}}'";
     private static final Pattern INTERFACE_NAME = Pattern.compile("[A-Za-z0-9_.-]+");
     private static final String HOST_LOOP = "nproc; while :; do grep '^cpu ' /proc/stat; "
@@ -42,7 +40,7 @@ final class NodeRecorder {
         }
         this.sshDestination = sshDestination;
         this.networkInterface = networkInterface;
-        this.directory = runDirectory.resolve(NODES).resolve(name);
+        this.directory = runDirectory.resolve(RecordTool.NODES).resolve(name);
         this.streams = streams;
         this.clock = clock;
     }

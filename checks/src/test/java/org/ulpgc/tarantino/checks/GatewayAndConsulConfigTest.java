@@ -127,6 +127,12 @@ class GatewayAndConsulConfigTest {
         }
         assertEquals(3, countOccurrences(template, "server 127.0.0.1:1 down;"));
         assertEquals(3, countOccurrences(template, "max_fails=1 fail_timeout=10s;"));
+        assertEquals(3, countOccurrences(template, "keepalive 32;"));
+        assertEquals(3, countOccurrences(template, "keepalive_timeout 20s;"));
+
+        String entrypoint = Files.readString(gatewayDir.resolve("entrypoint.sh"));
+        assertEquals(3, countOccurrences(entrypoint, "keepalive 32;"));
+        assertEquals(3, countOccurrences(entrypoint, "keepalive_timeout 20s;"));
     }
 
     @Test
@@ -138,6 +144,8 @@ class GatewayAndConsulConfigTest {
                 "worker_processes auto;",
                 "error_log /dev/stderr warn;",
                 "access_log /proc/1/fd/1 tarantino_json;",
+                "proxy_http_version 1.1;",
+                "proxy_set_header Connection \"\";",
                 "proxy_connect_timeout 1s;",
                 "proxy_read_timeout 7s;",
                 "proxy_cache off;",
