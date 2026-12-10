@@ -111,6 +111,15 @@ cluster/sync-mirror.sh              # fills and checks
 
 `cluster/bench.sh` and `cluster/checks.sh` run the `bench` and `checks` jars from `tarantino-bench`. They pass on every `TARANTINO_*` variable of their environment and fill in `TARANTINO_PUBLIC_URL`, `TARANTINO_OPERATIONAL_URL`, `TARANTINO_CONSUL` and `TARANTINO_MONGO_URI` from the inventory when they are unset, so the scripts of `scripts/` need no addresses.
 
+## Checking it end to end
+
+Once a session is started, one command per design checks that the whole system works on the nodes. It deploys the design at `W4` with tranche 1, waits for its 2,000 books to be published and every instance to be ready, then saves what each worker holds, runs `checks equivalence` on every instance and the gateway, `bench integrity` and the functional checks, and prints one `PASS` or `FAIL` per step. It leaves a run `e2e-<design>`, whose manifest records the `W4` deployment, and exits 1 if a step failed.
+
+```bash
+cluster/e2e.sh local
+cluster/e2e.sh grid
+```
+
 ## Trying it
 
 With the public port at 80; add `:8080` to the public addresses if `cluster/resources.env` moved it.
