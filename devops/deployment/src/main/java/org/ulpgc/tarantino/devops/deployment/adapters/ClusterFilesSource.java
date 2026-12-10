@@ -1,0 +1,47 @@
+package org.ulpgc.tarantino.devops.deployment.adapters;
+
+import org.ulpgc.tarantino.devops.core.adapters.Distribution;
+import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentInputs;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.NodeAddress;
+import org.ulpgc.tarantino.devops.deployment.ports.DeploymentSource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+/** {@code cluster/configurations/}, {@code cluster/designs/}, {@code resources.env} and {@code timing.env} of the distribution (SPEC §2.4). */
+public final class ClusterFilesSource implements DeploymentSource {
+
+    private static final String CORPUS_IMAGE = "querytarantino/tarantino-corpus:";
+    private static final int CORPUS_TAG_LENGTH = 12;
+
+    private final Distribution distribution;
+
+    public ClusterFilesSource(Distribution distribution) {
+        this.distribution = distribution;
+    }
+
+    @Override
+    public DeploymentInputs inputs(String design, String configuration, List<NodeAddress> nodes) {
+        Path cluster = distribution.cluster();
+        return new DeploymentInputs(design, configuration,
+                existing(cluster.resolve("configurations").resolve(configuration + ".env")),
+                List.of(existing(cluster.resolve("resources.env")), existing(cluster.resolve("timing.env")),
+                        existing(cluster.resolve("designs").resolve(design + ".env"))),
+                Map.of(), distribution.commit(), nodes);
+    }
+
+    @Override
+    public String corpusImage() {
+        return CORPUS_IMAGE + Distribution.sha256(distribution.root().resolve("workload").resolve("corpus.sha256")).substring(0, CORPUS_TAG_LENGTH);
+    }
+
+    private static Map<String, String> existing(Path file) {
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalStateException("The distribution lacks " + file);
+        }
+        return EnvFiles.read(file);
+    }
+}
