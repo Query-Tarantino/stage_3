@@ -162,6 +162,12 @@ cluster/collect.sh benchmarks/runs/<run_id>     # logs of every process and gate
 cluster/session.sh end                          # teardown, then commit and push the session's runs on runs/<session_id>
 ```
 
+`session.sh end` leaves out the `gateway/` and `load/` folders of every run, which `.gitignore` lists: they hold one line per request, 2.40 GiB of the 2.44 GiB of the interrupted `design-comparison` run of S6, while the rest of it, which the report and `bench figures` read, was about 40 MB. Before it, put the whole of `benchmarks/runs` in a `tar` named after the session, copy it to a USB drive, and upload it to the team's Drive folder the same day:
+
+```bash
+tar cf ~/runs-$(sed -n 's/^SESSION_ID=//p' ~/tarantino/session.env).tar benchmarks/runs
+```
+
 `session.sh end` asks for the operator's name, email and a GitHub token with write access to `stage_3` only, and nothing stores the token. Then open the pull request of `runs/<session_id>` to `dev`. A run that is not pushed before leaving is lost: the lab erases it. Keep the last 30 minutes of every session for this.
 
 The resource samples are not collected afterwards: `bench record` streams them from every node while a run measures.
