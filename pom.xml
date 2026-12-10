@@ -19,6 +19,7 @@
         <module>bench</module>
         <module>checks</module>
         <module>devops</module>
+        <module>services/front-end</module>
     </modules>
 
     <properties>
