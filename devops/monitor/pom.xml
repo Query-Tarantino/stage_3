@@ -10,6 +10,17 @@
     <dependencies>
         <dependency>
             <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>common</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mongodb</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
             <artifactId>indexer</artifactId>
             <version>${project.version}</version>
         </dependency>

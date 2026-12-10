@@ -11,7 +11,8 @@ import org.ulpgc.tarantino.indexer.adapters.documents.NodeDocumentReader;
 import org.ulpgc.tarantino.indexer.adapters.datalake.batch.BatchBasedDatalakeReader;
 import org.ulpgc.tarantino.indexer.adapters.mongo.MongoStoredDocuments;
 import org.ulpgc.tarantino.indexer.model.book.*;
-import java.nio.file.Path;
+import java.io.IOException;
+import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 
@@ -23,11 +24,13 @@ public final class Library implements AutoCloseable {
     private final MongoClient client;
     private final MongoDatabase db;
     private final NodeDocumentReader reader;
+    private final Path catalog;
     private final HeaderParser headers = new HeaderParser(new Tokenizer(Set.of()));
 
     public Library(String uri, Path home) {
         client = MongoClients.create(uri);
-        db = client.getDatabase("tarantino");
+        db = client.getDatabase(Optional.ofNullable(new com.mongodb.ConnectionString(uri).getDatabase()).orElse("tarantino"));
+        catalog = home.resolve("catalog");
         var registry = new WorkerRegistry(db);
         reader = new NodeDocumentReader("operator",new BatchBasedDatalakeReader(home),
             new MongoStoredDocuments(db),() -> registry.alive(Duration.ofSeconds(10)),
@@ -43,8 +46,9 @@ public final class Library implements AutoCloseable {
         for (Document state : documents) {
             int id = state.getInteger(ID);
             Document metadata = db.getCollection(MongoCollections.metadata(generation)).find(Filters.eq(ID,id)).first();
-            entries.add(new Entry(id,metadata==null?null:metadata.getString(TITLE),metadata==null?null:metadata.getString(AUTHOR),
-                metadata==null?List.of():metadata.getList(LANGUAGE_NAMES,String.class,List.of()),state.getString(STATUS)));
+            if (metadata != null) entries.add(new Entry(id,metadata.getString(TITLE),metadata.getString(AUTHOR),
+                metadata.getList(LANGUAGE_NAMES,String.class,List.of()),state.getString(STATUS)));
+            else entries.add(catalogEntry(state));
         }
         return entries;
     }
@@ -54,8 +58,33 @@ public final class Library implements AutoCloseable {
         if (state == null) throw new NoSuchElementException("Libro desconocido");
         if (!(reader.lookup(id) instanceof BookLookup.Found(var text)))
             throw new IllegalStateException("Ninguna réplica íntegra está disponible. Vuelve a intentarlo.");
+        return new Page(describe(text,state.getString(STATUS)),text.body());
+    }
+
+    private Entry catalogEntry(Document state) {
+        int id = state.getInteger(ID);
+        String hash = state.getString(SHA256);
+        String status = state.getString(STATUS);
+        if (hash.matches("[0-9a-f]{64}")) {
+            Path file = catalog.resolve(id+"-"+hash+".json");
+            try {
+                if (Files.isRegularFile(file)) {
+                    var saved = StateFiles.read(file,Entry.class);
+                    return new Entry(id,saved.title(),saved.author(),saved.languages(),status);
+                }
+            } catch (IOException ignored) { /* Refetch metadata when the local cache cannot be read. */ }
+            if (reader.lookup(id) instanceof BookLookup.Found(var text)) {
+                var entry = describe(text,status);
+                try { StateFiles.save(file,entry); } catch (IOException ignored) { /* The book can still be displayed. */ }
+                return entry;
+            }
+        }
+        return new Entry(id,null,null,List.of(),status);
+    }
+
+    private Entry describe(BookText text,String status) {
         BookMetadata meta = headers.metadata(text);
-        return new Page(new Entry(id,meta.title(),meta.author(),meta.languageNames(),state.getString(STATUS)),text.body());
+        return new Entry(text.bookId(),meta.title(),meta.author(),meta.languageNames(),status);
     }
 
     public void close() { client.close(); }

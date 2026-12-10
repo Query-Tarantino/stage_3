@@ -127,6 +127,7 @@ function join(card, prefill = "") {
   );
 }
 function setup() {
+  view.append(el("p", state.prerequisites, "muted"));
   if (!state.configured) {
     const c = box(view, "Alta del equipo");
     c.append(
@@ -191,7 +192,12 @@ function setup() {
       if (!holder)
         card.append(
           button("Elegir " + seatNames[id], async () => {
-            await api("/seat", { seat: id });
+            try {
+              await api("/seat", { seat: id });
+            } catch (e) {
+              await render();
+              throw e;
+            }
             go("roles");
           }),
         );
@@ -281,6 +287,32 @@ function benchmarks() {
       jar = el("input"),
       filter = el("input"),
       preview = el("pre");
+    const localOperator =
+      state.group?.label === target && me()?.seat === "operator";
+    if (localOperator) {
+      const share = el("details");
+      add(
+        share,
+        el("summary", "Vincular otra consola de benchmark"),
+        el("code", state.operator_code),
+      );
+      c.append(share);
+    } else if (!state.paired.includes(target)) {
+      const code = el("input");
+      code.type = "password";
+      add(
+        c,
+        label("Código del operador del clúster " + target, code),
+        button(
+          "Vincular operador",
+          async () => {
+            await api("/pair", { target, code: code.value });
+            await render();
+          },
+          true,
+        ),
+      );
+    }
     jar.placeholder = "Ruta a load-test.jar";
     filter.placeholder = "p. ej. routing-trace";
     const d = label("Diseño", design),
@@ -336,7 +368,7 @@ function benchmarks() {
             "\nNodos: " +
             p.cluster.members.map((x) => x.seat || "pendiente").join(", ") +
             "\n" +
-            p.steps.join(" ");
+            p.steps.join("\n");
           approved = JSON.stringify(req);
         },
         true,
@@ -352,24 +384,59 @@ function benchmarks() {
     );
   }
   const history = box(view, "Ejecuciones");
-  for (const job of state.jobs) {
-    const c = box(history, job.label + " · " + job.selection.pack);
-    add(
-      c,
-      el("p", job.status + " · " + job.message),
-      el("code", job.runs.join(" · ")),
-      button(
-        "Ver log",
-        async () => {
-          const log = await api("/log?" + job.id);
-          c.append(el("pre", log.text));
-        },
-        true,
-      ),
-    );
+  const version = revision;
+  for (const target of ["A", "B"]) {
+    const slot = box(history, "Clúster " + target);
+    if (
+      !(
+        state.paired.includes(target) ||
+        (state.group?.label === target && me()?.seat === "operator")
+      )
+    ) {
+      slot.append(el("p", "Operador pendiente de vincular."));
+      continue;
+    }
+    const records = el("div");
+    slot.append(records);
+    const refresh = async () => {
+      if (revision !== version) return;
+      try {
+        const jobs = await api("/history?" + target);
+        if (revision !== version) return;
+        const items = el("div");
+        for (const job of jobs) {
+          const c = box(items, job.selection.pack);
+          add(
+            c,
+            el("p", job.status + " · " + job.message),
+            el("code", job.runs.join(" · ")),
+            button(
+              "Ver log",
+              async () => {
+                const log = await api("/log?" + target + "/" + job.id);
+                const dialog = el("dialog");
+                add(
+                  dialog,
+                  el("pre", log.text),
+                  button("Cerrar", () => dialog.close(), true),
+                );
+                dialog.onclose = () => dialog.remove();
+                document.body.append(dialog);
+                dialog.showModal();
+              },
+              true,
+            ),
+          );
+        }
+        if (!jobs.length) items.append(el("p", "Aún no hay ejecuciones."));
+        records.replaceChildren(items);
+      } catch (e) {
+        records.textContent = e.message;
+      }
+      if (revision === version) setTimeout(refresh, 4000);
+    };
+    refresh();
   }
-  if (!state.jobs.length) history.append(el("p", "Aún no hay ejecuciones."));
-  history.append(button("Actualizar progreso", render, true));
 }
 async function library(version) {
   if (!state.group) {

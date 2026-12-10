@@ -54,6 +54,8 @@ public final class GroupNetwork implements AutoCloseable {
     }
 
     public UUID id() { return identity.id(); }
+    public Address endpoint(UUID groupId) { return new Address(host,peer.getAddress().getPort(),groupId); }
+    public void operatorHandler(HttpHandler handler) { peer.createContext("/operator",handler); }
     public List<Discovery.Entry> nearby() { return discovery.nearby(); }
     public String invitation() {
         return registry.group() == null ? "" : localAddress().code(registry.invitation());

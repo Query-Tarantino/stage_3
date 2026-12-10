@@ -25,7 +25,7 @@ public final class PackageDesktop {
                 "cluster/configurations","cluster/designs","cluster/resources.env",".dockerignore","Dockerfile",
                 "docker-compose.dev.yml","bench/Dockerfile","worker/target/worker-1.0-SNAPSHOT.jar",
                 "services/control/target/control-1.0-SNAPSHOT.jar","bench/target/bench-1.0-SNAPSHOT.jar",
-                "checks/target/checks-1.0-SNAPSHOT.jar")) copy(root,input,name);
+                "checks/expected.json","checks/target/checks-1.0-SNAPSHOT.jar")) copy(root,input,name);
         Files.writeString(input.resolve("image-tag.txt"),args[1]);
         Files.copy(root.resolve("services/front-end/target/front-end-1.0-SNAPSHOT.jar"),input.resolve("console.jar"));
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
@@ -60,10 +60,38 @@ public final class PackageDesktop {
         var hash = MessageDigest.getInstance("SHA-256");
         try (var stream = new DigestInputStream(Files.newInputStream(named),hash)) { stream.transferTo(OutputStream.nullOutputStream()); }
         Files.writeString(dist.resolve(named.getFileName()+".sha256"),HexFormat.of().formatHex(hash.digest())+"  "+named.getFileName()+"\n");
+        verifyInstaller(type,named,staging);
+    }
+
+    private static void verifyInstaller(String type,Path installer,Path staging) throws Exception {
+        Path install=Files.createDirectory(staging.resolve("installed"));
+        switch(type) {
+            case "dmg" -> {
+                run(List.of("hdiutil","attach","-nobrowse","-readonly","-mountpoint",install.toString(),installer.toString()));
+                try { smoke(install.resolve("QueryTarantino.app/Contents/MacOS/QueryTarantino"),staging.resolve("installed-profile")); }
+                finally { run(List.of("hdiutil","detach",install.toString())); }
+            }
+            case "deb" -> {
+                run(List.of("dpkg-deb","--extract",installer.toString(),install.toString()));
+                smoke(findLauncher(install,"QueryTarantino","bin"),staging.resolve("installed-profile"));
+            }
+            case "msi" -> {
+                run(List.of("msiexec","/a",installer.toString(),"/qn","TARGETDIR="+install));
+                smoke(findLauncher(install,"QueryTarantino.exe",null),staging.resolve("installed-profile"));
+            }
+            default -> throw new IllegalArgumentException(type);
+        }
+    }
+
+    private static Path findLauncher(Path install,String name,String parent) throws IOException {
+        try(var entries=Files.walk(install)) {
+            return entries.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().equals(name)
+                && (parent==null || p.getParent().getFileName().toString().equals(parent))).findFirst().orElseThrow();
+        }
     }
 
     private static void run(List<String> cmd) throws Exception {
-        if (new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException("jpackage failed");
+        if (new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException(cmd.getFirst()+" failed");
     }
 
     private static void smoke(Path launcher, Path profile) throws Exception {

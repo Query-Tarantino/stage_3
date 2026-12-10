@@ -38,7 +38,7 @@ public final class NodeDeployment {
         String mongo = mongoUri(group);
         progress.accept("Verificando corpus");
         Path mirror = directory.resolve("mirror");
-        prepareMirror(mirror);
+        prepareMirror(bundle,directory,mirror);
         String tag = Files.readString(bundle.resolve("image-tag.txt")).strip();
         if (!tag.matches("[0-9a-f]{40}")) throw new IOException("Invalid distribution commit");
         var services = new LinkedHashMap<String,Object>();
@@ -111,7 +111,7 @@ public final class NodeDeployment {
         return Map.of("type","bind","source",source.toString(),"target",target,"read_only",true);
     }
 
-    private void prepareMirror(Path mirror) throws Exception {
+    public static void prepareMirror(Path bundle, Path directory, Path mirror) throws Exception {
         Path manifest = bundle.resolve("workload/corpus.sha256");
         if (Files.exists(mirror)) {
             Mirror.verify(mirror,manifest);
@@ -119,13 +119,14 @@ public final class NodeDeployment {
         }
         String image = "querytarantino/tarantino-corpus:"+Mirror.digest(manifest).substring(0,12);
         Path temporary = Files.createTempDirectory(directory,"mirror-");
-        String container = docker("create","--platform","linux/amd64",image,"true").lines().reduce((a,b)->b).orElseThrow();
+        String container = Commands.run(directory,Duration.ofMinutes(30),List.of("docker","create","--platform","linux/amd64",image,"true"))
+            .lines().reduce((a,b)->b).orElseThrow();
         try {
-            docker("cp",container+":/corpus/.",temporary.toString());
+            Commands.run(directory,Duration.ofMinutes(15),List.of("docker","cp",container+":/corpus/.",temporary.toString()));
             Mirror.verify(temporary,manifest);
             Files.move(temporary,mirror);
         } finally {
-            docker("rm",container);
+            Commands.run(directory,Duration.ofMinutes(1),List.of("docker","rm",container));
             if (Files.exists(temporary)) {
                 try (var files = Files.walk(temporary)) {
                     for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

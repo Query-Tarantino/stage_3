@@ -14,6 +14,11 @@ public record GitState(String commit, boolean clean, String branch) {
     static final List<String> BRANCH = List.of("git", "rev-parse", "--abbrev-ref", "HEAD");
 
     public static GitState of(CommandRunner runner) {
+        String source = System.getProperty("tarantino.packaged.commit");
+        if (source != null) {
+            if (!source.matches("[0-9a-f]{40}")) throw new IllegalArgumentException("Invalid package source commit");
+            return new GitState(source.substring(0,8), true, "desktop-package");
+        }
         return new GitState(runner.output(SHORT_COMMIT).strip(), runner.output(CHANGED_FILES).isBlank(),
                 runner.output(BRANCH).strip());
     }

@@ -16,18 +16,22 @@ public final class Console implements AutoCloseable {
     private final Path bundle;
     private final GroupNetwork network;
     private final BenchmarkJobs jobs;
+    private final OperatorLink operators;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final ScheduledExecutorService reconciler = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
     private volatile String installation = "Pendiente de configuración";
     private volatile GroupRegistry.Group installed;
     private volatile boolean configured;
     private volatile boolean rolesPending;
+    private volatile String prerequisites = "Comprobando Docker y Compose…";
+    private volatile boolean dockerReady;
 
-    public Console(Path home,Path bundle,GroupNetwork network,BenchmarkJobs jobs) {
+    public Console(Path home,Path bundle,GroupNetwork network,BenchmarkJobs jobs) throws IOException {
         this.home = home;
         this.bundle = bundle;
         this.network = network;
         this.jobs = jobs;
+        this.operators = new OperatorLink(home,network,this::operator);
         configured = Files.exists(home.resolve("configured"));
         rolesPending = Files.exists(home.resolve("roles-pending"));
         reconciler.scheduleWithFixedDelay(this::reconcile,0,10,TimeUnit.SECONDS);
@@ -38,6 +42,18 @@ public final class Console implements AutoCloseable {
     }
 
     private void reconcile() {
+        if (!dockerReady) {
+            try {
+                Commands.run(home,Duration.ofSeconds(5),List.of("docker","compose","version"));
+                Commands.run(home,Duration.ofSeconds(7),List.of("docker","info","--format","{{.ServerVersion}}"));
+                dockerReady=true;
+                prerequisites="Docker y Compose disponibles.";
+            } catch (Exception e) {
+                prerequisites=System.getProperty("os.name").startsWith("Linux")
+                    ? "Instala Docker Engine con el complemento Compose y permite a tu cuenta acceder al motor. La consola volverá a comprobarlo."
+                    : "Instala o abre Docker Desktop y espera a que el motor esté en marcha. La consola volverá a comprobarlo.";
+            }
+        }
         if (!configured) return;
         try {
             var group = network.group();
@@ -88,13 +104,22 @@ public final class Console implements AutoCloseable {
             result.put("nearby",network.nearby());
             result.put("invitation",network.invitation());
             result.put("installation",installation);
+            result.put("prerequisites",prerequisites);
             result.put("configured",configured);
-            result.put("group",network.group());
+            var group = network.group();
+            result.put("group",group);
+            result.put("operator_code",operators.code(group));
+            result.put("paired",List.of("A","B").stream().filter(operators::paired).toList());
             result.put("jobs",jobs.list());
             result.put("packs",Campaign.PACKS);
             return result;
         }
-        if (path.equals("/log")) return Map.of("text",jobs.tail(UUID.fromString(value)));
+        if (path.equals("/log") || path.equals("/history")) {
+            var fields = value.split("/",2);
+            var args = TarantinoJson.mapper().createObjectNode();
+            if (path.equals("/log")) args.put("id",UUID.fromString(fields[1]).toString());
+            return dispatch(fields[0],path.substring(1),args);
+        }
         if (path.equals("/workers")) return workers(Objects.requireNonNull(network.group()),"/control/workers",null);
         if (path.equals("/library") || path.equals("/book")) {
             var group = Objects.requireNonNull(network.group(),"Choose a group first");
@@ -117,7 +142,10 @@ public final class Console implements AutoCloseable {
             }
             case "/create" -> network.create(input.required("label").asText());
             case "/join" -> network.join(input.required("code").asText());
-            case "/seat" -> network.assign(input.required("seat").asText(),List.of());
+            case "/seat" -> {
+                var existing=me(network.group());
+                yield network.assign(input.required("seat").asText(),existing.roles());
+            }
             case "/roles" -> {
                 var member = me(network.group());
                 if (member.seat()==null || member.seat().equals("operator")) throw new IllegalStateException("Select a worker seat first");
@@ -127,21 +155,41 @@ public final class Console implements AutoCloseable {
                 rolesPending = true;
                 yield group;
             }
-            case "/preview", "/start" -> {
+            case "/pair" -> {
+                operators.pair(input.required("target").asText(),input.required("code").asText());
+                yield Map.of("paired",true);
+            }
+            case "/preview", "/start" -> dispatch(input.required("target").asText(),path.substring(1),input);
+            default -> throw new NoSuchElementException("Unknown operation");
+        };
+    }
+
+    private Object dispatch(String target,String name,JsonNode input) throws Exception {
+        var group = network.group();
+        if (group != null && target.equals(group.label()) && !operators.code(group).isEmpty()) return operator(name,input);
+        return operators.remote(target,name,input);
+    }
+
+    private Object operator(String name,JsonNode input) throws Exception {
+        var group = network.group();
+        return switch (name) {
+            case "group" -> group;
+            case "history" -> jobs.list();
+            case "log" -> Map.of("text", jobs.tail(UUID.fromString(input.required("id").asText())));
+            case "preview","start" -> {
+                if (!group.label().equals(input.required("target").asText())) throw new IllegalStateException("Target changed");
                 var selection = TarantinoJson.mapper().treeToValue(input.required("selection"),Campaign.Selection.class);
-                var group = network.group();
-                if (group == null || !group.label().equals(input.required("target").asText()))
-                    throw new IllegalStateException("Abre el panel del operador del clúster seleccionado");
-                if (path.equals("/preview")) yield Map.of("cluster",group,"selection",selection,"steps",selection.arguments(),
+                if (name.equals("preview")) yield Map.of("cluster",group,"selection",selection,"steps",selection.plan(),
                     "results","benchmarks/runs","course_jar",selection.courseClient());
                 yield jobs.start(group,network.id(),selection,selection.courseClient() ? Path.of(input.required("jar").asText()) : null);
             }
-            default -> throw new NoSuchElementException("Unknown operation");
+            default -> throw new IllegalArgumentException("Unknown operator operation");
         };
     }
 
     public void close() {
         reconciler.shutdownNow();
+        operators.close();
         network.close();
         http.close();
     }

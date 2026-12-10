@@ -24,6 +24,35 @@ public final class Campaign {
         public boolean courseClient() {
             return pack.equals("behaviour") && (scripts.isEmpty() || scripts.contains("course-client"));
         }
+        public List<String> plan() {
+            var steps = new ArrayList<String>();
+            var designs = design == null ? List.of("local","grid") : List.of(design);
+            if (pack.equals("six")) return List.of("F3-three-nodes · requiere seis nodos y un operador");
+            if (!pack.equals("local-comparison")) steps.add("Comprobar el inventario y los SHA-256 del mirror de cada nodo");
+            switch (pack) {
+                case "local-comparison", "design-comparison", "comparison" -> {
+                    for (int rep=1;rep<=3;rep++) {
+                        if (scripts.isEmpty() || scripts.contains("design-comparison"))
+                            steps.add("Repetición "+rep+" · "+(pack.equals("local-comparison") ? "P1–P4" : "W1–W4")+" · local y grid");
+                        if (pack.equals("comparison") && (scripts.isEmpty() || scripts.contains("grid-backups")))
+                            steps.add("Repetición "+rep+" · W4 grid · backups=0");
+                    }
+                    steps.add("Cada prueba espera publicación y readiness y ejecuta checks equivalence");
+                    steps.add("8 y 32 clientes · calentamiento 10 s · medida 30 s por fase");
+                }
+                case "behaviour" -> {
+                    for (String variant : designs) for (String experiment : List.of("index-freshness","routing-trace","role-rotation","course-client"))
+                        if (scripts.isEmpty() || scripts.contains(experiment)) steps.add(variant+" · "+experiment);
+                }
+                case "faults" -> {
+                    for (String scenario : List.of("F1-one-node","F2-two-nodes","L1-majority-loss"))
+                        if (scripts.isEmpty() || scripts.contains(scenario))
+                            for (String variant : designs) steps.add(variant+" · "+scenario+(scenario.equals("F1-one-node")?" × 3":" × 1"));
+                }
+                default -> throw new IllegalArgumentException("Invalid pack");
+            }
+            return List.copyOf(steps);
+        }
         public List<String> arguments() {
             if (pack.equals("local-comparison")) return List.of("scripts/bench/local-comparison.sh");
             List<String> args = new ArrayList<>(List.of("scripts/bench/all.sh","--only",pack.equals("design-comparison") ? "comparison" : pack));

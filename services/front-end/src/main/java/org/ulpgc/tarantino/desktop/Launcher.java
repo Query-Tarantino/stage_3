@@ -35,7 +35,7 @@ public final class Launcher {
             Path lab = Path.of(System.getenv().getOrDefault("TARANTINO_LAB_CHECKOUT",Path.of(System.getProperty("user.home"),"tarantino","stage_3").toString()));
             String host = System.getProperty("tarantino.host", System.getenv().getOrDefault("TARANTINO_DESKTOP_HOST", GroupNetwork.lanAddress()));
             var network = new GroupNetwork(home,host,Integer.getInteger("tarantino.peer.port", Integer.parseInt(System.getenv().getOrDefault("TARANTINO_PEER_PORT","41752"))));
-            try (var console = new Console(home,bundle,network,new BenchmarkJobs(home,lab))) {
+            try (var console = new Console(home,bundle,network,new BenchmarkJobs(home,lab,bundle))) {
                 HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1",Integer.getInteger("tarantino.ui.port",0)),32);
                 URI url = URI.create("http://127.0.0.1:"+server.getAddress().getPort());
                 server.createContext("/",exchange -> handle(exchange,url,console));
