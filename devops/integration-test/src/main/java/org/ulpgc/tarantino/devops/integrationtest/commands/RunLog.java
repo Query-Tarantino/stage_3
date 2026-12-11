@@ -30,6 +30,10 @@ public final class RunLog implements OperationOutput {
         output.run(runId);
     }
 
+    public synchronized List<String> lines() {
+        return List.copyOf(lines);
+    }
+
     public synchronized void keepIn(Path file) {
         try {
             Files.write(file, lines);
