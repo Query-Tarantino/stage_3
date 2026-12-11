@@ -69,6 +69,7 @@ public final class RecoverRow {
     }
 
     private int crash(Run run) throws InterruptedException {
+        stack.seedFromMirror();
         stack.freshStart(Map.of(CRASH_POINT, run.row.argument()), 1, RecoverySettings.CONTROLS);
         awaitArmedWorker(stack.workers(false).getFirst());
         stack.startMissing(RecoverySettings.WORKERS, RecoverySettings.CONTROLS);
