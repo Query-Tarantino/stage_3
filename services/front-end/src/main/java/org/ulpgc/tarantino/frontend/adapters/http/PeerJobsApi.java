@@ -18,8 +18,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * {@code POST /peer/operations/{operation}} from the group's operator machine, and the jobs it started with their logs
- * (SPEC §14.4 and §14.7).
+ * {@code POST /peer/operations/{operation}} from the group's operator machine, and the jobs it started with their logs,
+ * which it can stop (SPEC §14.4 and §14.7).
  */
 public final class PeerJobsApi {
 
@@ -37,6 +37,7 @@ public final class PeerJobsApi {
         app.post(PeerMessages.OPERATIONS, this::start);
         app.get(PeerMessages.JOB, context -> routes.job(context, startedForTheOperator(context)));
         app.get(PeerMessages.JOB_LOG, context -> routes.log(context, startedForTheOperator(context)));
+        app.delete(PeerMessages.JOB, context -> routes.stop(context, startedForTheOperator(context)));
     }
 
     private void start(Context context) {

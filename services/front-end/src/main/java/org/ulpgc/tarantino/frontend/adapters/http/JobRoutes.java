@@ -15,7 +15,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/** Starting a job and reading a job and its log, as the admin API and the peer API answer them (SPEC §14.2 and §14.4). */
+/** Starting, reading and stopping a job and reading its log, as the admin API and the peer API answer them (SPEC §14.2 and §14.4). */
 final class JobRoutes {
 
     static final String JOB_ID = "job_id";
@@ -48,6 +48,11 @@ final class JobRoutes {
         long from = context.queryParamAsClass("from", Long.class).getOrDefault(0L);
         find(context, visible).ifPresentOrElse(job -> context.contentType("text/plain; charset=utf-8").result(store.log(job.jobId(), from)),
                 () -> context.status(HttpStatus.NOT_FOUND));
+    }
+
+    void stop(Context context, Predicate<Job> visible) {
+        Optional<Job> running = find(context, visible).filter(Job::running).filter(job -> jobs.stop(job.jobId()));
+        running.ifPresentOrElse(job -> context.status(HttpStatus.ACCEPTED).json(job), () -> context.status(HttpStatus.NOT_FOUND));
     }
 
     static OperationName operation(Context context) {

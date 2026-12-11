@@ -54,6 +54,11 @@ class CollectLogsTest {
                 logs.getOrDefault(jobId, List.of()).forEach(lines);
                 return 0;
             }
+
+            @Override
+            public void stop(Member node, String jobId) {
+                throw new AssertionError("Collecting stops no job");
+            }
         };
     }
 

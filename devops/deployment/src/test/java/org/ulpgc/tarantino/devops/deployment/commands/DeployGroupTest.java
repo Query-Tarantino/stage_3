@@ -92,6 +92,11 @@ class DeployGroupTest {
                 log.accept("job " + jobId);
                 return jobId.startsWith("deployment.seat-up") && node.seat().ordinal() >= failingFromSeat ? 1 : 0;
             }
+
+            @Override
+            public void stop(Member node, String jobId) {
+                throw new AssertionError("Deploying stops no job");
+            }
         };
         List<ClusterWorker> alive = NODES.stream().map(seat -> new ClusterWorker(seat.id() + "-w1", seat.id(), "10.0.0.1", 7000, true, List.of(), List.of(), 1)).toList();
         return new DeployGroup(operator, fleet, new FourByOneSource(), new FileDeploymentRecord(home), () -> alive, Duration.ofSeconds(2), Duration.ofMillis(10));

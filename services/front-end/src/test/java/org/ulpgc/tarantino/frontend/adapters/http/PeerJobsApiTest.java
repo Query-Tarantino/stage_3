@@ -39,6 +39,7 @@ class PeerJobsApiTest {
 
     private static final String LOOPBACK = "127.0.0.1";
     private static final OperationName PAUSE = OperationName.parse("deployment.node-pause");
+    private static final OperationName SAMPLES = OperationName.parse("monitor.node-samples");
 
     @TempDir
     Path root;
@@ -66,6 +67,20 @@ class PeerJobsApiTest {
     }
 
     @Test
+    void stopsARecordingTheOperatorMachineStartedOnlyWhileItRuns() throws Exception {
+        int nodePort = group(LOOPBACK);
+
+        String jobId = post(nodePort, "/peer/operations/monitor.node-samples", "{\"group_id\": \"" + groupId + "\", \"arguments\": [\"host\"]}")
+                .body().replaceAll(".*\"job_id\":\"([0-9a-f-]{36})\".*", "$1");
+        HttpResponse<String> stopped = delete(nodePort, "/peer/jobs/" + jobId);
+        awaitEnd(nodePort, jobId);
+
+        assertEquals(202, stopped.statusCode());
+        assertTrue(get(nodePort, "/peer/jobs/" + jobId).body().contains("\"exit_code\":130"));
+        assertEquals(404, delete(nodePort, "/peer/jobs/" + jobId).statusCode());
+    }
+
+    @Test
     void refusesAComputerThatIsNotTheOperatorMachine() throws Exception {
         int nodePort = group("10.9.9.9");
 
@@ -86,8 +101,8 @@ class PeerJobsApiTest {
         Enrollment node = computer("node", LOOPBACK, nodePort);
         node.join(LOOPBACK + ":" + registryPort + "/" + groupId);
         node.claim(Seat.N1);
-        JobRunner jobs = new JobRunner(new OperationCatalog(List.of(new PauseOperation())), new FileJobStore(root.resolve("node")), Clock.systemUTC());
-        servers.add(PeerServer.start(nodePort, List.of(new PeerJobsApi(node, Set.of(PAUSE), jobs, new FileJobStore(root.resolve("node")))::register)).orElseThrow());
+        JobRunner jobs = new JobRunner(new OperationCatalog(List.of(new PauseOperation(), new RecordingOperation())), new FileJobStore(root.resolve("node")), Clock.systemUTC());
+        servers.add(PeerServer.start(nodePort, List.of(new PeerJobsApi(node, Set.of(PAUSE, SAMPLES), jobs, new FileJobStore(root.resolve("node")))::register)).orElseThrow());
         return nodePort;
     }
 
@@ -112,6 +127,10 @@ class PeerJobsApiTest {
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> delete(int port, String path) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://" + LOOPBACK + ":" + port + path)).DELETE().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> get(int port, String path) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://" + LOOPBACK + ":" + port + path)).build(), HttpResponse.BodyHandlers.ofString());
     }
@@ -119,6 +138,24 @@ class PeerJobsApiTest {
     private static int freePort() throws IOException {
         try (ServerSocket free = new ServerSocket(0)) {
             return free.getLocalPort();
+        }
+    }
+
+    private static final class RecordingOperation implements Operation {
+        @Override
+        public OperationName name() {
+            return SAMPLES;
+        }
+
+        @Override
+        public String usage() {
+            return SAMPLES.toString();
+        }
+
+        @Override
+        public int run(List<String> arguments, OperationOutput output) throws InterruptedException {
+            Thread.sleep(Long.MAX_VALUE);
+            return 0;
         }
     }
 
