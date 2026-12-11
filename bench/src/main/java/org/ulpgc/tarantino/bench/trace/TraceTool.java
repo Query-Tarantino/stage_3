@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.trace;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.health.ConsulHealthClient;
@@ -66,11 +67,11 @@ public final class TraceTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, Clock.systemUTC(), System.getenv());
+        return run(args, Clock.systemUTC(), ToolEnvironment.current());
     }
 
     static int run(List<String> args, Clock clock) {
-        return run(args, clock, System.getenv());
+        return run(args, clock, ToolEnvironment.current());
     }
 
     static int run(List<String> args, Clock clock, Map<String, String> environment) {

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.manifest;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +38,7 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
 
     /** This operator machine's session, if it wrote its inventory. */
     public static Optional<Lab> ofOperator() {
-        Map<String, String> environment = System.getenv();
+        Map<String, String> environment = ToolEnvironment.current();
         return Optional.of(SessionInventory.FILE).filter(Files::exists)
                 .map(inventory -> new Lab(inventory, Path.of(System.getProperty("user.home")).resolve(SESSION_ENV),
                         HttpClusterApi.of(HttpStack.operationalUrl(environment)), Clock.systemUTC(), environment));

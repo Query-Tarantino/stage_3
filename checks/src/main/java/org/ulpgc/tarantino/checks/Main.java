@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.checks;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
@@ -45,7 +46,7 @@ public class Main {
      */
     public static void main(String[] args) {
         System.setProperty(RETRY_EVERY_METHOD, Boolean.TRUE.toString());
-        int exitCode = run(args, System.getenv());
+        int exitCode = run(args, ToolEnvironment.current());
         if (exitCode != EXIT_OK) {
             System.exit(exitCode);
         }

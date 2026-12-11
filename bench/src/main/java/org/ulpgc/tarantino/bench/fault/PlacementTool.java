@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.fault;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.recovery.HttpStack;
@@ -39,7 +40,7 @@ public final class PlacementTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, System.getenv());
+        return run(args, ToolEnvironment.current());
     }
 
     static int run(List<String> args, Map<String, String> environment) {

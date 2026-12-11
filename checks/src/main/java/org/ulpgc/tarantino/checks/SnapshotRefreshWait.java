@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.checks;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 
 import java.io.IOException;
@@ -53,7 +54,7 @@ final class SnapshotRefreshWait {
     }
 
     private static Duration snapshotRefresh() {
-        String seconds = System.getenv().getOrDefault(TarantinoConfig.SNAPSHOT_SECONDS, String.valueOf(TarantinoConfig.DEFAULT_SNAPSHOT_SECONDS));
+        String seconds = ToolEnvironment.current().getOrDefault(TarantinoConfig.SNAPSHOT_SECONDS, String.valueOf(TarantinoConfig.DEFAULT_SNAPSHOT_SECONDS));
         return Duration.ofSeconds(Integer.parseInt(seconds)).plus(REFRESH_MARGIN);
     }
 

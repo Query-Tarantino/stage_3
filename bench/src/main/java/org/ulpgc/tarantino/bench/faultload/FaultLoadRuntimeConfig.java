@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.faultload;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
@@ -34,7 +35,7 @@ public record FaultLoadRuntimeConfig(
 
     /** Creates a runtime configuration from {@link System#getenv()} and explicit {@link FaultLoadPaths}. */
     public static FaultLoadRuntimeConfig fromSystemEnvironment(FaultLoadPaths paths) {
-        return builder(paths).withEnvironment(System.getenv()).build();
+        return builder(paths).withEnvironment(ToolEnvironment.current()).build();
     }
 
     /** Creates a runtime configuration from an explicit environment map and {@link FaultLoadPaths}. */

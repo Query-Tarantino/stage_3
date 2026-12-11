@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.copies;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,7 +62,7 @@ public final class CopiesTool {
             LOGGER.error("Usage: bench copies <run dir> <trial>");
             return WRONG_USAGE;
         }
-        return run(Path.of(args.getFirst()), args.get(1), new HttpIndexStore(HttpStack.operationalUrl(System.getenv())));
+        return run(Path.of(args.getFirst()), args.get(1), new HttpIndexStore(HttpStack.operationalUrl(ToolEnvironment.current())));
     }
 
     static int run(Path runDirectory, String trial, IndexStore indexStore) {

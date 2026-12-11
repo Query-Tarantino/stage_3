@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.record;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.network.SessionInventory;
@@ -48,7 +49,7 @@ public final class RecordTool {
             Runtime.getRuntime().halt(outcome.completeOnTimeout(FAILED, STOP_SECONDS, TimeUnit.SECONDS).join());
         }));
         try {
-            int status = run(args, SessionInventory.FILE, System.getenv(), streams, Clock.systemUTC());
+            int status = run(args, SessionInventory.FILE, ToolEnvironment.current(), streams, Clock.systemUTC());
             outcome.complete(status);
             return status;
         } catch (RuntimeException failure) {
