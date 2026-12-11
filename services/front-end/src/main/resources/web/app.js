@@ -3,6 +3,7 @@ import {renderSetup} from "./setup.js";
 import {renderGroup} from "./group.js";
 import {renderCatalog, renderReader} from "./library.js";
 import {renderCluster} from "./cluster.js";
+import {renderBenchmark} from "./benchmark.js";
 
 async function renderConfiguration(view) {
     const state = await api("/api/group").catch(() => null);
@@ -17,6 +18,7 @@ async function renderConfiguration(view) {
 const SECTIONS = [
     {id: "configuracion", label: "Configuración", render: renderConfiguration},
     {id: "cluster", label: "Clúster y roles", render: renderCluster},
+    {id: "benchmark", label: "Benchmark", render: renderBenchmark},
     {id: "biblioteca", label: "Biblioteca", render: (view, bookId) => bookId ? renderReader(view, bookId) : renderCatalog(view)}
 ];
 
