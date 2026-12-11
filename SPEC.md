@@ -1518,7 +1518,7 @@ The cluster is also operated from a downloadable application, so that a lab comp
 - Each operation has one name, `<area>.<operation>` as `deployment.deploy`, and runs the same Java code from the CLI, `query-tarantino <area> <operation> <argument>…`, and from the admin API, `POST /api/operations/<area>.<operation>` with `{"arguments": […]}`. Both start a job.
 - A job is `{"job_id", "operation", "arguments", "group", "status", "started_at", "ended_at", "exit_code", "run_ids"}`, with `status` `RUNNING`, `SUCCEEDED` or `FAILED`. Its JSON and its full log are written to `TARANTINO_HOME/jobs/<job_id>/` as it runs, so a reloaded page or a restarted service finds it; a job that was `RUNNING` when its service stopped is `FAILED` with `exit_code` 130 at the next start. `GET /api/jobs`, `GET /api/jobs/<job_id>` and `GET /api/jobs/<job_id>/log?from=<byte>` read them.
 - One group runs one job that changes its deployment at a time: deploying, tearing down, a fault, an experiment and the campaign each take the group's lock, held by its operator machine, and a second one is refused with `409` (`GROUP_BUSY`) and the job that holds it. Two groups never share a lock, so group `B` can start a job while group `A` runs one.
-- `bench` and `checks` run inside the desktop service's JVM, from their own jars, with the arguments and environment their tools take (§9). Their output files are the same, in the same `benchmarks/runs/<run_id>/`.
+- `bench` and `checks` run inside the desktop service's JVM, from their own jars, with the arguments and environment their tools take (§9): the environment of the group's last `deployment.deploy`, which it keeps in `TARANTINO_HOME/deployment.env` as `deploy.sh` kept `cluster/deployment.env`. What they and the threads they start print goes to the log of the job that ran them. Their output files are the same, in the same `benchmarks/runs/<run_id>/`.
 - Every process the desktop service starts is `docker` with its arguments as a list, never a shell command line.
 - The model, ports, adapters and commands of §3 apply to every module of `devops/` and to `services/front-end`.
 
@@ -1633,7 +1633,7 @@ The operator machine acts on the nodes of its group through their desktop servic
 
 ### 14.8 From the scripts to Java
 
-Each script below is replaced by the operation of its row and then removed, with every section of this file that cites it. Until its row says `retired`, the script is still the contract of those sections. The scripts that run inside an image, not on a host, stay in it.
+Each script below is replaced by the operation of its row and then removed, with every section of this file that cites it. A row is `pending` while its operation does not exist, `implemented` once it does and its equivalence is still to be checked as the row says, and `retired` once it was checked and the script removed. Until its row says `retired`, the script is still the contract of those sections. The scripts that run inside an image, not on a host, stay in it.
 
 | Script | Called by | Operation | Equivalence checked by | State |
 | --- | --- | --- | --- | --- |
@@ -1642,11 +1642,11 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/images.sh` | `session.sh` | `builds.load-images` and `deployment.load-images` | The images of the commit on every node | pending |
 | `cluster/sync-mirror.sh`, `cluster/corpus/check-mirror.sh` | `session.sh` | `deployment.sync-mirror` | The mirror checked against `workload/corpus.sha256` | pending |
 | `cluster/node-facts.sh` | `session.sh`, `bench manifest` | `deployment.node-facts` | The manifest of a run | pending |
-| `cluster/deploy.sh`, `cluster/teardown.sh` | Experiments, scenarios, the operator | `deployment.deploy <design> <configuration>`, `deployment.teardown` | `integration-test.e2e` | pending |
+| `cluster/deploy.sh`, `cluster/teardown.sh` | Experiments, scenarios, the operator | `deployment.deploy <design> <configuration>`, `deployment.teardown` | `integration-test.e2e` | implemented |
 | `cluster/status.sh` | The operator | `monitor.status` | The same picture as §2.4 | pending |
-| `cluster/collect.sh` | Experiments and scenarios | `monitor.collect <run dir> [<trial>]` | The files of §9 | pending |
-| `cluster/bench.sh`, `cluster/checks.sh` | Experiments and the operator | `integration-test.bench`, `integration-test.checks` | The same tools, in process | pending |
-| `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | pending |
+| `cluster/collect.sh` | Experiments and scenarios | `monitor.collect <run dir> [<trial>]` | The files of §9 | implemented |
+| `cluster/bench.sh`, `cluster/checks.sh` | Experiments and the operator | `integration-test.bench <tool> [<argument>…]`, `integration-test.checks [<argument>…]` | The same tools, in process | implemented |
+| `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | implemented |
 | `cluster/consul/start-consul.sh` | The `consul` service | The arguments of `consul agent`, built by `deployment.node-up` | Consul's members after a deployment | pending |
 | `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
 | `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
