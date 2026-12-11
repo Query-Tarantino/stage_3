@@ -56,6 +56,7 @@ import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 import org.ulpgc.tarantino.devops.integrationtest.commands.RoleRotation;
 import org.ulpgc.tarantino.devops.integrationtest.commands.RoutingTrace;
 import org.ulpgc.tarantino.devops.integrationtest.commands.SingleDeployment;
+import org.ulpgc.tarantino.devops.delivery.adapters.operations.StageOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeFactsOperation;
@@ -103,6 +104,7 @@ import org.ulpgc.tarantino.devops.monitor.commands.ReadBook;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.net.InetAddress;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -186,6 +188,7 @@ public final class DesktopFactory {
         BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new FillCacheOperation(new FillCache(new HttpBookSource(HttpBookSource.MIRROR), distribution.resolve("benchmarks")), distribution),
+                new StageOperation(packaged, DesktopFactory::desktopJar, clock),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
@@ -219,6 +222,16 @@ public final class DesktopFactory {
         int publicPort = Integer.parseInt(EnvFiles.read(packaged.cluster().resolve("resources.env")).getOrDefault(PUBLIC_PORT, DEFAULT_PUBLIC_PORT));
         this.catalogOfBooks = new BrowseCatalog(books, new HttpPublishedBooks(roles::gateways, publicPort), facts);
         this.reader = new ReadBook(books, new HttpDocumentPeers(roles::workers, peerTimeout), facts);
+    }
+
+    /** The jar this JVM started from, which a package carries; empty when it runs from classes, as in an IDE. */
+    private static Optional<Path> desktopJar() {
+        try {
+            Path source = Path.of(DesktopFactory.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            return Optional.of(source).filter(path -> path.getFileName().toString().endsWith(".jar"));
+        } catch (URISyntaxException unreadable) {
+            return Optional.empty();
+        }
     }
 
     /** The operations of SPEC §14.7 a node runs for its group's operator machine. */
