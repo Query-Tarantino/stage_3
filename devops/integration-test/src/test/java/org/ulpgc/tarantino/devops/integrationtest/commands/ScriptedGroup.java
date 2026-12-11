@@ -21,17 +21,17 @@ import java.util.stream.Stream;
  * A group whose steps are written down in order; its deployment ends with {@code deployExit}, and a node operation
  * prints what {@link #printed} holds for {@code "<operation> <seat>"} and fails where {@link #failing} names it.
  */
-final class ScriptedGroup implements GroupDeployment {
+public final class ScriptedGroup implements GroupDeployment {
 
     static final String OPERATIONAL_URL = "http://n1:8081";
     static final String PUBLIC_URL = "http://n1:80";
 
-    final Map<String, List<String>> printed = new HashMap<>();
-    final Set<String> failing = new HashSet<>();
+    public final Map<String, List<String>> printed = new HashMap<>();
+    public final Set<String> failing = new HashSet<>();
     private final List<String> steps;
     private final int deployExit;
 
-    ScriptedGroup(List<String> steps, int deployExit) {
+    public ScriptedGroup(List<String> steps, int deployExit) {
         this.steps = steps;
         this.deployExit = deployExit;
     }
