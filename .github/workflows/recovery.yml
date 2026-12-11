@@ -2,7 +2,7 @@ name: Recovery
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, benchmark-tab]
   workflow_dispatch:
 
 permissions:
