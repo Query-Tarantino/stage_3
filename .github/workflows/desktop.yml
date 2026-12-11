@@ -31,7 +31,7 @@ jobs:
           - { os: linux, arch: x64, runner: ubuntu-24.04 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
           - { os: macos, arch: x64, runner: macos-15-intel }
-          - { os: macos, arch: arm64, runner: macos-14 }
+          - { os: macos, arch: arm64, runner: macos-15 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
