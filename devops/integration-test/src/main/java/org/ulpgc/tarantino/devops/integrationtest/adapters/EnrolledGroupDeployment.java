@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.devops.integrationtest.adapters;
 
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
+import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
 import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
@@ -28,6 +29,7 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     private static final int OPERATIONS_PORT = 8081;
     private static final int CONSUL_HTTP_PORT = 8500;
     private static final int LOAD_GATEWAYS = 2;
+    private static final String WORKLOAD = "workload";
 
     private final Enrollment enrollment;
     private final DeployGroup deploy;
@@ -60,7 +62,10 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
         return deploy.teardown(output);
     }
 
-    /** As {@code export_lab_defaults}: what the process has wins, then the deployment's files and variants, then the addresses. */
+    /**
+     * As {@code export_lab_defaults} and {@code export_cluster_environment}: what the process has wins, then the
+     * deployment's files and variants, then the addresses and the distribution's workload.
+     */
     @Override
     public Map<String, String> environment(DeploymentChoice choice) {
         Map<String, String> environment = new HashMap<>(processEnvironment);
@@ -73,6 +78,7 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
         environment.putIfAbsent("TARANTINO_OPERATIONAL_URL", "http://" + first + ":" + OPERATIONS_PORT);
         environment.putIfAbsent("TARANTINO_CONSUL", "http://" + first + ":" + CONSUL_HTTP_PORT);
         environment.putIfAbsent("TARANTINO_MONGO_URI", PlanDeployment.mongoUri(servers));
+        environment.putIfAbsent("TARANTINO_WORKLOAD", cluster.resolveSibling(WORKLOAD).toString());
         return environment;
     }
 
@@ -93,6 +99,11 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     @Override
     public int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException {
         return logs.collect(group(), runDirectory, trial, output);
+    }
+
+    @Override
+    public int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) throws InterruptedException {
+        return FleetActions.together(fleet, group(), seats, OperationName.parse(operation), arguments, output::line);
     }
 
     @Override

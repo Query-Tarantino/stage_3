@@ -103,6 +103,11 @@ class ToolOperationTest {
         }
 
         @Override
+        public int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) {
+            throw new AssertionError("No node operation here");
+        }
+
+        @Override
         public Recording record(Path runDirectory) {
             throw new AssertionError("A tool records nothing");
         }

@@ -26,6 +26,12 @@ public interface GroupDeployment {
 
     int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException;
 
+    /**
+     * Runs that node operation of SPEC §14.7 on those node seats at once, as the chaos scripts ran theirs in parallel,
+     * and gives how many did not succeed.
+     */
+    int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) throws InterruptedException;
+
     /** Starts recording every node's resources into that run, as {@code bench record <run dir>} did. */
     Recording record(Path runDirectory);
 }
