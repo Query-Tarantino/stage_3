@@ -1,0 +1,1677 @@
+Corpus: 2,800 books with 17,024,046 postings over 755,875 terms; batches of 250 write 1,850,575 entries, one per term and batch
+Stage 2: one indexer published 28.5 books/s with batches of 100 and 33.3 with 250, on one host, and spent its time writing postings to MongoDB (2.81 s per batch of 100 in JMH)
+Assumption: ingest_throughput exceeds index_throughput in every configuration, A's hypothesis; where it does not, index_throughput is the ingestion rate and Indexing H2 to H5 are inconclusive. H1 and H4 assume a lab network of at least 1 Gb/s, which the lab-network run of the first session checks before any trial
+Indexing H1: W1 local indexes 20 to 30 books/s, 120,000 to 180,000 postings/s: Stage 2's 33.3, minus postings writes that now wait for a majority of three mongod over the lab network
+Indexing H2: W1 grid indexes at least twice the books/s of W1 local in pairs.csv, which with H1 is 40 to 90, and we expect 50 to 80: its postings go to the maps of the worker's own member and MongoDB only gets the batch document, so reading and tokenizing set its pace
+Indexing H3: local scales from W1 by x1.6 to 1.8 at W2, x1.9 to 2.2 at W3 and x2.0 to 2.5 at W4, as Stage 2's x1.70 and x2.10 with 2 and 3 indexers: every indexer still writes its postings to the one primary on n1
+Indexing H4: grid scales from W1 by x1.7 to 1.9 at W2, x2.3 to 2.7 at W3 and x2.8 to 3.4 at W4: each putAll sends (N-1)/N of its entries to other nodes and waits for one synchronous backup, so it stays under linear, but above local in every configuration
+Index memory H6: index_memory plus index_backup_memory per worker is 250 to 450 MiB in local, the whole index in every search instance, flat from W1 to W4. In grid it is (1 + min(1, N - 1)) x G / N, with G = 350 to 600 MiB for the whole grid index and N the workers: 350 to 600 at W1 and W2, 233 to 400 at W3 and 175 to 300 at W4 and W2P4. We expect G to be about 1.35 times the local copy, so grid holds less per worker than local at W3, W4 and W2P4
+Search phases: 8 32 clients, half on the gateway of n1 and half on that of n2
+Trial 1: design-local-config-W1-rep-1: design local at W1
+Trial 2: design-grid-config-W1-rep-1: design grid at W1
+Trial 3: design-local-config-W2-rep-1: design local at W2
+Trial 4: design-grid-config-W2-rep-1: design grid at W2
+Trial 5: design-local-config-W3-rep-1: design local at W3
+Trial 6: design-grid-config-W3-rep-1: design grid at W3
+Trial 7: design-local-config-W4-rep-1: design local at W4
+Trial 8: design-grid-config-W4-rep-1: design grid at W4
+Corpus: cluster/sync-mirror.sh --check found every node's mirror matching workload/corpus.sha256 before the first trial
+=== Trial design-local-config-W1-rep-1: design local at W1 at 2026-12-11T12:08:18Z ===
+Step 1 at 2026-12-11T12:08:18Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W1 is deployed: n1-w1 
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 1 of 1 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W1-rep-1
+Step 2 at 2026-12-11T12:09:07Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:14:55Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 1 of 1 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W1-rep-1
+Step 4 at 2026-12-11T12:14:57Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 1 ready instance(s) and gateway on g1-b12-2d5cb1a2
+Step 5 at 2026-12-11T12:14:59Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W1-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W1-rep-1-clients-8 finished: total=230305, ok=230305, errors=0, timeouts=0, max_us=12053, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W1-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:15:40Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W1-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W1-rep-1-clients-32 finished: total=270733, ok=270733, errors=0, timeouts=0, max_us=64959, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W1-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:16:22Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@184cf7cf, com.mongodb.Jep395RecordCodecProvider@2fd6b6c7, com.mongodb.KotlinCodecProvider@5bfa9431, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1990 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1be9998196f3307ac8407b-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16439412, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be7bd8d391b07db2044b4, counter=4}, lastWriteDate=Fri Dec 11 12:16:24 UTC 2026, lastUpdateTimeNanos=4894834363572}
+[cluster-6b1be9998196f3307ac8407b-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16439130, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be7bd3335523dce0b410d, counter=4}, lastWriteDate=Fri Dec 11 12:16:24 UTC 2026, lastUpdateTimeNanos=4894834363629}
+[cluster-6b1be9998196f3307ac8407b-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16438816, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be7bd766693f15e110be8, counter=6}, lastWriteDate=Fri Dec 11 12:16:24 UTC 2026, lastUpdateTimeNanos=4894834363596}
+[cluster-6b1be9998196f3307ac8407b-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-local-config-W1-rep-1: 2800 books and 17024046 postings in 351.292296927 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-local-config-W1-rep-1: the copies of 1 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 189 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-local-config-W1-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-grid-config-W1-rep-1: design grid at W1 at 2026-12-11T12:16:54Z ===
+Step 1 at 2026-12-11T12:16:54Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume mongo-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W1 is deployed: n1-w1 
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 1 of 1 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W1-rep-1
+Step 2 at 2026-12-11T12:17:43Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:19:04Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 1 of 1 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W1-rep-1
+Step 4 at 2026-12-11T12:19:12Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 1 ready instance(s) and gateway on g1-b12-3d6b38a7
+Step 5 at 2026-12-11T12:19:15Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W1-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W1-rep-1-clients-8 finished: total=161331, ok=161331, errors=0, timeouts=0, max_us=11673, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W1-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:19:56Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W1-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W1-rep-1-clients-32 finished: total=192591, ok=192591, errors=0, timeouts=0, max_us=26116, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W1-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:20:38Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@d706f19, com.mongodb.Jep395RecordCodecProvider@30b7c004, com.mongodb.KotlinCodecProvider@79efed2d, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1991 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bea98a6e442cfa665b12e-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18403248, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be9c1dad4b62cd7161e2d, counter=6}, lastWriteDate=Fri Dec 11 12:20:39 UTC 2026, lastUpdateTimeNanos=5149767519434}
+[cluster-6b1bea98a6e442cfa665b12e-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18403181, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be9c1e9e22af0c3cba057, counter=4}, lastWriteDate=Fri Dec 11 12:20:39 UTC 2026, lastUpdateTimeNanos=5149767519402}
+[cluster-6b1bea98a6e442cfa665b12e-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18403229, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1be9c150b0240af5e52a0b, counter=4}, lastWriteDate=Fri Dec 11 12:20:39 UTC 2026, lastUpdateTimeNanos=5149767519439}
+[cluster-6b1bea98a6e442cfa665b12e-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-grid-config-W1-rep-1: 2800 books and 17024046 postings in 83.935258827 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-grid-config-W1-rep-1: the copies of 1 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 189 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-grid-config-W1-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-local-config-W2-rep-1: design local at W2 at 2026-12-11T12:21:08Z ===
+Step 1 at 2026-12-11T12:21:08Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W2 is deployed: n1-w1 n2-w1 
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 2 of 2 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W2-rep-1
+Step 2 at 2026-12-11T12:22:04Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:25:24Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 2 of 2 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W2-rep-1
+Step 4 at 2026-12-11T12:25:26Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 2 ready instance(s) and gateway on g1-b12-aeb05707
+Step 5 at 2026-12-11T12:25:29Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W2-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W2-rep-1-clients-8 finished: total=322402, ok=322402, errors=0, timeouts=0, max_us=10584, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W2-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:26:10Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W2-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W2-rep-1-clients-32 finished: total=501835, ok=501835, errors=0, timeouts=0, max_us=209462, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W2-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:26:53Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@184cf7cf, com.mongodb.Jep395RecordCodecProvider@2fd6b6c7, com.mongodb.KotlinCodecProvider@5bfa9431, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1992 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bec111784fd3d5d2f3b01-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16115793, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1beabf8e657e35c6ab7fe9, counter=6}, lastWriteDate=Fri Dec 11 12:26:57 UTC 2026, lastUpdateTimeNanos=5526469752458}
+[cluster-6b1bec111784fd3d5d2f3b01-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16117830, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1beabf8e691d68a8bd28e4, counter=4}, lastWriteDate=Fri Dec 11 12:26:57 UTC 2026, lastUpdateTimeNanos=5526469752419}
+[cluster-6b1bec111784fd3d5d2f3b01-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16116116, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1beabf7021bd77db64977b, counter=4}, lastWriteDate=Fri Dec 11 12:26:57 UTC 2026, lastUpdateTimeNanos=5526469752435}
+[cluster-6b1bec111784fd3d5d2f3b01-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-local-config-W2-rep-1: 2800 books and 17024046 postings in 205.052344083 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-local-config-W2-rep-1: the copies of 2 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 198 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-local-config-W2-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-grid-config-W2-rep-1: design grid at W2 at 2026-12-11T12:27:26Z ===
+Step 1 at 2026-12-11T12:27:26Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W2 is deployed: n1-w1 n2-w1 
+[main] ERROR org.ulpgc.tarantino.bench.fault.PlacementTool - Could not save the placement of n1-w1: java.io.IOException: GET /internal/placement answered 500
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 1 of 2 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W2-rep-1
+Trial design-grid-config-W2-rep-1: not every worker gave its empty placement
+Step 2 at 2026-12-11T12:28:21Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:29:14Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 2 of 2 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W2-rep-1
+Step 4 at 2026-12-11T12:29:23Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 2 ready instance(s) and gateway on g1-b12-a7b8cf81
+Step 5 at 2026-12-11T12:29:28Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W2-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W2-rep-1-clients-8 finished: total=150396, ok=150396, errors=0, timeouts=0, max_us=9587, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W2-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:30:09Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W2-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W2-rep-1-clients-32 finished: total=244692, ok=244692, errors=0, timeouts=0, max_us=26388, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W2-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:30:51Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@184cf7cf, com.mongodb.Jep395RecordCodecProvider@2fd6b6c7, com.mongodb.KotlinCodecProvider@5bfa9431, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1992 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1becfe427b9d8d78f3a133-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16395708, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bec395d31bcc5e8ed241b, counter=4}, lastWriteDate=Fri Dec 11 12:30:54 UTC 2026, lastUpdateTimeNanos=5763164351333}
+[cluster-6b1becfe427b9d8d78f3a133-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16396178, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bec39c4728c72c931a378, counter=4}, lastWriteDate=Fri Dec 11 12:30:54 UTC 2026, lastUpdateTimeNanos=5763164351333}
+[cluster-6b1becfe427b9d8d78f3a133-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16395822, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bec397621363c134c7b82, counter=6}, lastWriteDate=Fri Dec 11 12:30:54 UTC 2026, lastUpdateTimeNanos=5763164351351}
+[cluster-6b1becfe427b9d8d78f3a133-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-grid-config-W2-rep-1: 2800 books and 17024046 postings in 57.946446582 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-grid-config-W2-rep-1: the copies of 1 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 198 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-grid-config-W2-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-local-config-W3-rep-1: design local at W3 at 2026-12-11T12:31:21Z ===
+Step 1 at 2026-12-11T12:31:21Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Volume consul-data Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Volume mongo-data Removed 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W3 is deployed: n1-w1 n2-w1 n3-w1 
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 3 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W3-rep-1
+Step 2 at 2026-12-11T12:32:21Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:34:57Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 3 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W3-rep-1
+Step 4 at 2026-12-11T12:35:00Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 3 ready instance(s) and gateway on g1-b12-128d32ab
+Step 5 at 2026-12-11T12:35:04Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W3-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W3-rep-1-clients-8 finished: total=328667, ok=328667, errors=0, timeouts=0, max_us=7161, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W3-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:35:44Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W3-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W3-rep-1-clients-32 finished: total=701747, ok=701747, errors=0, timeouts=0, max_us=25226, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W3-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:36:28Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@5db250b4, com.mongodb.Jep395RecordCodecProvider@223f3642, com.mongodb.KotlinCodecProvider@38c5cc4c, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1991 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bee5100d4a3078a515797-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16562769, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bed255af0b687058049d7, counter=6}, lastWriteDate=Fri Dec 11 12:36:33 UTC 2026, lastUpdateTimeNanos=6101952897272}
+[cluster-6b1bee5100d4a3078a515797-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16562494, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bed2557ddc82f81f7b149, counter=4}, lastWriteDate=Fri Dec 11 12:36:33 UTC 2026, lastUpdateTimeNanos=6101952897317}
+[cluster-6b1bee5100d4a3078a515797-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16562540, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bed25651680b77e37f535, counter=4}, lastWriteDate=Fri Dec 11 12:36:33 UTC 2026, lastUpdateTimeNanos=6101952897314}
+[cluster-6b1bee5100d4a3078a515797-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-local-config-W3-rep-1: 2800 books and 17024046 postings in 159.621923314 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-local-config-W3-rep-1: the copies of 3 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 207 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-local-config-W3-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-grid-config-W3-rep-1: design grid at W3 at 2026-12-11T12:37:01Z ===
+Step 1 at 2026-12-11T12:37:01Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Creating 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W3 is deployed: n1-w1 n2-w1 n3-w1 
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 3 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W3-rep-1
+Step 2 at 2026-12-11T12:38:04Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:38:43Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 3 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W3-rep-1
+Step 4 at 2026-12-11T12:38:52Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 3 ready instance(s) and gateway on g1-b13-21b0ae10
+Step 5 at 2026-12-11T12:38:57Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W3-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W3-rep-1-clients-8 finished: total=154877, ok=154877, errors=0, timeouts=0, max_us=8861, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W3-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:39:38Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W3-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W3-rep-1-clients-32 finished: total=281937, ok=281937, errors=0, timeouts=0, max_us=214995, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W3-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:40:20Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@223f3642, com.mongodb.Jep395RecordCodecProvider@38c5cc4c, com.mongodb.KotlinCodecProvider@37918c79, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1992 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bef37703dfcc6db7afb32-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17350366, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bee793cb188640cf491e8, counter=6}, lastWriteDate=Fri Dec 11 12:40:22 UTC 2026, lastUpdateTimeNanos=6332339288316}
+[cluster-6b1bef37703dfcc6db7afb32-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17350293, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bee79d0078b770fcfd5fd, counter=4}, lastWriteDate=Fri Dec 11 12:40:22 UTC 2026, lastUpdateTimeNanos=6332339288246}
+[cluster-6b1bef37703dfcc6db7afb32-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17350891, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bee79a634446220582ce8, counter=4}, lastWriteDate=Fri Dec 11 12:40:22 UTC 2026, lastUpdateTimeNanos=6332339288340}
+[cluster-6b1bef37703dfcc6db7afb32-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-grid-config-W3-rep-1: 2800 books and 17024046 postings in 44.979401028 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-grid-config-W3-rep-1: the copies of 3 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 207 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-grid-config-W3-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-local-config-W4-rep-1: design local at W4 at 2026-12-11T12:40:51Z ===
+Step 1 at 2026-12-11T12:40:51Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Volume mongo-data Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] ERROR org.ulpgc.tarantino.bench.fault.PlacementTool - Could not save the placement of n4-w1: java.io.IOException: GET /internal/placement answered 500
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 4 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W4-rep-1
+Trial design-local-config-W4-rep-1: not every worker gave its empty placement
+Step 2 at 2026-12-11T12:41:52Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:43:54Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 4 of 4 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-local-config-W4-rep-1
+Step 4 at 2026-12-11T12:43:57Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 4 ready instance(s) and gateway on g1-b13-dedf7ee6
+Step 5 at 2026-12-11T12:44:01Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W4-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W4-rep-1-clients-8 finished: total=327524, ok=327524, errors=0, timeouts=0, max_us=193639, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W4-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:44:41Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W4-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-local-config-W4-rep-1-clients-32 finished: total=836993, ok=836993, errors=0, timeouts=0, max_us=212795, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-local-config-W4-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:45:26Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@3901d134, com.mongodb.Jep395RecordCodecProvider@14d3bc22, com.mongodb.KotlinCodecProvider@12d4bf7e, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1991 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bf06bbef6b8e31a7c4dc0-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17844673, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bef5ece0095d8e2fdaf95, counter=4}, lastWriteDate=Fri Dec 11 12:45:30 UTC 2026, lastUpdateTimeNanos=6640044715229}
+[cluster-6b1bf06bbef6b8e31a7c4dc0-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17402306, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bef5e7ba376f6da5014d3, counter=6}, lastWriteDate=Fri Dec 11 12:45:30 UTC 2026, lastUpdateTimeNanos=6640044715278}
+[cluster-6b1bf06bbef6b8e31a7c4dc0-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18012766, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bef5efa5a421378b512cd, counter=4}, lastWriteDate=Fri Dec 11 12:45:30 UTC 2026, lastUpdateTimeNanos=6640044880808}
+[cluster-6b1bf06bbef6b8e31a7c4dc0-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-local-config-W4-rep-1: 2800 books and 17024046 postings in 126.318641832 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-local-config-W4-rep-1: the copies of 3 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 216 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-local-config-W4-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+=== Trial design-grid-config-W4-rep-1: design grid at W4 at 2026-12-11T12:46:00Z ===
+Step 1 at 2026-12-11T12:46:00Z: a fresh deployment, bench record and the empty placement
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] ERROR org.ulpgc.tarantino.bench.fault.PlacementTool - Could not save the placement of n1-w1: java.io.IOException: GET /internal/placement answered 500
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 3 of 4 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W4-rep-1
+Trial design-grid-config-W4-rep-1: not every worker gave its empty placement
+Step 2 at 2026-12-11T12:46:56Z: the leader seeds the corpus; waiting for its 2800 books to be PUBLISHED
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Step 3 at 2026-12-11T12:47:26Z: every query instance ready on the index version, and in grid a safe cluster
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 4 of 4 alive workers in benchmarks/runs/20261211-120717-design-comparison-4be0547/placement/design-grid-config-W4-rep-1
+Step 4 at 2026-12-11T12:47:36Z: checks equivalence on every instance
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 4 ready instance(s) and gateway on g1-b13-33acd48e
+Step 5 at 2026-12-11T12:47:42Z: 8 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 8 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W4-rep-1-clients-8.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W4-rep-1-clients-8 finished: total=158739, ok=158739, errors=0, timeouts=0, max_us=11019, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W4-rep-1-clients-8.csv.gz
+Step 5 at 2026-12-11T12:48:22Z: 32 clients on http://10.22.146.75:8080,http://10.22.146.74:8080
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Starting closed-loop load generator: 32 clients across 2 gateway(s) into benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W4-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Warmup phase running for PT10S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Measurement phase running for PT30S
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLoadGenerator - Load phase design-grid-config-W4-rep-1-clients-32 finished: total=318457, ok=318457, errors=0, timeouts=0, max_us=1003700, file=benchmarks/runs/20261211-120717-design-comparison-4be0547/load/design-grid-config-W4-rep-1-clients-32.csv.gz
+[main] INFO org.ulpgc.tarantino.bench.load.SearchLatencyTool - Summarised B1 search metrics for 2 client configuration(s) in benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+Step 6 at 2026-12-11T12:49:05Z: bench record stops, the logs are collected, the indexing, the copies and the resource use measured and the trial recorded
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-120717-design-comparison-4be0547; 4 of 8 streams failed
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@14d3bc22, com.mongodb.Jep395RecordCodecProvider@12d4bf7e, com.mongodb.KotlinCodecProvider@4c1d9d4b, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1989 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.74:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.75:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.79:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bf14412b2b46ad33c3a6a-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16085775, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf0933a4fdf671bdc4a21, counter=4}, lastWriteDate=Fri Dec 11 12:49:08 UTC 2026, lastUpdateTimeNanos=6857354327801}
+[cluster-6b1bf14412b2b46ad33c3a6a-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16748131, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf093537e3b8dd2e9f466, counter=6}, lastWriteDate=Fri Dec 11 12:49:08 UTC 2026, lastUpdateTimeNanos=6857354327707}
+[cluster-6b1bf14412b2b46ad33c3a6a-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16748432, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf093dfb2f740c5979f10, counter=4}, lastWriteDate=Fri Dec 11 12:49:08 UTC 2026, lastUpdateTimeNanos=6857354327748}
+[cluster-6b1bf14412b2b46ad33c3a6a-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.index.IndexingTool - Trial design-grid-config-W4-rep-1: 2800 books and 17024046 postings in 32.292643407 s
+[main] INFO org.ulpgc.tarantino.bench.copies.CopiesTool - Trial design-grid-config-W4-rep-1: the copies of 3 workers
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 216 resource figures of 3 windows to benchmarks/runs/20261211-120717-design-comparison-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Recorded trial design-grid-config-W4-rep-1 of run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+Run summaries at 2026-12-11T12:49:36Z: ingestion and coordination of every trial
+[main] INFO org.ulpgc.tarantino.bench.throughput.ThroughputReport - Wrote the throughput of 8 trials to benchmarks/runs/20261211-120717-design-comparison-4be0547/ingest.csv
+[main] INFO org.ulpgc.tarantino.bench.coordination.CoordinationTool - Wrote the coordination times of 22400 published books to benchmarks/runs/20261211-120717-design-comparison-4be0547/coordination.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-120717-design-comparison-4be0547 in benchmarks/runs/20261211-120717-design-comparison-4be0547/manifest.json
+Done at 2026-12-11T12:49:40Z: 0 trials failed

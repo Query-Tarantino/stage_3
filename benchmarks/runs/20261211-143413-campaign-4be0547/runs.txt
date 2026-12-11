@@ -1,0 +1,4 @@
+step	exit_code	runs
+scripts/bench/index-freshness.sh local	0	20261211-143610-index-freshness-local-4be0547
+scripts/bench/routing-trace.sh local	0	20261211-144123-routing-trace-local-4be0547
+scripts/bench/course-client.sh local /users/entrar/load-test.jar	1	20261211-144843-course-client-local-4be0547

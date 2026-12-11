@@ -1,0 +1,155 @@
+{
+  "run_id" : "20261211-114318-lab-network-4be0547",
+  "git" : {
+    "commit" : "4be0547",
+    "clean" : true,
+    "branch" : "HEAD"
+  },
+  "command" : [ "cluster/session.sh", "start", "4be05470bcb333b8830855457ccd71f4f69206fd", "10.22.146.75", "10.22.146.74", "10.22.146.79", "10.22.146.65" ],
+  "start" : "2026-12-11T11:43:18.155924622Z",
+  "end" : "2026-12-11T11:48:40.969250384Z",
+  "host" : {
+    "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "cores" : 8,
+    "memory_bytes" : 16619663360,
+    "disk_bytes" : 109778137088,
+    "free_disk_bytes" : 86987210752,
+    "operating_system" : "Linux 7.1.5-201.fc44.x86_64 amd64"
+  },
+  "docker" : null,
+  "services" : { },
+  "session" : {
+    "session_id" : "20261211-113815",
+    "lab_network_run_id" : "20261211-114318-lab-network-4be0547",
+    "inventory" : {
+      "TARANTINO_ADDRESS_n1" : "10.22.146.75",
+      "TARANTINO_ADDRESS_n2" : "10.22.146.74",
+      "TARANTINO_ADDRESS_n3" : "10.22.146.79",
+      "TARANTINO_ADDRESS_n4" : "10.22.146.65",
+      "TARANTINO_INTERFACE_n1" : "enp4s0",
+      "TARANTINO_INTERFACE_n2" : "enp4s0",
+      "TARANTINO_INTERFACE_n3" : "enp4s0",
+      "TARANTINO_INTERFACE_n4" : "enp4s0",
+      "TARANTINO_NODES" : "n1 n2 n3 n4"
+    },
+    "deployment" : null
+  },
+  "nodes" : [ {
+    "name" : "n1",
+    "address" : "10.22.146.75",
+    "host" : {
+      "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+      "cores" : 8,
+      "memory_bytes" : 16619659264,
+      "disk_bytes" : 109778137088,
+      "free_disk_bytes" : 83552530432,
+      "operating_system" : "Fedora Linux 44 (Workstation Edition) 7.1.5-201.fc44.x86_64 x86_64"
+    },
+    "docker" : {
+      "version" : "29.6.2",
+      "operating_system" : "Fedora Linux 44 (Workstation Edition)",
+      "cpus" : 8,
+      "memory_bytes" : 16619659264,
+      "rootless" : false
+    },
+    "processes" : { },
+    "link_speed_mbps" : 1000,
+    "workers" : [ ],
+    "clock_offset_at_start" : null,
+    "clock_offset_at_end" : null
+  }, {
+    "name" : "n2",
+    "address" : "10.22.146.74",
+    "host" : {
+      "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+      "cores" : 8,
+      "memory_bytes" : 16619679744,
+      "disk_bytes" : 109778137088,
+      "free_disk_bytes" : 80785072128,
+      "operating_system" : "Fedora Linux 44 (Workstation Edition) 7.1.5-201.fc44.x86_64 x86_64"
+    },
+    "docker" : {
+      "version" : "29.6.2",
+      "operating_system" : "Fedora Linux 44 (Workstation Edition)",
+      "cpus" : 8,
+      "memory_bytes" : 16619679744,
+      "rootless" : false
+    },
+    "processes" : { },
+    "link_speed_mbps" : 1000,
+    "workers" : [ ],
+    "clock_offset_at_start" : null,
+    "clock_offset_at_end" : null
+  }, {
+    "name" : "n3",
+    "address" : "10.22.146.79",
+    "host" : {
+      "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+      "cores" : 8,
+      "memory_bytes" : 16619659264,
+      "disk_bytes" : 109778137088,
+      "free_disk_bytes" : 77038153728,
+      "operating_system" : "Fedora Linux 44 (Workstation Edition) 7.1.5-201.fc44.x86_64 x86_64"
+    },
+    "docker" : {
+      "version" : "29.6.2",
+      "operating_system" : "Fedora Linux 44 (Workstation Edition)",
+      "cpus" : 8,
+      "memory_bytes" : 16619659264,
+      "rootless" : false
+    },
+    "processes" : { },
+    "link_speed_mbps" : 1000,
+    "workers" : [ ],
+    "clock_offset_at_start" : null,
+    "clock_offset_at_end" : null
+  }, {
+    "name" : "n4",
+    "address" : "10.22.146.65",
+    "host" : {
+      "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+      "cores" : 8,
+      "memory_bytes" : 16619671552,
+      "disk_bytes" : 109778137088,
+      "free_disk_bytes" : 85674926080,
+      "operating_system" : "Fedora Linux 44 (Workstation Edition) 7.1.5-201.fc44.x86_64 x86_64"
+    },
+    "docker" : {
+      "version" : "29.6.2",
+      "operating_system" : "Fedora Linux 44 (Workstation Edition)",
+      "cpus" : 8,
+      "memory_bytes" : 16619671552,
+      "rootless" : false
+    },
+    "processes" : { },
+    "link_speed_mbps" : 1000,
+    "workers" : [ ],
+    "clock_offset_at_start" : null,
+    "clock_offset_at_end" : null
+  } ],
+  "tarantino_variables" : {
+    "TARANTINO_BATCH_TIMEOUT_SECONDS" : "5",
+    "TARANTINO_CHECK_SECONDS" : "2",
+    "TARANTINO_CONSUL" : "http://10.22.146.75:8500",
+    "TARANTINO_GC_SECONDS" : "150",
+    "TARANTINO_HAZELCAST_FAILURE_SECONDS" : "10",
+    "TARANTINO_HEARTBEAT_SECONDS" : "5",
+    "TARANTINO_LEADER_HEARTBEAT_SECONDS" : "2",
+    "TARANTINO_LEADER_LEASE_SECONDS" : "6",
+    "TARANTINO_LEASE_SECONDS" : "15",
+    "TARANTINO_MONGO_URI" : "mongodb://10.22.146.75:27017,10.22.146.74:27017,10.22.146.79:27017/tarantino?replicaSet=tarantino-rs&w=majority&readPreference=primary",
+    "TARANTINO_OPERATIONAL_URL" : "http://10.22.146.75:8081",
+    "TARANTINO_PEER_TIMEOUT_SECONDS" : "5",
+    "TARANTINO_PUBLIC_URL" : "http://10.22.146.75:8080",
+    "TARANTINO_READY_MAX_LAG_SECONDS" : "20",
+    "TARANTINO_RECONCILE_SECONDS" : "5",
+    "TARANTINO_REPAIR_SECONDS" : "30",
+    "TARANTINO_REQUEUE_SECONDS" : "20",
+    "TARANTINO_SNAPSHOT_SECONDS" : "2",
+    "TARANTINO_TMP_MAX_AGE_SECONDS" : "150",
+    "TARANTINO_WORKER_HEARTBEAT_SECONDS" : "2",
+    "TARANTINO_WORKER_TIMEOUT_SECONDS" : "10"
+  },
+  "client_concurrency" : 0,
+  "trials" : [ ]
+}

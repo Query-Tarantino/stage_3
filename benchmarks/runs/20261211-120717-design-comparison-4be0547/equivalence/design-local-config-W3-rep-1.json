@@ -1,0 +1,1002 @@
+{
+  "oracle_file" : "workload/expected/corpus-queries.json",
+  "index_version" : "g1-b12-128d32ab",
+  "passed" : true,
+  "failure_kind" : "NONE",
+  "failure_detail" : null,
+  "expected_query_count" : 30,
+  "not_ready_workers" : [ ],
+  "targets" : [ {
+    "target" : "n1-w1",
+    "url" : "http://10.22.146.75:7000",
+    "index_version" : "g1-b12-128d32ab",
+    "passed" : true,
+    "failure_kind" : "NONE",
+    "detail" : null,
+    "queries" : [ {
+      "query" : "love",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2463,
+      "actual_total" : 2463,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2570,
+      "actual_total" : 2570,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2642,
+      "actual_total" : 2642,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2692,
+      "actual_total" : 2692,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2713,
+      "actual_total" : 2713,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "love pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "ship captain sea voyage",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 806,
+      "actual_total" : 806,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "king queen ancient castle",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 850,
+      "actual_total" : 850,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "dark night murder mystery",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1118,
+      "actual_total" : 1118,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "young woman love letter",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1924,
+      "actual_total" : 1924,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old man sea fish",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1566,
+      "actual_total" : 1566,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "cæsar",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 161,
+      "actual_total" : 161,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "tête",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 121,
+      "actual_total" : 121,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "père",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 86,
+      "actual_total" : 86,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "façade",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 49,
+      "actual_total" : 49,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "manœuvre",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 56,
+      "actual_total" : 56,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    } ]
+  }, {
+    "target" : "n2-w1",
+    "url" : "http://10.22.146.74:7000",
+    "index_version" : "g1-b12-128d32ab",
+    "passed" : true,
+    "failure_kind" : "NONE",
+    "detail" : null,
+    "queries" : [ {
+      "query" : "love",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2463,
+      "actual_total" : 2463,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2570,
+      "actual_total" : 2570,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2642,
+      "actual_total" : 2642,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2692,
+      "actual_total" : 2692,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2713,
+      "actual_total" : 2713,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "love pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "ship captain sea voyage",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 806,
+      "actual_total" : 806,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "king queen ancient castle",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 850,
+      "actual_total" : 850,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "dark night murder mystery",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1118,
+      "actual_total" : 1118,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "young woman love letter",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1924,
+      "actual_total" : 1924,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old man sea fish",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1566,
+      "actual_total" : 1566,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "cæsar",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 161,
+      "actual_total" : 161,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "tête",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 121,
+      "actual_total" : 121,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "père",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 86,
+      "actual_total" : 86,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "façade",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 49,
+      "actual_total" : 49,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "manœuvre",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 56,
+      "actual_total" : 56,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    } ]
+  }, {
+    "target" : "n3-w1",
+    "url" : "http://10.22.146.79:7000",
+    "index_version" : "g1-b12-128d32ab",
+    "passed" : true,
+    "failure_kind" : "NONE",
+    "detail" : null,
+    "queries" : [ {
+      "query" : "love",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2463,
+      "actual_total" : 2463,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2570,
+      "actual_total" : 2570,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2642,
+      "actual_total" : 2642,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2692,
+      "actual_total" : 2692,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2713,
+      "actual_total" : 2713,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "love pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "ship captain sea voyage",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 806,
+      "actual_total" : 806,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "king queen ancient castle",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 850,
+      "actual_total" : 850,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "dark night murder mystery",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1118,
+      "actual_total" : 1118,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "young woman love letter",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1924,
+      "actual_total" : 1924,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old man sea fish",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1566,
+      "actual_total" : 1566,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "cæsar",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 161,
+      "actual_total" : 161,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "tête",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 121,
+      "actual_total" : 121,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "père",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 86,
+      "actual_total" : 86,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "façade",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 49,
+      "actual_total" : 49,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "manœuvre",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 56,
+      "actual_total" : 56,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    } ]
+  }, {
+    "target" : "gateway",
+    "url" : "http://10.22.146.75:8080",
+    "index_version" : "g1-b12-128d32ab",
+    "passed" : true,
+    "failure_kind" : "NONE",
+    "detail" : null,
+    "queries" : [ {
+      "query" : "love",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2463,
+      "actual_total" : 2463,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2570,
+      "actual_total" : 2570,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2642,
+      "actual_total" : 2642,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2692,
+      "actual_total" : 2692,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2713,
+      "actual_total" : 2713,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "love pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 3,
+      "actual_total" : 3,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "night boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 8,
+      "actual_total" : 8,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "time phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 2,
+      "actual_total" : 2,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "man bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 4,
+      "actual_total" : 4,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "ship captain sea voyage",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 806,
+      "actual_total" : 806,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "king queen ancient castle",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 850,
+      "actual_total" : 850,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "dark night murder mystery",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1118,
+      "actual_total" : 1118,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "young woman love letter",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1924,
+      "actual_total" : 1924,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "old man sea fish",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 1566,
+      "actual_total" : 1566,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "pyromaniac liliput",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "phytography boardinghouses",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "bepowdered pyromaniac",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "liliput phytography",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "boardinghouses bepowdered",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 0,
+      "actual_total" : 0,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "cæsar",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 161,
+      "actual_total" : 161,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "tête",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 121,
+      "actual_total" : 121,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "père",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 86,
+      "actual_total" : 86,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "façade",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 49,
+      "actual_total" : 49,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    }, {
+      "query" : "manœuvre",
+      "passed" : true,
+      "failure_kind" : "NONE",
+      "expected_total" : 56,
+      "actual_total" : 56,
+      "index_version" : "g1-b12-128d32ab",
+      "detail" : null
+    } ]
+  } ]
+}
