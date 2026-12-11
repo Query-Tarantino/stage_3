@@ -12,15 +12,21 @@ import org.ulpgc.tarantino.devops.deployment.model.group.Member;
 import org.ulpgc.tarantino.devops.deployment.ports.DeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.ports.NodeFleet;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.NodeJob;
 import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** The group of this operator machine, through {@code deployment.deploy}, {@code deployment.teardown} and {@code monitor.collect} (SPEC §14.7). */
 public final class EnrolledGroupDeployment implements GroupDeployment {
@@ -109,6 +115,40 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     @Override
     public int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) throws InterruptedException {
         return FleetActions.together(fleet, group(), seats, OperationName.parse(operation), arguments, output::line);
+    }
+
+    @Override
+    public NodeJob startOnNode(String seat, String operation, List<String> arguments, OperationOutput output) {
+        Group group = group();
+        Member node = group.nodes().stream().filter(member -> member.seat().id().equals(seat)).findFirst()
+                .orElseThrow(() -> new IllegalStateException(seat + " is not a node seat of the group"));
+        String jobId = fleet.start(node, group.groupId(), OperationName.parse(operation), arguments);
+        CompletableFuture<Integer> exit = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            try {
+                exit.complete(fleet.await(node, jobId, output::line));
+            } catch (InterruptedException | RuntimeException failed) {
+                exit.completeExceptionally(failed);
+            }
+        });
+        return new NodeJob() {
+            @Override
+            public boolean awaitEnd(Duration timeout) throws InterruptedException {
+                try {
+                    exit.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                    return true;
+                } catch (ExecutionException failed) {
+                    return true;
+                } catch (TimeoutException running) {
+                    return false;
+                }
+            }
+
+            @Override
+            public void stop() {
+                fleet.stop(node, jobId);
+            }
+        };
     }
 
     @Override

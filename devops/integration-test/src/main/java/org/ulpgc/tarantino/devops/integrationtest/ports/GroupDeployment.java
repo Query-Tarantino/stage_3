@@ -35,6 +35,9 @@ public interface GroupDeployment {
      */
     int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) throws InterruptedException;
 
+    /** Starts that node operation on one node seat, its log going to {@code output}, without waiting for it. */
+    NodeJob startOnNode(String seat, String operation, List<String> arguments, OperationOutput output);
+
     /** Starts recording every node's resources into that run, as {@code bench record <run dir>} did. */
     Recording record(Path runDirectory);
 }

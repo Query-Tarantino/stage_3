@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.integrationtest.ports.BenchTools;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.NodeJob;
 import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 import org.ulpgc.tarantino.devops.integrationtest.ports.RunRecords;
 
@@ -144,6 +145,11 @@ class EndToEndTest {
         @Override
         public int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) {
             throw new AssertionError("No node operation here");
+        }
+
+        @Override
+        public NodeJob startOnNode(String seat, String operation, List<String> arguments, OperationOutput output) {
+            throw new AssertionError("The end to end starts nothing on a node");
         }
 
         @Override

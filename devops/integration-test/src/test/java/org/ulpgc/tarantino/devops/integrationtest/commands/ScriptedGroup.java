@@ -3,21 +3,31 @@ package org.ulpgc.tarantino.devops.integrationtest.commands;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.NodeJob;
 import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/** A group whose steps are written down in order; its deployment ends with {@code deployExit}. */
+/**
+ * A group whose steps are written down in order; its deployment ends with {@code deployExit}, and a node operation
+ * prints what {@link #printed} holds for {@code "<operation> <seat>"} and fails where {@link #failing} names it.
+ */
 final class ScriptedGroup implements GroupDeployment {
 
     static final String OPERATIONAL_URL = "http://n1:8081";
     static final String PUBLIC_URL = "http://n1:80";
 
+    final Map<String, List<String>> printed = new HashMap<>();
+    final Set<String> failing = new HashSet<>();
     private final List<String> steps;
     private final int deployExit;
 
@@ -61,7 +71,24 @@ final class ScriptedGroup implements GroupDeployment {
     @Override
     public int onNodes(List<String> seats, String operation, List<String> arguments, OperationOutput output) {
         steps.add(String.join(" ", Stream.of(List.of(operation), seats, arguments).flatMap(List::stream).toList()));
-        return 0;
+        seats.forEach(seat -> printed.getOrDefault(operation + " " + seat, List.of()).forEach(output::line));
+        return (int) seats.stream().filter(seat -> failing.contains(operation + " " + seat)).count();
+    }
+
+    @Override
+    public NodeJob startOnNode(String seat, String operation, List<String> arguments, OperationOutput output) {
+        steps.add(String.join(" ", Stream.of(List.of("start", operation, seat), arguments).flatMap(List::stream).toList()));
+        return new NodeJob() {
+            @Override
+            public boolean awaitEnd(Duration timeout) {
+                return true;
+            }
+
+            @Override
+            public void stop() {
+                steps.add("stop " + operation + " " + seat);
+            }
+        };
     }
 
     @Override
