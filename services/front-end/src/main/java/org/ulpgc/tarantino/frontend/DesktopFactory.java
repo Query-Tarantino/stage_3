@@ -13,9 +13,12 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.HttpIngestion;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBackgroundTools;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ComparisonOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.FaultOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.GroupExperimentOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
@@ -24,6 +27,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperat
 import org.ulpgc.tarantino.devops.integrationtest.commands.ComparisonBlock;
 import org.ulpgc.tarantino.devops.integrationtest.commands.CourseClientLoad;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
+import org.ulpgc.tarantino.devops.integrationtest.commands.FaultRun;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
@@ -96,6 +100,7 @@ public final class DesktopFactory {
     private static final Duration DEPLOY_WAIT = Duration.ofSeconds(300);
     private static final Duration DEPLOY_POLL = Duration.ofSeconds(2);
     private static final Duration NODE_JOB_POLL = Duration.ofSeconds(1);
+    private static final Duration INGEST_RETRY = Duration.ofSeconds(1);
     private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
     private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
     private static final String DEFAULT_PUBLIC_PORT = "80";
@@ -163,7 +168,8 @@ public final class DesktopFactory {
                 Stream.of(new GroupExperimentOperation(IndexFreshness.NAME, List.of(), ignored -> new IndexFreshness(tools, distribution), oneDeployment),
                         new GroupExperimentOperation(RoleRotation.NAME, List.of(), ignored -> new RoleRotation(tools, clock), oneDeployment),
                         new GroupExperimentOperation(CourseClientLoad.NAME, List.of("path to load-test.jar"),
-                                jar -> new CourseClientLoad(Path.of(jar.getFirst()), courseClient, group, tools, distribution), oneDeployment))).toList();
+                                jar -> new CourseClientLoad(Path.of(jar.getFirst()), courseClient, group, tools, distribution), oneDeployment),
+                        new FaultOperation(new FaultRun(group, tools, new InProcessBackgroundTools(), new HttpIngestion(INGEST_RETRY), runs, distribution, clock)))).toList();
         this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, nodeOperations).flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
