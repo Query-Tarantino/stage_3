@@ -8,6 +8,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,9 +63,13 @@ class CacheFillTest {
             Path candidates = temporary.resolve("book_ids.txt");
             Files.writeString(candidates, "1\n2\n3\n");
             Path benchmarks = temporary.resolve("benchmarks");
+            Path checksums = temporary.resolve("corpus.sha256");
+            String book1 = bookText("1");
+            String book3 = bookText("3");
+            Files.writeString(checksums, "1 " + sha256(book1) + "\n3 " + sha256(book3) + "\n");
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/%d/pg%d.txt";
 
-            CacheFill.fill(candidates, benchmarks, 2, 2, "http", url, ignored -> { });
+            CacheFill.fill(candidates, benchmarks, 2, 2, "http", url, checksums, ignored -> { });
 
             assertEquals(Files.readString(benchmarks.resolve("cache/1.txt")),
                     Files.readString(benchmarks.resolve("mirror/1/pg1.txt")));
@@ -75,6 +81,33 @@ class CacheFillTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void refusesToMirrorBooksThatDifferFromTheCorpusManifest() throws Exception {
+        Path candidates = temporary.resolve("book_ids.txt");
+        Files.writeString(candidates, "1\n");
+        Path cache = temporary.resolve("benchmarks/cache");
+        Files.createDirectories(cache);
+        Files.writeString(cache.resolve("1.txt"), "cached content");
+        Path checksums = temporary.resolve("corpus.sha256");
+        Files.writeString(checksums, "1 " + sha256("different content") + "\n");
+
+        java.io.IOException failure = assertThrows(java.io.IOException.class,
+                () -> CacheFill.fill(candidates, temporary.resolve("benchmarks"), 1, 1, "http",
+                        CacheFill.DEFAULT_MIRROR_URL_TEMPLATE, checksums, ignored -> { }));
+
+        assertTrue(failure.getMessage().contains("differ from"));
+        assertFalse(Files.exists(temporary.resolve("benchmarks/mirror/1/pg1.txt")));
+    }
+
+    private static String bookText(String id) {
+        return "*** START OF THE PROJECT GUTENBERG EBOOK BOOK " + id + " ***\nText " + id
+                + "\n*** END OF THE PROJECT GUTENBERG EBOOK BOOK " + id + " ***\n";
+    }
+
+    private static String sha256(String text) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

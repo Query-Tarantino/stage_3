@@ -607,7 +607,7 @@ The desktop service (§14) reads these, and nothing else does:
 
 `scripts/fill_cache.sh`, which prepares the corpus once and starts nothing, keeps its Stage 2 variables: `TARANTINO_CACHE_SOURCE` (`rsync`, or `http` where port 873 is blocked), `TARANTINO_RSYNC_SOURCE`, `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`.
 
-The portable Java operation `builds.fill-cache` accepts the same book count, parallelism and directory variables. It downloads with Java HTTP; if `TARANTINO_CACHE_SOURCE=rsync` is still set, it reports that it is using the HTTPS mirror instead. `TARANTINO_RSYNC_SOURCE` applies only to the legacy script. The operation is considered retired only after the cache and mirror match `workload/corpus.sha256` and the script is removed.
+The portable Java operation `builds.fill-cache` accepts the same book count, parallelism and directory variables. It downloads with Java HTTP; if `TARANTINO_CACHE_SOURCE=rsync` is still set, it reports that it is using the HTTPS mirror instead. When `workload/corpus.sha256` is present, it checks every cached text against its listed SHA-256 before copying the cache into the mirror. `TARANTINO_RSYNC_SOURCE` applies only to the legacy script. The operation is considered retired only after a full corpus run and mirror check pass and the script is removed.
 
 ### 4.8 Logs
 

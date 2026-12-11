@@ -9,10 +9,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,11 +44,13 @@ public final class CacheFill {
         Path workload = Path.of(env.getOrDefault("TARANTINO_WORKLOAD", "workload"));
         Path benchmarks = Path.of(env.getOrDefault("TARANTINO_BENCHMARKS", "benchmarks"));
         Path candidates = Path.of(env.getOrDefault("TARANTINO_CACHE_CANDIDATES", workload.resolve("book_ids.txt").toString()));
+        Path checksums = workload.resolve("corpus.sha256");
         int books = integer(env, "TARANTINO_CACHE_BOOKS", 2800);
         int parallel = integer(env, "TARANTINO_CACHE_PARALLEL", 16);
         try {
             fill(candidates, benchmarks, books, parallel, env.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"),
-                    env.getOrDefault("TARANTINO_CACHE_URL_TEMPLATE", DEFAULT_MIRROR_URL_TEMPLATE), System.out::println);
+                    env.getOrDefault("TARANTINO_CACHE_URL_TEMPLATE", DEFAULT_MIRROR_URL_TEMPLATE),
+                    Files.isRegularFile(checksums) ? checksums : null, System.out::println);
         } catch (Exception failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
@@ -58,6 +64,11 @@ public final class CacheFill {
 
     public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source,
                             String mirrorUrlTemplate, Consumer<String> output) throws IOException, InterruptedException {
+        fill(candidates, benchmarks, targetBooks, parallel, source, mirrorUrlTemplate, null, output);
+    }
+
+    public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source,
+                            String mirrorUrlTemplate, Path checksumsFile, Consumer<String> output) throws IOException, InterruptedException {
         if (targetBooks < 1 || parallel < 1) throw new IllegalArgumentException("Book count and parallel downloads must be positive");
         if (!"http".equalsIgnoreCase(source) && !"rsync".equalsIgnoreCase(source)) {
             throw new IllegalArgumentException("Unknown TARANTINO_CACHE_SOURCE: " + source + " (expected rsync or http)");
@@ -107,8 +118,46 @@ public final class CacheFill {
                 output.accept("Cached " + cached(cache).size() + "/" + targetBooks + " books (" + readSkipped(skipped).size() + " skipped)");
             }
         }
+        if (checksumsFile != null) verifyChecksums(cache, checksumsFile);
         mirrorCache(cache, mirror, output);
         output.accept("Corpus ready: " + cached(cache).size() + " books in " + cache + " and " + mirror + " (" + readSkipped(skipped).size() + " skipped)");
+    }
+
+    private static void verifyChecksums(Path cache, Path checksumsFile) throws IOException {
+        Map<String, String> expected = new java.util.HashMap<>();
+        List<String> lines = Files.readAllLines(checksumsFile);
+        for (int index = 0; index < lines.size(); index++) {
+            String line = lines.get(index).strip();
+            if (line.isEmpty()) continue;
+            String[] fields = line.split("\\s+");
+            if (fields.length != 2 || !fields[0].matches("[0-9]+") || !fields[1].matches("[0-9a-fA-F]{64}")) {
+                throw new IOException("Invalid corpus checksum at " + checksumsFile + ":" + (index + 1));
+            }
+            if (expected.putIfAbsent(fields[0], fields[1].toLowerCase(java.util.Locale.ROOT)) != null) {
+                throw new IOException("Duplicate book " + fields[0] + " in corpus checksum " + checksumsFile);
+            }
+        }
+        if (expected.isEmpty()) throw new IOException("No corpus checksums found in " + checksumsFile);
+        List<String> differences = new ArrayList<>();
+        for (String id : cached(cache)) {
+            String expectedHash = expected.get(id);
+            if (expectedHash == null || !expectedHash.equals(sha256(cache.resolve(id + ".txt")))) differences.add(id);
+        }
+        if (!differences.isEmpty()) {
+            throw new IOException("Cached books differ from " + checksumsFile + ": " + differences.stream().sorted().limit(20).toList());
+        }
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try (var input = Files.newInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) >= 0) digest.update(buffer, 0, read);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is required by the Java runtime", impossible);
+        }
     }
 
     private static Download download(HttpClient client, String id, Path cache, String mirrorUrlTemplate) throws IOException, InterruptedException {
