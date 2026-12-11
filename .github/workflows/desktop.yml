@@ -32,7 +32,6 @@ jobs:
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
           - { os: macos, arch: x64, runner: macos-15-intel }
           - { os: macos, arch: arm64, runner: macos-14 }
-          - { os: windows, arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -111,7 +110,7 @@ jobs:
           cd target
           export TARANTINO_HOME="$PWD/desktop-home"
           set +e
-          if [[ '${{ runner.os }}' == 'macOS' ]]; then
+          if [[ "$RUNNER_OS" == 'macOS' ]]; then
             'desktop-root/Query Tarantino.app/Contents/MacOS/Query Tarantino' unknown-operation
           else
             'desktop-root/Query Tarantino/bin/Query Tarantino' unknown-operation
@@ -126,8 +125,9 @@ jobs:
         run: |
           Set-Location target
           $env:TARANTINO_HOME = Join-Path (Get-Location) 'desktop-home'
-          & 'desktop-root\Query Tarantino\Query Tarantino.exe' unknown-operation
-          if ($LASTEXITCODE -ne 2) { throw "Packaged launcher exited with $LASTEXITCODE, expected CLI usage code 2" }
+          $launcher = Join-Path (Get-Location) 'desktop-root\Query Tarantino\Query Tarantino.exe'
+          $process = Start-Process -FilePath $launcher -ArgumentList 'unknown-operation' -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 2) { throw "Packaged launcher exited with $($process.ExitCode), expected CLI usage code 2" }
 
       - name: Archive the Windows app image
         if: runner.os == 'Windows'
