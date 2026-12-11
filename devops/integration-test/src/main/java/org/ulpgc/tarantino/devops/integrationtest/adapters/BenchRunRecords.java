@@ -1,7 +1,6 @@
 package org.ulpgc.tarantino.devops.integrationtest.adapters;
 
 import org.ulpgc.tarantino.bench.manifest.ManifestTool;
-import org.ulpgc.tarantino.bench.network.LabNodes;
 import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.ulpgc.tarantino.devops.integrationtest.ports.RunRecords;
 
@@ -16,14 +15,14 @@ public final class BenchRunRecords implements RunRecords {
 
     private static final int NO_CLIENTS = 0;
 
-    private final Optional<LabNodes> nodes;
+    private final Optional<GroupLabNodes> nodes;
 
     /** With no nodes of a group: the development stack's runs. */
     public BenchRunRecords() {
         this.nodes = Optional.empty();
     }
 
-    public BenchRunRecords(LabNodes nodes) {
+    public BenchRunRecords(GroupLabNodes nodes) {
         this.nodes = Optional.of(nodes);
     }
 

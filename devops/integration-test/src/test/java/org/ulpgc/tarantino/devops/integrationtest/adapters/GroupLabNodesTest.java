@@ -38,4 +38,15 @@ class GroupLabNodesTest {
         assertEquals(List.of("integration-test.network-client n1 10.0.0.2 7099", "start integration-test.network-server n1 7099",
                 "stop integration-test.network-server n1"), steps);
     }
+
+    @Test
+    void asksAProcessOfANodeThroughNodeGetAndGivesBackWhatCurlPrinted() throws IOException {
+        group.printed.put("monitor.node-get n2", List.of("HTTP/1.1 200 OK\r", "Content-Type: application/json\r", "\r", "{\"ready\": true}"));
+
+        assertEquals("HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"ready\": true}",
+                new GroupLabNodes(group).getInside("n2", "worker", "http://localhost:7000/ready/query"));
+        assertEquals("monitor.node-get n2 worker http://localhost:7000/ready/query", steps.getLast());
+        group.failing.add("monitor.node-get n3");
+        assertThrows(IOException.class, () -> new GroupLabNodes(group).getInside("n3", "worker", "http://localhost:7000/health"));
+    }
 }

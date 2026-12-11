@@ -1,7 +1,6 @@
 package org.ulpgc.tarantino.devops.integrationtest.adapters;
 
 import org.ulpgc.tarantino.bench.Bench;
-import org.ulpgc.tarantino.bench.network.LabNodes;
 import org.ulpgc.tarantino.checks.Main;
 import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.ulpgc.tarantino.devops.core.adapters.ToolConsole;
@@ -15,14 +14,14 @@ import java.util.Map;
 /** {@code bench} and {@code checks} from their jars on this JVM's class path, each call with its own environment and printing into its job's log (SPEC §14.2). */
 public final class InProcessBench implements BenchTools {
 
-    private final Optional<LabNodes> nodes;
+    private final Optional<GroupLabNodes> nodes;
 
     /** With no nodes of a group: the development stack's tools. */
     public InProcessBench() {
         this.nodes = Optional.empty();
     }
 
-    public InProcessBench(LabNodes nodes) {
+    public InProcessBench(GroupLabNodes nodes) {
         this.nodes = Optional.of(nodes);
     }
 

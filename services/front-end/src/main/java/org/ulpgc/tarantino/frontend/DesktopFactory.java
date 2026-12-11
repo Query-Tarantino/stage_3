@@ -43,6 +43,7 @@ import org.ulpgc.tarantino.devops.integrationtest.commands.IndexFreshness;
 import org.ulpgc.tarantino.devops.integrationtest.commands.LabSessions;
 import org.ulpgc.tarantino.devops.integrationtest.commands.LocalComparison;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeGetOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.StatusOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
@@ -163,7 +164,8 @@ public final class DesktopFactory {
         DockerSampleStreams samples = new DockerSampleStreams(processes, settings.home(), engine,
                 new ProcHostLoop(Path.of(PROC), Runtime.getRuntime().availableProcessors()), host::lanAddress);
         List<Operation> nodeOperations = Stream.<Stream<? extends Operation>>of(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
-                        new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress))),
+                        new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress)),
+                        new NodeGetOperation(engine, roles::node)),
                 NetworkEndOperation.both().stream(),
                 Stream.of(NodeAction.DEPLOYMENT, List.of(NodeLogs.ACTION), NodeStatus.ACTIONS).flatMap(List::stream)
                         .map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
