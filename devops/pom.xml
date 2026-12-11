@@ -15,6 +15,7 @@
 
     <modules>
         <module>core</module>
+        <module>builds</module>
         <module>deployment</module>
         <module>monitor</module>
         <module>integration-test</module>
