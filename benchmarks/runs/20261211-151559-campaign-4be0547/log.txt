@@ -1,0 +1,325 @@
+=== scripts/bench/index-freshness.sh grid
+n4: 2800 books match corpus.sha256
+n2: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-151804-index-freshness-grid-4be0547 in benchmarks/runs/20261211-151804-index-freshness-grid-4be0547/manifest.json
+H1: index_freshness has a p50 of 20 to 60 ms and a p95 under 150 ms: the entries are in the grid before the batch is published, so an instance only reads the batch document and the book's metadata entry, and load_ms is 0. Stage 2's query, which also read only batch ids on a refresh, showed a batch 37 ms after its publication at p50 and 54 ms at p95, on one host, plus here the 10 ms of the polling
+H2: index_freshness_all has a p95 under 200 ms
+H3: freshness_failures is 0; a lost BatchPublished would add at most TARANTINO_SNAPSHOT_SECONDS, 2 s, to that book
+Deploy: design grid at W4 with TARANTINO_CANDIDATES=tranche1_ids.txt, and wait for tranche 1 to be published
+Books: the first 30 of workload/tranche2_ids.txt whose term in workload/expected/book-terms.json is in at most 100 books, one at a time
+Each book: the eligible backends from GET /ready/query; POST /ingest through the gateway of n1; GET /index/status/{book_id} every 10 ms until PUBLISHED; GET /search?q=<term>&limit=100 at each eligible backend every 10 ms until the book is in the answer, or not_visible after 60 s
+Corpus: cluster/sync-mirror.sh --check found every node's mirror matching workload/corpus.sha256 before the deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2000
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-151804-index-freshness-grid-4be0547 in benchmarks/runs/20261211-151804-index-freshness-grid-4be0547/manifest.json
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-151559-campaign-4be0547 in benchmarks/runs/20261211-151559-campaign-4be0547/manifest.json
+Campaign 20261211-151559-campaign-4be0547: 1 steps, 0 failed; see benchmarks/runs/20261211-151559-campaign-4be0547/runs.txt

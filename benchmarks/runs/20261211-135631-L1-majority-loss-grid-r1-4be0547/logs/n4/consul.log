@@ -1,0 +1,213 @@
+consul-1  | 2026-12-11T13:58:03.652629889Z ==> Starting Consul agent...
+consul-1  | 2026-12-11T13:58:03.652649483Z                Version: '1.22.5'
+consul-1  | 2026-12-11T13:58:03.652651529Z             Build Date: '2026-02-26 11:50:53 +0000 UTC'
+consul-1  | 2026-12-11T13:58:03.652652737Z                Node ID: 'dd85e498-d23a-655b-0f08-71e0e44f2006'
+consul-1  | 2026-12-11T13:58:03.652653736Z              Node name: 'n4'
+consul-1  | 2026-12-11T13:58:03.652654669Z             Datacenter: 'tarantino' (Segment: '')
+consul-1  | 2026-12-11T13:58:03.652655616Z                 Server: false (Bootstrap: false)
+consul-1  | 2026-12-11T13:58:03.652656594Z            Client Addr: [127.0.0.1] (HTTP: 8500, HTTPS: -1, gRPC: -1, gRPC-TLS: -1, DNS: -1)
+consul-1  | 2026-12-11T13:58:03.652657609Z           Cluster Addr: 10.22.146.78 (LAN: 8301, WAN: -1)
+consul-1  | 2026-12-11T13:58:03.652658555Z      Gossip Encryption: false
+consul-1  | 2026-12-11T13:58:03.652659505Z       Auto-Encrypt-TLS: false
+consul-1  | 2026-12-11T13:58:03.652660400Z            ACL Enabled: false
+consul-1  | 2026-12-11T13:58:03.652661329Z     ACL Default Policy: allow
+consul-1  | 2026-12-11T13:58:03.652662234Z              HTTPS TLS: Verify Incoming: false, Verify Outgoing: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:58:03.652663204Z               gRPC TLS: Verify Incoming: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:58:03.652664232Z       Internal RPC TLS: Verify Incoming: false, Verify Outgoing: false (Verify Hostname: false), Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:58:03.652665266Z 
+consul-1  | 2026-12-11T13:58:03.652666151Z ==> Log data will now stream in as it occurs:
+consul-1  | 2026-12-11T13:58:03.652667159Z 
+consul-1  | 2026-12-11T13:58:03.656180547Z 2026-12-11T13:58:03.656Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n4 10.22.146.78
+consul-1  | 2026-12-11T13:58:03.656211313Z 2026-12-11T13:58:03.656Z [INFO]  agent.router: Initializing LAN area manager
+consul-1  | 2026-12-11T13:58:03.656780320Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/partitionexportedservices
+consul-1  | 2026-12-11T13:58:03.656803959Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/internal/v1/tombstone
+consul-1  | 2026-12-11T13:58:03.656805530Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/album
+consul-1  | 2026-12-11T13:58:03.656806669Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/concept
+consul-1  | 2026-12-11T13:58:03.656807734Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/album
+consul-1  | 2026-12-11T13:58:03.656808801Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/exportedservices
+consul-1  | 2026-12-11T13:58:03.656809915Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/namespaceexportedservices
+consul-1  | 2026-12-11T13:58:03.656811063Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/computedexportedservices
+consul-1  | 2026-12-11T13:58:03.656812122Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/executive
+consul-1  | 2026-12-11T13:58:03.656819487Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/recordlabel
+consul-1  | 2026-12-11T13:58:03.656820804Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/artist
+consul-1  | 2026-12-11T13:58:03.656821808Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/artist
+consul-1  | 2026-12-11T13:58:03.656822795Z 2026-12-11T13:58:03.656Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/festival
+consul-1  | 2026-12-11T13:58:03.656825061Z 2026-12-11T13:58:03.656Z [INFO]  agent: Starting server: address=127.0.0.1:8500 network=tcp protocol=http
+consul-1  | 2026-12-11T13:58:03.656963173Z 2026-12-11T13:58:03.656Z [INFO]  agent: Retry join is supported for the following discovery methods: cluster=LAN discovery_methods="aliyun aws azure digitalocean gce k8s linode mdns os packet scaleway softlayer tencentcloud triton vsphere"
+consul-1  | 2026-12-11T13:58:03.656968181Z 2026-12-11T13:58:03.656Z [INFO]  agent: Joining cluster...: cluster=LAN
+consul-1  | 2026-12-11T13:58:03.656969709Z 2026-12-11T13:58:03.656Z [INFO]  agent: (LAN) joining: lan_addresses=["10.22.146.66", "10.22.146.76", "10.22.146.77"]
+consul-1  | 2026-12-11T13:58:03.657133534Z 2026-12-11T13:58:03.657Z [INFO]  agent: started state syncer
+consul-1  | 2026-12-11T13:58:03.657138732Z 2026-12-11T13:58:03.657Z [INFO]  agent: Consul agent running!
+consul-1  | 2026-12-11T13:58:03.657275995Z 2026-12-11T13:58:03.657Z [WARN]  agent.router.manager: No servers available
+consul-1  | 2026-12-11T13:58:03.657364467Z 2026-12-11T13:58:03.657Z [ERROR] agent.anti_entropy: failed to sync remote state: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:03.657889369Z 2026-12-11T13:58:03.657Z [WARN]  agent: (LAN) couldn't join: number_of_nodes=0
+consul-1  | 2026-12-11T13:58:03.657898529Z   error=
+consul-1  | 2026-12-11T13:58:03.657899663Z   | 3 errors occurred:
+consul-1  | 2026-12-11T13:58:03.657900642Z   | \t* Failed to join 10.22.146.66:8301: dial tcp 10.22.146.66:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657901699Z   | \t* Failed to join 10.22.146.76:8301: dial tcp 10.22.146.76:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657902759Z   | \t* Failed to join 10.22.146.77:8301: dial tcp 10.22.146.77:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657904471Z   | 
+consul-1  | 2026-12-11T13:58:03.657905356Z   
+consul-1  | 2026-12-11T13:58:03.657906234Z 2026-12-11T13:58:03.657Z [WARN]  agent: Join cluster failed, will retry: cluster=LAN retry_interval=30s
+consul-1  | 2026-12-11T13:58:03.657908095Z   error=
+consul-1  | 2026-12-11T13:58:03.657908972Z   | 3 errors occurred:
+consul-1  | 2026-12-11T13:58:03.657911458Z   | \t* Failed to join 10.22.146.66:8301: dial tcp 10.22.146.66:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657912461Z   | \t* Failed to join 10.22.146.76:8301: dial tcp 10.22.146.76:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657913498Z   | \t* Failed to join 10.22.146.77:8301: dial tcp 10.22.146.77:8301: connect: connection refused
+consul-1  | 2026-12-11T13:58:03.657914506Z   | 
+consul-1  | 2026-12-11T13:58:03.657923519Z   
+consul-1  | 2026-12-11T13:58:24.799065356Z 2026-12-11T13:58:24.798Z [WARN]  agent.router.manager: No servers available
+consul-1  | 2026-12-11T13:58:24.799101229Z 2026-12-11T13:58:24.798Z [WARN]  agent: Syncing node info failed.: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:24.799103418Z 2026-12-11T13:58:24.798Z [ERROR] agent: failed to sync changes: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:24.816862262Z 2026-12-11T13:58:24.816Z [WARN]  agent.router.manager: No servers available
+consul-1  | 2026-12-11T13:58:24.816876420Z 2026-12-11T13:58:24.816Z [WARN]  agent: Syncing node info failed.: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:24.816878623Z 2026-12-11T13:58:24.816Z [ERROR] agent: failed to sync changes: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:27.469989461Z 2026-12-11T13:58:27.469Z [WARN]  agent.router.manager: No servers available
+consul-1  | 2026-12-11T13:58:27.470000939Z 2026-12-11T13:58:27.469Z [ERROR] agent.anti_entropy: failed to sync remote state: error="No known Consul servers"
+consul-1  | 2026-12-11T13:58:33.659042661Z 2026-12-11T13:58:33.658Z [INFO]  agent: (LAN) joining: lan_addresses=["10.22.146.66", "10.22.146.76", "10.22.146.77"]
+consul-1  | 2026-12-11T13:58:33.662011350Z 2026-12-11T13:58:33.661Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n1 10.22.146.66
+consul-1  | 2026-12-11T13:58:33.662035723Z 2026-12-11T13:58:33.661Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n2 10.22.146.76
+consul-1  | 2026-12-11T13:58:33.662037814Z 2026-12-11T13:58:33.661Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T13:58:33.662199125Z 2026-12-11T13:58:33.662Z [INFO]  agent.client: adding server: server="n1 (Addr: tcp/10.22.146.66:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:58:33.662314684Z 2026-12-11T13:58:33.662Z [INFO]  agent.client: adding server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:58:33.662336429Z 2026-12-11T13:58:33.662Z [INFO]  agent.client: adding server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:58:33.664079632Z 2026-12-11T13:58:33.663Z [INFO]  agent: (LAN) joined: number_of_nodes=3
+consul-1  | 2026-12-11T13:58:33.664133989Z 2026-12-11T13:58:33.663Z [INFO]  agent: Join cluster completed. Synced with initial agents: cluster=LAN num_agents=3
+consul-1  | 2026-12-11T13:58:34.929743593Z 2026-12-11T13:58:34.929Z [INFO]  agent: Synced node info
+consul-1  | 2026-12-11T13:58:34.939340140Z 2026-12-11T13:58:34.939Z [INFO]  agent: Synced service: service=n4-w1
+consul-1  | 2026-12-11T13:58:34.948803763Z 2026-12-11T13:58:34.948Z [INFO]  agent: Synced service: service=n4-w1-query
+consul-1  | 2026-12-11T13:59:43.942360495Z 2026-12-11T13:59:43.942Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:45.657091967Z 2026-12-11T13:59:45.656Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n2 has failed, no acks received
+consul-1  | 2026-12-11T13:59:45.884576986Z 2026-12-11T13:59:45.884Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.66:8300 error="rpc error making call: leadership lost while committing log"
+consul-1  | 2026-12-11T13:59:45.884589261Z 2026-12-11T13:59:45.884Z [WARN]  agent: Syncing check failed.: check=service:n4-w1-query error="rpc error making call: leadership lost while committing log"
+consul-1  | 2026-12-11T13:59:45.884598755Z 2026-12-11T13:59:45.884Z [ERROR] agent.anti_entropy: failed to sync changes:
+consul-1  | 2026-12-11T13:59:45.884600180Z   error=
+consul-1  | 2026-12-11T13:59:45.884601158Z   | 1 error occurred:
+consul-1  | 2026-12-11T13:59:45.884602144Z   | \t* rpc error making call: leadership lost while committing log
+consul-1  | 2026-12-11T13:59:45.884603171Z   | 
+consul-1  | 2026-12-11T13:59:45.884604091Z   
+consul-1  | 2026-12-11T13:59:45.944640193Z 2026-12-11T13:59:45.944Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:47.945637380Z 2026-12-11T13:59:47.945Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:48.657201397Z 2026-12-11T13:59:48.657Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:59:49.946637504Z 2026-12-11T13:59:49.946Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:51.657656645Z 2026-12-11T13:59:51.657Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n2 has failed, no acks received
+consul-1  | 2026-12-11T13:59:51.947933780Z 2026-12-11T13:59:51.947Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:53.658567408Z 2026-12-11T13:59:53.658Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:59:53.890701368Z 2026-12-11T13:59:53.890Z [WARN]  agent: Check is now critical: check=service:n4-w1
+consul-1  | 2026-12-11T13:59:53.891099534Z 2026-12-11T13:59:53.890Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.76:8300 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.76:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:59:53.891104993Z 2026-12-11T13:59:53.890Z [WARN]  agent: Syncing check failed.: check=service:n4-w1 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.76:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:59:53.891375070Z 2026-12-11T13:59:53.891Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.77:8300 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:59:53.891399194Z 2026-12-11T13:59:53.891Z [WARN]  agent: Syncing check failed.: check=service:n4-w1-query error="rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:59:53.891401194Z 2026-12-11T13:59:53.891Z [ERROR] agent.anti_entropy: failed to sync changes:
+consul-1  | 2026-12-11T13:59:53.891402425Z   error=
+consul-1  | 2026-12-11T13:59:53.891403426Z   | 2 errors occurred:
+consul-1  | 2026-12-11T13:59:53.891404422Z   | \t* rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.76:8300: connect: connection refused
+consul-1  | 2026-12-11T13:59:53.891405600Z   | \t* rpc error getting client: failed to get conn: dial tcp 10.22.146.78:0->10.22.146.77:8300: connect: connection refused
+consul-1  | 2026-12-11T13:59:53.891406752Z   | 
+consul-1  | 2026-12-11T13:59:53.891429232Z   
+consul-1  | 2026-12-11T13:59:53.949688137Z 2026-12-11T13:59:53.949Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:55.659527181Z 2026-12-11T13:59:55.659Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n2 has failed, no acks received
+consul-1  | 2026-12-11T13:59:55.892025482Z 2026-12-11T13:59:55.891Z [WARN]  agent: Check is now critical: check=service:n4-w1
+consul-1  | 2026-12-11T13:59:55.951231410Z 2026-12-11T13:59:55.951Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:57.039052714Z 2026-12-11T13:59:57.038Z [INFO]  agent.client.memberlist.lan: memberlist: Marking n2 as failed, suspect timeout reached (1 peer confirmations)
+consul-1  | 2026-12-11T13:59:57.039072319Z 2026-12-11T13:59:57.038Z [INFO]  agent.client.serf.lan: serf: EventMemberFailed: n2 10.22.146.76
+consul-1  | 2026-12-11T13:59:57.039074038Z 2026-12-11T13:59:57.038Z [INFO]  agent.client: removing server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:59:57.042251498Z 2026-12-11T13:59:57.042Z [INFO]  agent.client.memberlist.lan: memberlist: Marking n3 as failed, suspect timeout reached (1 peer confirmations)
+consul-1  | 2026-12-11T13:59:57.042257875Z 2026-12-11T13:59:57.042Z [INFO]  agent.client.serf.lan: serf: EventMemberFailed: n3 10.22.146.77
+consul-1  | 2026-12-11T13:59:57.042259448Z 2026-12-11T13:59:57.042Z [INFO]  agent.client: removing server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:59:57.660414446Z 2026-12-11T13:59:57.660Z [INFO]  agent.client.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:59:57.893827359Z 2026-12-11T13:59:57.893Z [WARN]  agent: Check is now critical: check=service:n4-w1
+consul-1  | 2026-12-11T13:59:57.952073125Z 2026-12-11T13:59:57.951Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T13:59:59.895294456Z 2026-12-11T13:59:59.895Z [WARN]  agent: Check is now critical: check=service:n4-w1
+consul-1  | 2026-12-11T13:59:59.953317475Z 2026-12-11T13:59:59.953Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:03.656932403Z 2026-12-11T14:00:03.656Z [INFO]  agent.client.serf.lan: serf: attempting reconnect to n3 10.22.146.77:8301
+consul-1  | 2026-12-11T14:00:14.634676000Z 2026-12-11T14:00:14.634Z [ERROR] agent.client: RPC failed to server: method=Coordinate.Update server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:14.634690214Z 2026-12-11T14:00:14.634Z [ERROR] agent: Coordinate update error: error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:14.730140055Z 2026-12-11T14:00:14.730Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:14.730150557Z 2026-12-11T14:00:14.730Z [WARN]  agent: Syncing check failed.: check=service:n4-w1-query error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:23.555447890Z 2026-12-11T14:00:23.555Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:23.555462355Z 2026-12-11T14:00:23.555Z [WARN]  agent: Syncing check failed.: check=service:n4-w1 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:23.555470749Z 2026-12-11T14:00:23.555Z [ERROR] agent.anti_entropy: failed to sync remote state:
+consul-1  | 2026-12-11T14:00:23.555472242Z   error=
+consul-1  | 2026-12-11T14:00:23.555473191Z   | 2 errors occurred:
+consul-1  | 2026-12-11T14:00:23.555474106Z   | \t* rpc error making call: No cluster leader
+consul-1  | 2026-12-11T14:00:23.555475120Z   | \t* rpc error making call: No cluster leader
+consul-1  | 2026-12-11T14:00:23.555476093Z   | 
+consul-1  | 2026-12-11T14:00:23.555476964Z   
+consul-1  | 2026-12-11T14:00:25.557158081Z 2026-12-11T14:00:25.557Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:27.558583151Z 2026-12-11T14:00:27.558Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:29.560235801Z 2026-12-11T14:00:29.560Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:31.561168840Z 2026-12-11T14:00:31.561Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:33.563029216Z 2026-12-11T14:00:33.562Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:33.658175242Z 2026-12-11T14:00:33.658Z [INFO]  agent.client.serf.lan: serf: attempting reconnect to n2 10.22.146.76:8301
+consul-1  | 2026-12-11T14:00:35.564556452Z 2026-12-11T14:00:35.564Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:37.566112314Z 2026-12-11T14:00:37.565Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:39.567666303Z 2026-12-11T14:00:39.567Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:41.568703451Z 2026-12-11T14:00:41.568Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:43.570235924Z 2026-12-11T14:00:43.570Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:45.571550147Z 2026-12-11T14:00:45.571Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:47.572511850Z 2026-12-11T14:00:47.572Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:49.573708311Z 2026-12-11T14:00:49.573Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:00:50.798359352Z 2026-12-11T14:00:50.798Z [ERROR] agent.client: RPC failed to server: method=Coordinate.Update server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:50.798376646Z 2026-12-11T14:00:50.798Z [ERROR] agent: Coordinate update error: error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:59.109572741Z 2026-12-11T14:00:59.109Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:59.109589861Z 2026-12-11T14:00:59.109Z [WARN]  agent: Syncing check failed.: check=service:n4-w1-query error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:00:59.109591985Z 2026-12-11T14:00:59.109Z [ERROR] agent.anti_entropy: failed to sync remote state:
+consul-1  | 2026-12-11T14:00:59.109593495Z   error=
+consul-1  | 2026-12-11T14:00:59.109602196Z   | 1 error occurred:
+consul-1  | 2026-12-11T14:00:59.109603562Z   | \t* rpc error making call: No cluster leader
+consul-1  | 2026-12-11T14:00:59.109604625Z   | 
+consul-1  | 2026-12-11T14:00:59.109605488Z   
+consul-1  | 2026-12-11T14:01:01.110777813Z 2026-12-11T14:01:01.110Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:03.112331525Z 2026-12-11T14:01:03.112Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:03.659401094Z 2026-12-11T14:01:03.659Z [INFO]  agent.client.serf.lan: serf: attempting reconnect to n2 10.22.146.76:8301
+consul-1  | 2026-12-11T14:01:05.113929654Z 2026-12-11T14:01:05.113Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:07.115138790Z 2026-12-11T14:01:07.114Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:09.117180290Z 2026-12-11T14:01:09.117Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:11.118240537Z 2026-12-11T14:01:11.118Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:13.120226849Z 2026-12-11T14:01:13.120Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:15.121827312Z 2026-12-11T14:01:15.121Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:17.123362547Z 2026-12-11T14:01:17.123Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:19.124428564Z 2026-12-11T14:01:19.124Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:20.628154128Z 2026-12-11T14:01:20.627Z [ERROR] agent.client: RPC failed to server: method=Coordinate.Update server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:01:20.628191134Z 2026-12-11T14:01:20.627Z [ERROR] agent: Coordinate update error: error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:01:33.660380630Z 2026-12-11T14:01:33.660Z [INFO]  agent.client.serf.lan: serf: attempting reconnect to n3 10.22.146.77:8301
+consul-1  | 2026-12-11T14:01:34.806148566Z 2026-12-11T14:01:34.806Z [ERROR] agent.client: RPC failed to server: method=Catalog.Register server=10.22.146.66:8300 error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:01:34.806182173Z 2026-12-11T14:01:34.806Z [WARN]  agent: Syncing check failed.: check=service:n4-w1-query error="rpc error making call: No cluster leader"
+consul-1  | 2026-12-11T14:01:34.806184346Z 2026-12-11T14:01:34.806Z [ERROR] agent.anti_entropy: failed to sync remote state:
+consul-1  | 2026-12-11T14:01:34.806185796Z   error=
+consul-1  | 2026-12-11T14:01:34.806187169Z   | 1 error occurred:
+consul-1  | 2026-12-11T14:01:34.806188589Z   | \t* rpc error making call: No cluster leader
+consul-1  | 2026-12-11T14:01:34.806189993Z   | 
+consul-1  | 2026-12-11T14:01:34.806191260Z   
+consul-1  | 2026-12-11T14:01:36.808013347Z 2026-12-11T14:01:36.807Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:38.809502961Z 2026-12-11T14:01:38.809Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:40.811297535Z 2026-12-11T14:01:40.811Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:42.813242231Z 2026-12-11T14:01:42.813Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:44.814913411Z 2026-12-11T14:01:44.814Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:44.997240471Z 2026-12-11T14:01:44.997Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n2 10.22.146.76
+consul-1  | 2026-12-11T14:01:44.997259096Z 2026-12-11T14:01:44.997Z [INFO]  agent.client: adding server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T14:01:45.060523924Z 2026-12-11T14:01:45.060Z [INFO]  agent.client.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T14:01:45.060547028Z 2026-12-11T14:01:45.060Z [INFO]  agent.client: adding server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T14:01:46.816378080Z 2026-12-11T14:01:46.816Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:48.818354572Z 2026-12-11T14:01:48.818Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:48.861110983Z 2026-12-11T14:01:48.860Z [INFO]  agent.client: New leader elected: payload=n1
+consul-1  | 2026-12-11T14:01:49.434318192Z 2026-12-11T14:01:49.434Z [INFO]  agent: Synced check: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:51.435765370Z 2026-12-11T14:01:51.435Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:53.437424702Z 2026-12-11T14:01:53.437Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:55.438712831Z 2026-12-11T14:01:55.438Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:57.440223144Z 2026-12-11T14:01:57.440Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:01:59.442379764Z 2026-12-11T14:01:59.442Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:01.444441222Z 2026-12-11T14:02:01.444Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:03.446667891Z 2026-12-11T14:02:03.446Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:05.448400920Z 2026-12-11T14:02:05.448Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:07.449883594Z 2026-12-11T14:02:07.449Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:09.451229068Z 2026-12-11T14:02:09.451Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:11.452594794Z 2026-12-11T14:02:11.452Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:13.486148896Z 2026-12-11T14:02:13.486Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:15.487675033Z 2026-12-11T14:02:15.487Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:17.489179675Z 2026-12-11T14:02:17.489Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:19.490152679Z 2026-12-11T14:02:19.490Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:21.492211543Z 2026-12-11T14:02:21.492Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:23.493089018Z 2026-12-11T14:02:23.493Z [WARN]  agent: Check is now critical: check=service:n4-w1-query
+consul-1  | 2026-12-11T14:02:25.506948739Z 2026-12-11T14:02:25.506Z [INFO]  agent: Synced check: check=service:n4-w1-query

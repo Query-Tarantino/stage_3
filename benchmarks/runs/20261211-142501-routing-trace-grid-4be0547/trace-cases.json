@@ -1,0 +1,49 @@
+{
+  "cases" : [ {
+    "kind" : "join",
+    "repetition" : 1,
+    "counted" : true,
+    "instance" : "n4-w1",
+    "endpoint" : "10.22.146.78:7000",
+    "command_at" : "2026-12-11T14:28:08.252504423Z",
+    "health_ok_at" : "2026-12-11T14:28:09.960659793Z",
+    "ready_ok_at" : "2026-12-11T14:28:11.928954506Z",
+    "window_end_at" : "2026-12-11T14:28:13.407734459Z"
+  }, {
+    "kind" : "leave",
+    "repetition" : 1,
+    "counted" : true,
+    "instance" : "n3-w1",
+    "endpoint" : "10.22.146.77:7000",
+    "command_at" : "2026-12-11T14:28:18.389970307Z",
+    "window_end_at" : "2026-12-11T14:28:20.928636642Z"
+  }, {
+    "kind" : "recover",
+    "repetition" : 1,
+    "counted" : true,
+    "instance" : "n3-w1",
+    "endpoint" : "10.22.146.77:7000",
+    "command_at" : "2026-12-11T14:28:35.992409639Z",
+    "health_ok_at" : "2026-12-11T14:28:37.588810572Z",
+    "ready_ok_at" : "2026-12-11T14:28:39.568177511Z",
+    "window_end_at" : "2026-12-11T14:28:40.847042878Z"
+  }, {
+    "kind" : "role_move",
+    "repetition" : 1,
+    "counted" : true,
+    "instance" : "n2-w1",
+    "endpoint" : "10.22.146.76:7000",
+    "command_at" : "2026-12-11T14:28:46.198899329Z",
+    "rejoin_command_at" : "2026-12-11T14:28:49.573121488Z",
+    "ready_ok_at" : "2026-12-11T14:28:51.579671192Z",
+    "window_end_at" : "2026-12-11T14:28:53.704662952Z"
+  }, {
+    "kind" : "leave",
+    "repetition" : 1,
+    "counted" : false,
+    "instance" : "n4-w1",
+    "endpoint" : "10.22.146.78:7000",
+    "command_at" : "2026-12-11T14:28:58.827779339Z",
+    "window_end_at" : "2026-12-11T14:29:01.397442489Z"
+  } ]
+}

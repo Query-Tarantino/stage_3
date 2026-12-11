@@ -1,0 +1,1 @@
+{"held_at":"2026-12-11T13:09:51.509726197Z","nodes":["n3"],"workers":[{"worker_id":"n3-w1","node":"n3","alive":true,"roles_assigned":["crawler","indexer","query"],"roles_active":["crawler","indexer","query"],"assignment":1}],"books":[],"batches":[]}

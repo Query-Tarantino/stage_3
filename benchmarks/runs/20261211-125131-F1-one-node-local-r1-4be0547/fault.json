@@ -1,0 +1,11 @@
+{
+  "scenario" : "F1-one-node",
+  "design" : "local",
+  "configuration" : "W4",
+  "stopped_nodes" : [ "n3" ],
+  "failure_kind" : "stop",
+  "within_tolerance" : true,
+  "failed_at" : "2026-12-11T12:56:28.179596483Z",
+  "restored_at" : "2026-12-11T12:58:29.418872729Z",
+  "recovered_at" : "2026-12-11T12:58:30.760116198Z"
+}

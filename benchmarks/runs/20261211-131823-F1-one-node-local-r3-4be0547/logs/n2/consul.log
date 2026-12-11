@@ -1,0 +1,210 @@
+consul-1  | 2026-12-11T13:19:55.490735127Z ==> Starting Consul agent...
+consul-1  | 2026-12-11T13:19:55.490765490Z                Version: '1.22.5'
+consul-1  | 2026-12-11T13:19:55.490767619Z             Build Date: '2026-02-26 11:50:53 +0000 UTC'
+consul-1  | 2026-12-11T13:19:55.490768714Z                Node ID: 'c98628b2-b780-2187-c4dd-fec4f1807d69'
+consul-1  | 2026-12-11T13:19:55.490769685Z              Node name: 'n2'
+consul-1  | 2026-12-11T13:19:55.490770598Z             Datacenter: 'tarantino' (Segment: '<all>')
+consul-1  | 2026-12-11T13:19:55.490771638Z                 Server: true (Bootstrap: false)
+consul-1  | 2026-12-11T13:19:55.490772608Z            Client Addr: [0.0.0.0] (HTTP: 8500, HTTPS: -1, gRPC: -1, gRPC-TLS: -1, DNS: -1)
+consul-1  | 2026-12-11T13:19:55.490773605Z           Cluster Addr: 10.22.146.76 (LAN: 8301, WAN: 8302)
+consul-1  | 2026-12-11T13:19:55.490774542Z      Gossip Encryption: false
+consul-1  | 2026-12-11T13:19:55.490775441Z       Auto-Encrypt-TLS: false
+consul-1  | 2026-12-11T13:19:55.490776372Z            ACL Enabled: false
+consul-1  | 2026-12-11T13:19:55.490777296Z      Reporting Enabled: false
+consul-1  | 2026-12-11T13:19:55.490778167Z     ACL Default Policy: allow
+consul-1  | 2026-12-11T13:19:55.490779073Z              HTTPS TLS: Verify Incoming: false, Verify Outgoing: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:19:55.490780255Z               gRPC TLS: Verify Incoming: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:19:55.490781229Z       Internal RPC TLS: Verify Incoming: false, Verify Outgoing: false (Verify Hostname: false), Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:19:55.490795890Z 
+consul-1  | 2026-12-11T13:19:55.490796734Z ==> Log data will now stream in as it occurs:
+consul-1  | 2026-12-11T13:19:55.490797720Z 
+consul-1  | 2026-12-11T13:19:55.490798588Z 2026-12-11T13:19:55.489Z [WARN]  agent: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T13:19:55.493443331Z 2026-12-11T13:19:55.493Z [WARN]  agent.auto_config: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T13:19:55.532165117Z 2026-12-11T13:19:55.532Z [INFO]  agent.server.raft: initial configuration: index=0 servers=[]
+consul-1  | 2026-12-11T13:19:55.532242135Z 2026-12-11T13:19:55.532Z [INFO]  agent.server.raft: entering follower state: follower="Node at 10.22.146.76:8300 [Follower]" leader-address= leader-id=
+consul-1  | 2026-12-11T13:19:55.532682278Z 2026-12-11T13:19:55.532Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n2.tarantino 10.22.146.76
+consul-1  | 2026-12-11T13:19:55.532909202Z 2026-12-11T13:19:55.532Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n2 10.22.146.76
+consul-1  | 2026-12-11T13:19:55.532915580Z 2026-12-11T13:19:55.532Z [INFO]  agent.router: Initializing LAN area manager
+consul-1  | 2026-12-11T13:19:55.533025270Z 2026-12-11T13:19:55.533Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n2.tarantino area=wan
+consul-1  | 2026-12-11T13:19:55.533029886Z 2026-12-11T13:19:55.533Z [INFO]  agent.server: Adding LAN server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:19:55.533089948Z 2026-12-11T13:19:55.533Z [INFO]  agent.server.autopilot: reconciliation now disabled
+consul-1  | 2026-12-11T13:19:55.533466505Z 2026-12-11T13:19:55.533Z [INFO]  agent.server.cert-manager: initialized server certificate management
+consul-1  | 2026-12-11T13:19:55.534136527Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/album
+consul-1  | 2026-12-11T13:19:55.534143062Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/exportedservices
+consul-1  | 2026-12-11T13:19:55.534144548Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/partitionexportedservices
+consul-1  | 2026-12-11T13:19:55.534145688Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/internal/v1/tombstone
+consul-1  | 2026-12-11T13:19:55.534146759Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/album
+consul-1  | 2026-12-11T13:19:55.534147753Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/concept
+consul-1  | 2026-12-11T13:19:55.534148719Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/festival
+consul-1  | 2026-12-11T13:19:55.534149733Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/namespaceexportedservices
+consul-1  | 2026-12-11T13:19:55.534150771Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/computedexportedservices
+consul-1  | 2026-12-11T13:19:55.534151805Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/executive
+consul-1  | 2026-12-11T13:19:55.534152799Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/recordlabel
+consul-1  | 2026-12-11T13:19:55.534223587Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/artist
+consul-1  | 2026-12-11T13:19:55.534228198Z 2026-12-11T13:19:55.534Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/artist
+consul-1  | 2026-12-11T13:19:55.534229563Z 2026-12-11T13:19:55.534Z [INFO]  agent: Starting server: address=[::]:8500 network=tcp protocol=http
+consul-1  | 2026-12-11T13:19:55.534324887Z 2026-12-11T13:19:55.534Z [INFO]  agent: Retry join is supported for the following discovery methods: cluster=LAN discovery_methods="aliyun aws azure digitalocean gce k8s linode mdns os packet scaleway softlayer tencentcloud triton vsphere"
+consul-1  | 2026-12-11T13:19:55.534330107Z 2026-12-11T13:19:55.534Z [INFO]  agent: Joining cluster...: cluster=LAN
+consul-1  | 2026-12-11T13:19:55.534331534Z 2026-12-11T13:19:55.534Z [INFO]  agent: (LAN) joining: lan_addresses=["10.22.146.66", "10.22.146.76", "10.22.146.77"]
+consul-1  | 2026-12-11T13:19:55.534340084Z 2026-12-11T13:19:55.534Z [INFO]  agent: started state syncer
+consul-1  | 2026-12-11T13:19:55.534344930Z 2026-12-11T13:19:55.534Z [INFO]  agent: Consul agent running!
+consul-1  | 2026-12-11T13:19:55.535705266Z 2026-12-11T13:19:55.535Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T13:19:55.535715564Z 2026-12-11T13:19:55.535Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n1 10.22.146.66
+consul-1  | 2026-12-11T13:19:55.535721831Z 2026-12-11T13:19:55.535Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n4 10.22.146.78
+consul-1  | 2026-12-11T13:19:55.535745329Z 2026-12-11T13:19:55.535Z [INFO]  agent.server: Adding LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:19:55.536794823Z 2026-12-11T13:19:55.536Z [INFO]  agent.server: Found expected number of peers, attempting bootstrap: peers="10.22.146.77:8300,10.22.146.66:8300,10.22.146.76:8300"
+consul-1  | 2026-12-11T13:19:55.536900769Z 2026-12-11T13:19:55.536Z [INFO]  agent: (LAN) joined: number_of_nodes=3
+consul-1  | 2026-12-11T13:19:55.536905877Z 2026-12-11T13:19:55.536Z [INFO]  agent: Join cluster completed. Synced with initial agents: cluster=LAN num_agents=3
+consul-1  | 2026-12-11T13:19:55.546174065Z 2026-12-11T13:19:55.546Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:19:55.558408561Z 2026-12-11T13:19:55.546Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n1.tarantino 10.22.146.66
+consul-1  | 2026-12-11T13:19:55.558415383Z 2026-12-11T13:19:55.546Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:19:55.558416919Z 2026-12-11T13:19:55.546Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n1.tarantino area=wan
+consul-1  | 2026-12-11T13:19:55.568226769Z 2026-12-11T13:19:55.568Z [INFO]  agent.server: Adding LAN server: server="n1 (Addr: tcp/10.22.146.66:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:20:01.471184294Z 2026-12-11T13:20:01.470Z [WARN]  agent.server.raft: heartbeat timeout reached, starting election: last-leader-addr= last-leader-id=
+consul-1  | 2026-12-11T13:20:01.471205602Z 2026-12-11T13:20:01.471Z [INFO]  agent.server.raft: entering candidate state: node="Node at 10.22.146.76:8300 [Candidate]" term=2
+consul-1  | 2026-12-11T13:20:01.472013832Z 2026-12-11T13:20:01.471Z [INFO]  agent.server.raft: pre-vote successful, starting election: term=2 tally=2 refused=0 votesNeeded=2
+consul-1  | 2026-12-11T13:20:01.498598196Z 2026-12-11T13:20:01.498Z [INFO]  agent.server.raft: election won: term=2 tally=2
+consul-1  | 2026-12-11T13:20:01.498611397Z 2026-12-11T13:20:01.498Z [INFO]  agent.server.raft: entering leader state: leader="Node at 10.22.146.76:8300 [Leader]"
+consul-1  | 2026-12-11T13:20:01.498613023Z 2026-12-11T13:20:01.498Z [INFO]  agent.server.raft: added peer, starting replication: peer=85d98971-0fe7-7907-dc33-12a4c9aa529c
+consul-1  | 2026-12-11T13:20:01.498614182Z 2026-12-11T13:20:01.498Z [INFO]  agent.server.raft: added peer, starting replication: peer=4a2e3f0c-f66a-500c-260a-bafc14d0a366
+consul-1  | 2026-12-11T13:20:01.498615410Z 2026-12-11T13:20:01.498Z [INFO]  agent.server: cluster leadership acquired
+consul-1  | 2026-12-11T13:20:01.498627445Z 2026-12-11T13:20:01.498Z [INFO]  agent.server: New leader elected: payload=n2
+consul-1  | 2026-12-11T13:20:01.499023591Z 2026-12-11T13:20:01.498Z [INFO]  agent.server.raft: pipelining replication: peer="{Voter 4a2e3f0c-f66a-500c-260a-bafc14d0a366 10.22.146.66:8300}"
+consul-1  | 2026-12-11T13:20:01.518916338Z 2026-12-11T13:20:01.501Z [INFO]  agent.server.raft: pipelining replication: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}"
+consul-1  | 2026-12-11T13:20:01.570367956Z 2026-12-11T13:20:01.570Z [INFO]  agent.server.autopilot: reconciliation now enabled
+consul-1  | 2026-12-11T13:20:01.570381921Z 2026-12-11T13:20:01.570Z [INFO]  agent.leader: started routine: routine="federation state anti-entropy"
+consul-1  | 2026-12-11T13:20:01.570391103Z 2026-12-11T13:20:01.570Z [INFO]  agent.leader: started routine: routine="federation state pruning"
+consul-1  | 2026-12-11T13:20:01.570392608Z 2026-12-11T13:20:01.570Z [INFO]  agent.leader: started routine: routine="streaming peering resources"
+consul-1  | 2026-12-11T13:20:01.570393662Z 2026-12-11T13:20:01.570Z [INFO]  agent.leader: started routine: routine="metrics for streaming peering resources"
+consul-1  | 2026-12-11T13:20:01.570394738Z 2026-12-11T13:20:01.570Z [INFO]  agent.leader: started routine: routine="peering deferred deletion"
+consul-1  | 2026-12-11T13:20:01.588084022Z 2026-12-11T13:20:01.587Z [INFO]  connect.ca: updated root certificates from primary datacenter
+consul-1  | 2026-12-11T13:20:01.588093301Z 2026-12-11T13:20:01.587Z [INFO]  connect.ca: initialized primary datacenter CA with provider: provider=consul
+consul-1  | 2026-12-11T13:20:01.588094815Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="intermediate cert renew watch"
+consul-1  | 2026-12-11T13:20:01.588096051Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="CA root pruning"
+consul-1  | 2026-12-11T13:20:01.588097341Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="CA root expiration metric"
+consul-1  | 2026-12-11T13:20:01.588098440Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="CA signing expiration metric"
+consul-1  | 2026-12-11T13:20:01.588099489Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T13:20:01.588100542Z 2026-12-11T13:20:01.588Z [INFO]  agent.leader: started routine: routine="config entry controllers"
+consul-1  | 2026-12-11T13:20:01.591764460Z 2026-12-11T13:20:01.591Z [INFO]  agent.leader: started routine: routine="raft log verifier"
+consul-1  | 2026-12-11T13:20:01.591771699Z 2026-12-11T13:20:01.591Z [INFO]  agent.server: member joined, marking health alive: member=n1 partition=default
+consul-1  | 2026-12-11T13:20:01.595353234Z 2026-12-11T13:20:01.595Z [INFO]  agent.server: member joined, marking health alive: member=n4 partition=default
+consul-1  | 2026-12-11T13:20:01.596392962Z 2026-12-11T13:20:01.596Z [INFO]  agent.leader: stopping routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T13:20:01.596399904Z 2026-12-11T13:20:01.596Z [INFO]  agent.leader: stopped routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T13:20:01.598841402Z 2026-12-11T13:20:01.598Z [INFO]  agent.server: member joined, marking health alive: member=n2 partition=default
+consul-1  | 2026-12-11T13:20:01.602476491Z 2026-12-11T13:20:01.602Z [INFO]  agent.server: member joined, marking health alive: member=n3 partition=default
+consul-1  | 2026-12-11T13:20:02.025380886Z 2026-12-11T13:20:02.025Z [INFO]  agent.server: federation state anti-entropy synced
+consul-1  | 2026-12-11T13:20:04.703538111Z 2026-12-11T13:20:04.703Z [INFO]  agent: Synced node info
+consul-1  | 2026-12-11T13:20:12.907305839Z 2026-12-11T13:20:12.907Z [INFO]  agent: Synced service: service=n2-w1
+consul-1  | 2026-12-11T13:20:12.925888156Z 2026-12-11T13:20:12.925Z [INFO]  agent: Synced service: service=n2-w1-query
+consul-1  | 2026-12-11T13:20:13.561054967Z 2026-12-11T13:20:13.560Z [INFO]  agent: Synced check: check=service:n2-w1-query
+consul-1  | 2026-12-11T13:20:13.843398415Z 2026-12-11T13:20:13.843Z [INFO]  agent: Synced check: check=service:n2-w1
+consul-1  | 2026-12-11T13:20:18.921785583Z 2026-12-11T13:20:18.921Z [INFO]  agent: Synced service: service=control-n2
+consul-1  | 2026-12-11T13:20:20.703548627Z 2026-12-11T13:20:20.703Z [INFO]  agent: Synced check: check=service:control-n2
+consul-1  | 2026-12-11T13:21:01.603632917Z 2026-12-11T13:21:01.603Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="403.474µs" leaderChecksum=9a82e981347ffe91 rangeEnd=57 rangeStart=1 readChecksum=9a82e981347ffe91
+consul-1  | 2026-12-11T13:22:01.594548785Z 2026-12-11T13:22:01.594Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="71.476µs" leaderChecksum=5b919451417393a1 rangeEnd=64 rangeStart=57 readChecksum=5b919451417393a1
+consul-1  | 2026-12-11T13:23:01.594358649Z 2026-12-11T13:23:01.594Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="79.77µs" leaderChecksum=9710c5446740d94 rangeEnd=72 rangeStart=64 readChecksum=9710c5446740d94
+consul-1  | 2026-12-11T13:23:12.720720259Z 2026-12-11T13:23:12.720Z [INFO]  agent.server.raft: aborting pipeline replication: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}"
+consul-1  | 2026-12-11T13:23:12.791478284Z 2026-12-11T13:23:12.791Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error=EOF
+consul-1  | 2026-12-11T13:23:12.857155404Z 2026-12-11T13:23:12.856Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:12.950576786Z 2026-12-11T13:23:12.950Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.029351365Z 2026-12-11T13:23:13.029Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.134964933Z 2026-12-11T13:23:13.134Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.246621129Z 2026-12-11T13:23:13.246Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=10ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.281209333Z 2026-12-11T13:23:13.281Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.493202350Z 2026-12-11T13:23:13.493Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:13.534280967Z 2026-12-11T13:23:13.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error making call: stream closed"
+consul-1  | 2026-12-11T13:23:13.871494668Z 2026-12-11T13:23:13.871Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:14.206307559Z 2026-12-11T13:23:14.206Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=10ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:14.534927389Z 2026-12-11T13:23:14.533Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:23:14.534993228Z 2026-12-11T13:23:14.534Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:14.599730396Z 2026-12-11T13:23:14.599Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:14.737425046Z 2026-12-11T13:23:14.737Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=10ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:15.221201076Z 2026-12-11T13:23:15.221Z [WARN]  agent.server.raft: failed to contact: server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c time=2.500416339s
+consul-1  | 2026-12-11T13:23:15.376364466Z 2026-12-11T13:23:15.376Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=20ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:15.534998742Z 2026-12-11T13:23:15.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:15.946002958Z 2026-12-11T13:23:15.945Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:16.383815700Z 2026-12-11T13:23:16.383Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=40ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:16.534929923Z 2026-12-11T13:23:16.534Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:17.043106553Z 2026-12-11T13:23:17.042Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=80ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:17.533759691Z 2026-12-11T13:23:17.533Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:23:17.534053683Z 2026-12-11T13:23:17.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:17.700311800Z 2026-12-11T13:23:17.700Z [WARN]  agent.server.raft: failed to contact: server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c time=4.979500393s
+consul-1  | 2026-12-11T13:23:18.027323082Z 2026-12-11T13:23:18.027Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=160ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:18.534540210Z 2026-12-11T13:23:18.534Z [INFO]  agent.server.memberlist.lan: memberlist: Marking n3 as failed, suspect timeout reached (2 peer confirmations)
+consul-1  | 2026-12-11T13:23:18.534566036Z 2026-12-11T13:23:18.534Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:18.534568075Z 2026-12-11T13:23:18.534Z [INFO]  agent.server.serf.lan: serf: EventMemberFailed: n3 10.22.146.77
+consul-1  | 2026-12-11T13:23:18.534597936Z 2026-12-11T13:23:18.534Z [INFO]  agent.server: Removing LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:23:18.534707499Z 2026-12-11T13:23:18.534Z [INFO]  agent.server: member failed, marking health critical: member=n3 partition=default
+consul-1  | 2026-12-11T13:23:18.556403861Z 2026-12-11T13:23:18.556Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:18.556573610Z 2026-12-11T13:23:18.556Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:18.823399261Z 2026-12-11T13:23:18.823Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:18.823593366Z 2026-12-11T13:23:18.823Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=320ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:19.144244706Z 2026-12-11T13:23:19.144Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:19.144431520Z 2026-12-11T13:23:19.144Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=640ms error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:19.534357776Z 2026-12-11T13:23:19.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:20.143647498Z 2026-12-11T13:23:20.143Z [WARN]  agent.server.raft: failed to contact: server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c time=7.422926148s
+consul-1  | 2026-12-11T13:23:20.468550569Z 2026-12-11T13:23:20.468Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:20.468814575Z 2026-12-11T13:23:20.468Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=1.28s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:20.533730548Z 2026-12-11T13:23:20.533Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:23:20.533755434Z 2026-12-11T13:23:20.533Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:23:20.534200273Z 2026-12-11T13:23:20.534Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:21.534266167Z 2026-12-11T13:23:21.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:22.533932372Z 2026-12-11T13:23:22.533Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:22.541108282Z 2026-12-11T13:23:22.540Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:22.541370600Z 2026-12-11T13:23:22.541Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:23.534302522Z 2026-12-11T13:23:23.534Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:23.736217981Z 2026-12-11T13:23:23.736Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:23.736497639Z 2026-12-11T13:23:23.736Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:24.534610099Z 2026-12-11T13:23:24.534Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:25.533843673Z 2026-12-11T13:23:25.533Z [INFO]  agent.server.autopilot: Attempting removal of failed server node: id=85d98971-0fe7-7907-dc33-12a4c9aa529c name=n3 address=10.22.146.77:8300
+consul-1  | 2026-12-11T13:23:25.533861489Z 2026-12-11T13:23:25.533Z [INFO]  agent.server.serf.lan: serf: EventMemberLeave (forced): n3 10.22.146.77
+consul-1  | 2026-12-11T13:23:25.533863045Z 2026-12-11T13:23:25.533Z [INFO]  agent.server: Removing LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:23:25.533986496Z 2026-12-11T13:23:25.533Z [INFO]  agent.server.raft: updating configuration: command=RemoveServer server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c server-addr= servers="[{Suffrage:Voter ID:4a2e3f0c-f66a-500c-260a-bafc14d0a366 Address:10.22.146.66:8300} {Suffrage:Voter ID:c98628b2-b780-2187-c4dd-fec4f1807d69 Address:10.22.146.76:8300}]"
+consul-1  | 2026-12-11T13:23:25.534025485Z 2026-12-11T13:23:25.533Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:25.535191362Z 2026-12-11T13:23:25.535Z [INFO]  agent.server.raft: removed peer, stopping replication: peer=85d98971-0fe7-7907-dc33-12a4c9aa529c last-index=76
+consul-1  | 2026-12-11T13:23:25.537979710Z 2026-12-11T13:23:25.537Z [INFO]  agent.server.autopilot: removed server: id=85d98971-0fe7-7907-dc33-12a4c9aa529c
+consul-1  | 2026-12-11T13:23:25.537988585Z 2026-12-11T13:23:25.537Z [INFO]  agent.server: deregistering member: member=n3 partition=default reason=left
+consul-1  | 2026-12-11T13:23:25.586611308Z 2026-12-11T13:23:25.586Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:25.586918235Z 2026-12-11T13:23:25.586Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:26.533773269Z 2026-12-11T13:23:26.533Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:23:28.865570038Z 2026-12-11T13:23:28.865Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:28.865853439Z 2026-12-11T13:23:28.865Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:30.533850503Z 2026-12-11T13:23:30.533Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:23:31.877838955Z 2026-12-11T13:23:31.877Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:31.878019048Z 2026-12-11T13:23:31.877Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:33.977440675Z 2026-12-11T13:23:33.977Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:33.977689316Z 2026-12-11T13:23:33.977Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:35.070177260Z 2026-12-11T13:23:35.070Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:35.070430995Z 2026-12-11T13:23:35.070Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:38.187941390Z 2026-12-11T13:23:38.187Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:38.188174865Z 2026-12-11T13:23:38.188Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:41.468197020Z 2026-12-11T13:23:41.468Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:41.468509474Z 2026-12-11T13:23:41.468Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:44.218282300Z 2026-12-11T13:23:44.218Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:44.218581257Z 2026-12-11T13:23:44.218Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:44.491168173Z 2026-12-11T13:23:44.491Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:44.491502540Z 2026-12-11T13:23:44.491Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:45.533758206Z 2026-12-11T13:23:45.533Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:23:47.985971207Z 2026-12-11T13:23:47.985Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:47.986227846Z 2026-12-11T13:23:47.986Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:50.256940140Z 2026-12-11T13:23:50.256Z [INFO]  agent.server.memberlist.wan: memberlist: Marking n3.tarantino as failed, suspect timeout reached (0 peer confirmations)
+consul-1  | 2026-12-11T13:23:50.256949741Z 2026-12-11T13:23:50.256Z [INFO]  agent.server.serf.wan: serf: EventMemberLeave: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:23:50.256955411Z 2026-12-11T13:23:50.256Z [INFO]  agent.server: Handled event for server in area: event=member-leave server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:23:51.287289186Z 2026-12-11T13:23:51.287Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:51.287609012Z 2026-12-11T13:23:51.287Z [ERROR] agent.server.raft: failed to heartbeat to: peer=10.22.146.77:8300 backoff time=2.5s error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:23:54.459235431Z 2026-12-11T13:23:54.459Z [WARN]  agent.server.raft: unable to get address for server, using fallback address: id=85d98971-0fe7-7907-dc33-12a4c9aa529c fallback=10.22.146.77:8300 error="Could not find address for server id 85d98971-0fe7-7907-dc33-12a4c9aa529c"
+consul-1  | 2026-12-11T13:23:54.459411974Z 2026-12-11T13:23:54.459Z [ERROR] agent.server.raft: failed to appendEntries to: peer="{Voter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" error="dial tcp 10.22.146.76:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:24:01.597450966Z 2026-12-11T13:24:01.597Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="90.048µs" leaderChecksum=4770056496807ea5 rangeEnd=85 rangeStart=72 readChecksum=4770056496807ea5
+consul-1  | 2026-12-11T13:24:33.065600777Z 2026-12-11T13:24:33.065Z [INFO]  agent: Synced check: check=service:n2-w1-query
+consul-1  | 2026-12-11T13:25:01.598825667Z 2026-12-11T13:25:01.598Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="107.334µs" leaderChecksum=feada4b7af615c05 rangeEnd=95 rangeStart=85 readChecksum=feada4b7af615c05
+consul-1  | 2026-12-11T13:25:14.188878531Z 2026-12-11T13:25:14.188Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:25:14.188892472Z 2026-12-11T13:25:14.188Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:25:14.191065979Z 2026-12-11T13:25:14.190Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T13:25:14.191135818Z 2026-12-11T13:25:14.191Z [INFO]  agent.server: Adding LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:25:14.191194094Z 2026-12-11T13:25:14.191Z [INFO]  agent.server.raft: updating configuration: command=AddNonvoter server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c server-addr=10.22.146.77:8300 servers="[{Suffrage:Voter ID:4a2e3f0c-f66a-500c-260a-bafc14d0a366 Address:10.22.146.66:8300} {Suffrage:Voter ID:c98628b2-b780-2187-c4dd-fec4f1807d69 Address:10.22.146.76:8300} {Suffrage:Nonvoter ID:85d98971-0fe7-7907-dc33-12a4c9aa529c Address:10.22.146.77:8300}]"
+consul-1  | 2026-12-11T13:25:14.198734897Z 2026-12-11T13:25:14.198Z [INFO]  agent.server.raft: added peer, starting replication: peer=85d98971-0fe7-7907-dc33-12a4c9aa529c
+consul-1  | 2026-12-11T13:25:14.199332729Z 2026-12-11T13:25:14.199Z [WARN]  agent.server.raft: appendEntries rejected, sending older logs: peer="{Nonvoter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}" next=75
+consul-1  | 2026-12-11T13:25:14.205604942Z 2026-12-11T13:25:14.205Z [INFO]  agent.server: member joined, marking health alive: member=n3 partition=default
+consul-1  | 2026-12-11T13:25:14.206814433Z 2026-12-11T13:25:14.206Z [INFO]  agent.server.raft: pipelining replication: peer="{Nonvoter 85d98971-0fe7-7907-dc33-12a4c9aa529c 10.22.146.77:8300}"
+consul-1  | 2026-12-11T13:25:35.533728600Z 2026-12-11T13:25:35.533Z [INFO]  agent.server.autopilot: Promoting server: id=85d98971-0fe7-7907-dc33-12a4c9aa529c address=10.22.146.77:8300 name=n3
+consul-1  | 2026-12-11T13:25:35.533768089Z 2026-12-11T13:25:35.533Z [INFO]  agent.server.raft: updating configuration: command=AddVoter server-id=85d98971-0fe7-7907-dc33-12a4c9aa529c server-addr=10.22.146.77:8300 servers="[{Suffrage:Voter ID:4a2e3f0c-f66a-500c-260a-bafc14d0a366 Address:10.22.146.66:8300} {Suffrage:Voter ID:c98628b2-b780-2187-c4dd-fec4f1807d69 Address:10.22.146.76:8300} {Suffrage:Voter ID:85d98971-0fe7-7907-dc33-12a4c9aa529c Address:10.22.146.77:8300}]"

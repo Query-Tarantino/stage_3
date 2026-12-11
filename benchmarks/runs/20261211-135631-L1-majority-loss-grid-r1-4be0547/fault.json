@@ -1,0 +1,11 @@
+{
+  "scenario" : "L1-majority-loss",
+  "design" : "grid",
+  "configuration" : "W4",
+  "stopped_nodes" : [ "n2", "n3" ],
+  "failure_kind" : "stop",
+  "within_tolerance" : false,
+  "failed_at" : "2026-12-11T13:59:42.970139091Z",
+  "restored_at" : "2026-12-11T14:01:44.424305205Z",
+  "recovered_at" : "2026-12-11T14:02:56.128849401Z"
+}
