@@ -49,6 +49,11 @@ final class ScriptedGroup implements GroupDeployment {
     }
 
     @Override
+    public Optional<String> nodeAddress(String seat) {
+        return Optional.of("10.0.0." + seat.substring(1));
+    }
+
+    @Override
     public List<String> loadGateways() {
         return List.of("http://n1:80", "http://n2:80");
     }

@@ -87,6 +87,11 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
         return group().nodes().stream().limit(LOAD_GATEWAYS).map(Member::address).map(this::publicUrl).toList();
     }
 
+    @Override
+    public Optional<String> nodeAddress(String seat) {
+        return group().nodes().stream().filter(node -> node.seat().id().equals(seat)).map(Member::address).findFirst();
+    }
+
     private String publicUrl(String address) {
         return "http://" + address + ":" + EnvFiles.read(cluster.resolve("resources.env")).getOrDefault("TARANTINO_PUBLIC_PORT", DEFAULT_PUBLIC_PORT);
     }

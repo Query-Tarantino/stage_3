@@ -98,6 +98,11 @@ class ToolOperationTest {
         }
 
         @Override
+        public Optional<String> nodeAddress(String seat) {
+            throw new AssertionError("No node address here");
+        }
+
+        @Override
         public List<String> loadGateways() {
             throw new AssertionError("No search phase here");
         }

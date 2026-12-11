@@ -21,6 +21,9 @@ public interface GroupDeployment {
     /** The environment of the last deployment, or of the group's design at {@code W4} before any, as the scripts read {@code deployment.env}. */
     Map<String, String> environment();
 
+    /** The LAN address of the computer in that node seat, empty when no computer has it. */
+    Optional<String> nodeAddress(String seat);
+
     /** The public URLs of the gateways of {@code n1} and {@code n2}, which the search phases load (SPEC §9). */
     List<String> loadGateways();
 
