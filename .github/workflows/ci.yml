@@ -107,6 +107,7 @@ jobs:
         uses: ./.github/actions/mirror
         with:
           candidates: workload/sample_ids.txt
+          books: 20
 
       - name: Start the stack
         run: docker compose up -d --build --wait --wait-timeout 300 --scale worker=3
