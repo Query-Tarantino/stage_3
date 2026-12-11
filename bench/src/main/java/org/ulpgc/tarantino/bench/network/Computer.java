@@ -3,7 +3,7 @@ package org.ulpgc.tarantino.bench.network;
 import java.io.IOException;
 
 /** One computer of a session as an end of a link measure (SPEC §9): it serves one client, or measures one link. */
-interface Computer {
+public interface Computer {
 
     String name();
 
