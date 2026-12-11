@@ -1,5 +1,8 @@
 package org.ulpgc.tarantino.frontend;
 
+import org.ulpgc.tarantino.devops.builds.adapters.HttpBookSource;
+import org.ulpgc.tarantino.devops.builds.adapters.operations.FillCacheOperation;
+import org.ulpgc.tarantino.devops.builds.commands.FillCache;
 import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.DistributionRoot;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
@@ -182,6 +185,7 @@ public final class DesktopFactory {
         InProcessBench tools = new InProcessBench(labNodes);
         BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new FillCacheOperation(new FillCache(new HttpBookSource(HttpBookSource.MIRROR), distribution.resolve("benchmarks")), distribution),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
