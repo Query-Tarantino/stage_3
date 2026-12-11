@@ -40,12 +40,14 @@ public final class DesktopMain {
     private static final Duration COMMAND_LINE_POLL = Duration.ofMillis(500);
     private static final int OK = 200;
     private static final String RETRY_EVERY_METHOD = "jdk.httpclient.enableAllMethodRetry";
+    private static final String NO_RETRY_ON_CONNECT = "jdk.httpclient.disableRetryConnect";
 
     private DesktopMain() {
     }
 
     public static void main(String[] args) throws Exception {
         resendEveryMethodOnAClosedConnection();
+        countARefusedConnectionAsTheLoadsOwnError();
         DesktopFactory factory = new DesktopFactory(DesktopSettings.read(DesktopHome.current(), System.getenv()));
         List<String> arguments = List.of(args);
         URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
@@ -71,6 +73,15 @@ public final class DesktopMain {
      */
     private static void resendEveryMethodOnAClosedConnection() {
         System.setProperty(RETRY_EVERY_METHOD, Boolean.TRUE.toString());
+    }
+
+    /**
+     * The {@code bench fault-load} this JVM runs in process needs what its own entry sets: a refused connection is an
+     * error of the open-loop load, not retried by the JDK (SPEC §8.4). The JDK reads it once, so it is set before any
+     * request; the peer and admin clients poll again on their own.
+     */
+    private static void countARefusedConnectionAsTheLoadsOwnError() {
+        System.setProperty(NO_RETRY_ON_CONNECT, Boolean.TRUE.toString());
     }
 
     static Javalin start(DesktopFactory factory) {
