@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - {os: windows, arch: x64, runner: windows-latest}
-          - {os: windows, arch: arm64, runner: windows-11-arm}
+          - {os: windows, arch: arm64, runner: windows-11-arm, java: microsoft}
           - {os: linux, arch: x64, runner: ubuntu-latest}
           - {os: linux, arch: arm64, runner: ubuntu-24.04-arm}
           - {os: macos, arch: x64, runner: macos-15-intel}
@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
-          distribution: temurin
+          distribution: ${{ matrix.java || 'temurin' }}
           java-version: "25"
           cache: maven
 
@@ -63,6 +63,7 @@ jobs:
       - name: Build the application image on Linux
         if: matrix.os == 'linux'
         run: |
+          # shellcheck disable=SC2016
           jpackage --type app-image --name query-tarantino --dest "$IMAGE" --input "$INPUT" \
             --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
             --java-options '-Dtarantino.distribution=$APPDIR' --add-modules "$MODULES" \
@@ -72,6 +73,7 @@ jobs:
       - name: Build the application image on macOS
         if: matrix.os == 'macos'
         run: |
+          # shellcheck disable=SC2016
           jpackage --type app-image --name "Query Tarantino" --dest "$IMAGE" --input "$INPUT" \
             --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
             --java-options '-Dtarantino.distribution=$APPDIR' --add-modules "$MODULES" \
@@ -82,6 +84,7 @@ jobs:
         if: matrix.os == 'windows'
         run: |
           printf 'win-console=true\n' > target/query-tarantino.properties
+          # shellcheck disable=SC2016
           jpackage --type app-image --name "Query Tarantino" --dest "$IMAGE" --input "$INPUT" \
             --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
             --java-options '-Dtarantino.distribution=$APPDIR' --java-options '-Djavax.net.ssl.trustStoreType=Windows-ROOT' \
