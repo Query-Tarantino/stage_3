@@ -36,7 +36,7 @@ class CampaignTest {
 
     @Test
     void runsEveryStepOfTheBlockAndWritesItsRunsIntoRunsTxt() throws Exception {
-        int exit = campaign(CLEAN, Optional.of("20261211-090000-lab-network-3f2a9c1")).run(selection("--only", "faults", "--design", "local"), List.of(), output);
+        int exit = campaign(CLEAN, new RememberedSession("20261211-090000", "20261211-090000-lab-network-3f2a9c1")).run(selection("--only", "faults", "--design", "local"), List.of(), output);
 
         assertEquals(0, exit);
         List<String> runsTxt = Files.readAllLines(root.resolve("benchmarks/runs").resolve(ScriptedRuns.RUN_ID).resolve("runs.txt"));
@@ -51,7 +51,7 @@ class CampaignTest {
     void refusesWithoutRunningAnythingAndSaysWhyOnADryRunToo() throws Exception {
         Map<String, String> overriding = Map.of("TARANTINO_REPETITIONS", "3", "TARANTINO_INDEX_DESIGN", "grid");
 
-        int exit = campaign(overriding, Optional.empty()).run(selection("--dry-run", "--only", "behaviour"), List.of(), output);
+        int exit = campaign(overriding, new RememberedSession()).run(selection("--dry-run", "--only", "behaviour"), List.of(), output);
 
         assertEquals(1, exit);
         assertTrue(output.lines.contains("integration-test.index-freshness local"), output.lines.toString());
@@ -63,13 +63,13 @@ class CampaignTest {
 
     @Test
     void refusesARepetitionCountThatIsNotOfficial() throws Exception {
-        assertEquals(2, campaign(Map.of("TARANTINO_REPETITIONS", "4"), Optional.empty()).run(selection("--dry-run"), List.of(), output));
+        assertEquals(2, campaign(Map.of("TARANTINO_REPETITIONS", "4"), new RememberedSession()).run(selection("--dry-run"), List.of(), output));
         assertEquals("TARANTINO_REPETITIONS must be one of 3 5 (SPEC 9), not 4", output.lines.getLast());
     }
 
-    private Campaign campaign(Map<String, String> environment, Optional<String> labNetwork) {
+    private Campaign campaign(Map<String, String> environment, RememberedSession session) {
         return new Campaign(name -> Optional.of(new FaultOperation(name)), new ScriptedTools(steps, Set.of(), root), new ScriptedRuns(steps), new SameCommit(),
-                () -> labNetwork, new ScriptedGroup(steps, 0), new NoImageMissing(), root, environment);
+                session, new ScriptedGroup(steps, 0), new NoImageMissing(), root, environment);
     }
 
     private static CampaignSelection selection(String... flags) {
