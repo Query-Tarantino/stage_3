@@ -1471,8 +1471,8 @@ The cluster is also operated from a downloadable application, so that a lab comp
 
 | Artifact | Content |
 | --- | --- |
-| `tarantino-desktop-<version>-<os>-<arch>.<ext>` | Portable `jpackage` application image for Windows, Linux and macOS, each on x64 and arm64; its own Java 25 runtime, `front-end` jar, the Compose files and configuration the Java service needs from `cluster/`, `workload/` and `distribution.json`. Host-side shell helpers are not packaged; `cluster/consul/start-consul.sh` stays because Consul runs it inside its container |
-| `tarantino-desktop-<version>-<os>-<arch>.<native-ext>` | Native `jpackage` installer: macOS `.pkg`, Linux `.deb`, Windows x64 `.msi`. Windows arm64 uses its portable application image |
+| `tarantino-desktop-<version>-<os>-<arch>.<ext>` | Portable `jpackage` application image for Windows x64, Linux x64 and arm64, and macOS x64 and arm64; its own Java 25 runtime, `front-end` jar, the Compose files and configuration the Java service needs from `cluster/`, `workload/` and `distribution.json`. Host-side shell helpers are not packaged; `cluster/consul/start-consul.sh` stays because Consul runs it inside its container |
+| `tarantino-desktop-<version>-<os>-<arch>.<native-ext>` | Native `jpackage` installer: macOS `.pkg`, Linux `.deb`, Windows x64 `.msi` |
 | `SHA256SUMS` | The SHA-256 of every archive and native installer of the release |
 
 - `.github/workflows/desktop.yml` builds one artifact per system and architecture on a runner of that system, on every push to `dev` and `main` and on every pull request that touches `devops/`, `services/front-end/` or the workflow. On `dev` and `main` it publishes them, with `SHA256SUMS`, in the GitHub release `desktop-<short commit>`, a prerelease; on a pull request it keeps them as workflow artifacts only.

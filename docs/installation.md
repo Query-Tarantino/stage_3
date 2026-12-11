@@ -1,6 +1,6 @@
 # Install the desktop application
 
-The GitHub release contains a `jpackage` application image for Windows, Linux and macOS on x64 and arm64. It also contains native `.msi` (Windows x64), `.deb` (Linux) and `.pkg` (macOS) installers. Windows arm64 uses its application image. Every artifact includes the Java 25 runtime, web service, cluster files and workload files; launching it needs no Maven, Java, Git, Bash, WSL or terminal.
+The GitHub release contains a `jpackage` application image for Windows x64, Linux x64 and arm64, and macOS x64 and arm64. It also contains native `.msi` (Windows x64), `.deb` (Linux) and `.pkg` (macOS) installers. Every artifact includes the Java 25 runtime, web service, cluster files and workload files; launching it needs no Maven, Java, Git, Bash, WSL or terminal.
 
 ## Download and open
 

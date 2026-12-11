@@ -8,7 +8,7 @@ The Maven reactor is verified with Java 25 using:
 mvn clean verify
 ```
 
-The desktop workflow builds a separate `jpackage` app image for Windows x64/arm64, Linux x64/arm64 and macOS x64/arm64, plus a native `.msi` for Windows x64, `.deb` for Linux and `.pkg` for macOS. The workflow smoke-launches each app image and publishes checksums for both artifact types. The native installers are not installed during the workflow.
+The desktop workflow builds a separate `jpackage` app image for Windows x64, Linux x64/arm64 and macOS x64/arm64, plus a native `.msi` for Windows x64, `.deb` for Linux and `.pkg` for macOS. The workflow smoke-launches each app image and publishes checksums for both artifact types. The native installers are not installed during the workflow.
 
 The gateway integration test runs nginx, Consul and a backend in Docker. It creates containers and copies configuration into them with `docker cp`, so it does not depend on host bind-mount paths being shared with Docker Desktop or Colima.
 
@@ -32,6 +32,6 @@ The local verification does not prove behavior across two physical five-PC clust
 - Race two PCs for one seat, restart a node, and confirm identity, seat and roles recover without duplicate enrollment.
 - Run independently selected benchmark packs on clusters A and B at the same time and confirm separate `run_id`s and output histories.
 - Exercise a node loss and restoration, check data integrity and query equivalence, and retain the generated recovery and fault-run artifacts.
-- Open the downloaded package on Windows x64/arm64, Linux x64/arm64 and macOS x64/arm64. Record the OS version, architecture, Docker version and whether OS security prompts or permissions interrupted setup.
+- Open the downloaded package on Windows x64, Linux x64/arm64 and macOS x64/arm64. Record the OS version, architecture, Docker version and whether OS security prompts or permissions interrupted setup.
 
 The six GitHub Actions jobs verify packaging and launch on their hosted runners; they do not substitute for the physical LAN, five-PC, simultaneous-cluster or node-failure checks above. The Windows and Linux user-interface journeys and all physical-cluster checks remain pending until run on those systems.
