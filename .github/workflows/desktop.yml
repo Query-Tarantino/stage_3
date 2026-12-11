@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - {os: windows, arch: x64, runner: windows-latest}
-          - {os: windows, arch: arm64, runner: windows-11-arm}
+          - {os: windows, arch: arm64, runner: windows-11-arm, java: microsoft}
           - {os: linux, arch: x64, runner: ubuntu-latest}
           - {os: linux, arch: arm64, runner: ubuntu-24.04-arm}
           - {os: macos, arch: x64, runner: macos-15-intel}
@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
-          distribution: temurin
+          distribution: ${{ matrix.java || 'temurin' }}
           java-version: "25"
           cache: maven
 
