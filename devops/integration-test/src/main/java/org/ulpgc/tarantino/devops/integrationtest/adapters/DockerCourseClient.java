@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.devops.integrationtest.ports.CourseClient;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -51,6 +52,14 @@ public final class DockerCourseClient implements CourseClient {
             docker("stop", "--time", String.valueOf(KILL_AFTER_SECONDS), CONTAINER);
             docker("rm", "--force", CONTAINER);
         }
+    }
+
+    @Override
+    public Optional<String> missingImage() {
+        String image = BENCH_IMAGE + commit.get();
+        boolean present = processes.run(List.of("docker", "image", "inspect", image), directory, CLEAN_UP_TIMEOUT, ignored -> {
+        }) == 0;
+        return present ? Optional.empty() : Optional.of(image);
     }
 
     private void docker(String... arguments) {

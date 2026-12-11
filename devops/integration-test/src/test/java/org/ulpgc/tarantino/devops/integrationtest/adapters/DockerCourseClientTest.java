@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +36,20 @@ class DockerCourseClientTest {
     @Test
     void givesTheClientsOwnFailure() {
         assertEquals(1, new DockerCourseClient(scripted(1), () -> "abc123", Path.of(".")).run(Path.of("load-test.jar"), "http://n1:80", lines::add));
+    }
+
+    @Test
+    void saysWhichBenchImageThisMachineLacks() {
+        assertEquals(Optional.of("querytarantino/tarantino-bench:abc123"), new DockerCourseClient(inspecting(1), () -> "abc123", Path.of(".")).missingImage());
+        assertEquals(Optional.empty(), new DockerCourseClient(inspecting(0), () -> "abc123", Path.of(".")).missingImage());
+        assertEquals("docker image inspect querytarantino/tarantino-bench:abc123", commands.getLast());
+    }
+
+    private ProcessRunner inspecting(int inspectExit) {
+        return (command, directory, environment, timeout, output) -> {
+            commands.add(String.join(" ", command));
+            return inspectExit;
+        };
     }
 
     private ProcessRunner scripted(int clientExit) {

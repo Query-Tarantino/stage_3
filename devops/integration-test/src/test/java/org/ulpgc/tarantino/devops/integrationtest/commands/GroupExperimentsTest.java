@@ -12,8 +12,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -70,20 +72,14 @@ class GroupExperimentsTest {
         Path jar = Files.writeString(root.resolve("load-test.jar"), "not the course client");
 
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> new CourseClientLoad(jar, (file, url, lines) -> 0, new ScriptedGroup(steps, 0), tools(Set.of()), root));
+                () -> new CourseClientLoad(jar, new MinuteLines(), new ScriptedGroup(steps, 0), tools(Set.of()), root));
 
         assertTrue(refused.getMessage().endsWith("is not the course client built from the professors' JDK9+ source (SHA-256 " + CourseClientLoad.CLIENT_JAR_SHA256 + ")"));
     }
 
     @Test
     void courseClientRunsTheClientAgainstN1KeepsItsOutputAndChecksTheDocumentsAfterCollecting() throws Exception {
-        CourseClient client = (jar, url, lines) -> {
-            steps.add("client " + url);
-            lines.accept("minute 1: 120 requests");
-            return 0;
-        };
-
-        int exit = runner().run(new CourseClientLoad(courseJar(), EMPTY_FILE_SHA256, client, new ScriptedGroup(steps, 0), tools(Set.of()), root), "local", List.of(), output);
+        int exit = runner().run(new CourseClientLoad(courseJar(), EMPTY_FILE_SHA256, new MinuteLines(), new ScriptedGroup(steps, 0), tools(Set.of()), root), "local", List.of(), output);
 
         assertEquals(0, exit);
         assertEquals(List.of("bench wait PUBLISHED 2 1800", "bench ready " + ScriptedGroup.OPERATIONAL_URL + " 1800", "client http://n1:80", "collect",
@@ -103,5 +99,20 @@ class GroupExperimentsTest {
 
     private SingleDeployment runner() {
         return new SingleDeployment(new ScriptedGroup(steps, 0), new ScriptedRuns(steps), root);
+    }
+
+    private final class MinuteLines implements CourseClient {
+
+        @Override
+        public int run(Path jar, String publicUrl, Consumer<String> lines) {
+            steps.add("client " + publicUrl);
+            lines.accept("minute 1: 120 requests");
+            return 0;
+        }
+
+        @Override
+        public Optional<String> missingImage() {
+            return Optional.empty();
+        }
     }
 }
