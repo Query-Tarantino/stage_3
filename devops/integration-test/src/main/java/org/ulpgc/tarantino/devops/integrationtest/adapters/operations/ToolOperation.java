@@ -60,11 +60,11 @@ public final class ToolOperation implements Operation {
             output.line("Usage: " + usage);
             return WRONG_USAGE;
         }
-        return tool.run(tools, arguments, group.environment());
+        return tool.run(tools, arguments, group.environment(), output);
     }
 
     @FunctionalInterface
     private interface Tool {
-        int run(BenchTools tools, List<String> arguments, Map<String, String> environment);
+        int run(BenchTools tools, List<String> arguments, Map<String, String> environment, OperationOutput output);
     }
 }

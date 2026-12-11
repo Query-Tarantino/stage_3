@@ -3,21 +3,23 @@ package org.ulpgc.tarantino.devops.integrationtest.adapters;
 import org.ulpgc.tarantino.bench.Bench;
 import org.ulpgc.tarantino.checks.Main;
 import org.ulpgc.tarantino.common.config.ToolEnvironment;
+import org.ulpgc.tarantino.devops.core.adapters.ToolConsole;
+import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.integrationtest.ports.BenchTools;
 
 import java.util.List;
 import java.util.Map;
 
-/** {@code bench} and {@code checks} from their jars on this JVM's class path, each call with its own environment (SPEC §14.2). */
+/** {@code bench} and {@code checks} from their jars on this JVM's class path, each call with its own environment and printing into its job's log (SPEC §14.2). */
 public final class InProcessBench implements BenchTools {
 
     @Override
-    public int bench(List<String> arguments, Map<String, String> environment) {
-        return ToolEnvironment.with(environment, () -> Bench.run(arguments));
+    public int bench(List<String> arguments, Map<String, String> environment, OperationOutput output) {
+        return ToolConsole.into(output, () -> ToolEnvironment.with(environment, () -> Bench.run(arguments)));
     }
 
     @Override
-    public int checks(List<String> arguments, Map<String, String> environment) {
-        return ToolEnvironment.with(environment, () -> Main.run(arguments, environment));
+    public int checks(List<String> arguments, Map<String, String> environment, OperationOutput output) {
+        return ToolConsole.into(output, () -> ToolEnvironment.with(environment, () -> Main.run(arguments, environment)));
     }
 }

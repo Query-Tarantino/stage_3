@@ -62,13 +62,13 @@ class ToolOperationTest {
     private final class RecordingTools implements BenchTools {
 
         @Override
-        public int bench(List<String> arguments, Map<String, String> environment) {
+        public int bench(List<String> arguments, Map<String, String> environment, OperationOutput output) {
             calls.add("bench " + arguments + " " + environment);
             return 0;
         }
 
         @Override
-        public int checks(List<String> arguments, Map<String, String> environment) {
+        public int checks(List<String> arguments, Map<String, String> environment, OperationOutput output) {
             calls.add("checks " + arguments + " " + environment);
             return 0;
         }

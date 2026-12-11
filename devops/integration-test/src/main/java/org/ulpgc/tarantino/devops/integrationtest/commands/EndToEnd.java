@@ -113,12 +113,12 @@ public final class EndToEnd {
 
         private boolean bench(String name, List<String> arguments) {
             log.line("=== " + name + " at " + clock.instant().truncatedTo(ChronoUnit.SECONDS));
-            return outcome(name, tools.bench(arguments, environment));
+            return outcome(name, tools.bench(arguments, environment, log));
         }
 
         private boolean checks(String name, List<String> arguments) {
             log.line("=== " + name + " at " + clock.instant().truncatedTo(ChronoUnit.SECONDS));
-            return outcome(name, tools.checks(arguments, environment));
+            return outcome(name, tools.checks(arguments, environment, log));
         }
 
         private boolean outcome(String name, int exit) {

@@ -146,12 +146,12 @@ class EndToEndTest {
         }
 
         @Override
-        public int bench(List<String> arguments, Map<String, String> environment) {
+        public int bench(List<String> arguments, Map<String, String> environment, OperationOutput output) {
             return step("bench", arguments);
         }
 
         @Override
-        public int checks(List<String> arguments, Map<String, String> environment) {
+        public int checks(List<String> arguments, Map<String, String> environment, OperationOutput output) {
             return step("checks", arguments);
         }
 

@@ -48,7 +48,7 @@ public final class RecoveryDelay {
         HYPOTHESES.forEach(log::line);
         List<String> arguments = new ArrayList<>(List.of("recovery-delay", runDirectory.toString()));
         recoveryRuns.stream().map(root::resolve).map(Path::toString).forEach(arguments::add);
-        int exit = bench.bench(arguments, environment);
+        int exit = bench.bench(arguments, environment, log);
         records.close(runDirectory, environment);
         log.line("Results in " + root.relativize(runDirectory));
         log.keepIn(runDirectory.resolve("log.txt"));
