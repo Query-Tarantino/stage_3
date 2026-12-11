@@ -78,7 +78,6 @@ jobs:
             services/*/target/*-1.0-SNAPSHOT.jar
             worker/target/worker-1.0-SNAPSHOT.jar
             bench/target/bench-1.0-SNAPSHOT.jar
-            services/front-end/target/front-end-1.0-SNAPSHOT-shaded.jar
             checks/target/checks-1.0-SNAPSHOT.jar
             !**/target/original-*.jar
           if-no-files-found: error
@@ -145,7 +144,7 @@ jobs:
           TARANTINO_QUEUE_TAKE: ${{ matrix.take }}
         run: |
           mkdir -p benchmarks/runs
-          java -jar services/front-end/target/front-end-1.0-SNAPSHOT-shaded.jar integration-test recovery "$ROW"
+          java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test recovery "$ROW"
 
       - name: Keep the run
         if: ${{ always() }}
