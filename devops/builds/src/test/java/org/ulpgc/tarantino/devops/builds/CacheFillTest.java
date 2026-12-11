@@ -61,7 +61,7 @@ class CacheFillTest {
         server.start();
         try {
             Path candidates = temporary.resolve("book_ids.txt");
-            Files.writeString(candidates, "1\n2\n3\n");
+            Files.writeString(candidates, "1\n2\n3\n4\n");
             Path benchmarks = temporary.resolve("benchmarks");
             Path checksums = temporary.resolve("corpus.sha256");
             String book1 = bookText("1");
@@ -78,6 +78,8 @@ class CacheFillTest {
             assertTrue(Files.readString(benchmarks.resolve("cache/skipped.txt")).contains("2"));
             assertFalse(Files.exists(benchmarks.resolve("cache/2.txt")));
             assertFalse(Files.exists(benchmarks.resolve("mirror/2")));
+            assertFalse(Files.exists(benchmarks.resolve("cache/4.txt")));
+            assertFalse(Files.exists(benchmarks.resolve("mirror/4")));
         } finally {
             server.stop(0);
         }

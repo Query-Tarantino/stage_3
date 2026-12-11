@@ -98,6 +98,7 @@ public final class CacheFill {
                 List<Future<Download>> futures = new ArrayList<>();
                 for (String id : batch) futures.add(pool.submit(() -> download(client, id, cache, mirrorUrlTemplate)));
                 int before = known.size();
+                int remaining = needed;
                 for (Future<Download> future : futures) {
                     Download result;
                     try {
@@ -109,7 +110,12 @@ public final class CacheFill {
                         Files.writeString(skipped, result.id() + System.lineSeparator(), StandardOpenOption.APPEND);
                         known.add(result.id());
                     } else if (result.cached()) {
-                        known.add(result.id());
+                        if (remaining > 0) {
+                            known.add(result.id());
+                            remaining--;
+                        } else {
+                            Files.deleteIfExists(cache.resolve(result.id() + ".txt"));
+                        }
                     } else if (result.error() != null) {
                         output.accept(result.error());
                     }
