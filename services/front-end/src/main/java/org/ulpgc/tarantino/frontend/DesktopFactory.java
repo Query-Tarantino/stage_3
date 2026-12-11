@@ -6,6 +6,8 @@ import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
 import org.ulpgc.tarantino.devops.core.adapters.FileJobStore;
 import org.ulpgc.tarantino.devops.core.adapters.SystemProcessRunner;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
+import org.ulpgc.tarantino.devops.builds.FillCacheOperation;
+import org.ulpgc.tarantino.devops.delivery.ManifestOperation;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
@@ -182,6 +184,7 @@ public final class DesktopFactory {
         InProcessBench tools = new InProcessBench(labNodes);
         BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new FillCacheOperation(distribution, System.getenv()),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
@@ -206,7 +209,7 @@ public final class DesktopFactory {
                 requirements(), distribution, clock);
         Campaign campaign = new Campaign(name -> experiments.stream().filter(operation -> operation.name().toString().equals(name)).findFirst(),
                 tools, runs, new DistributionCheckout(packaged, processes), sessionFile, group, courseClient, distribution, System.getenv());
-        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, List.<Operation>of(new CampaignOperation(campaign)), SessionOperation.both(sessions), nodeOperations)
+        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, List.<Operation>of(new CampaignOperation(campaign), new ManifestOperation()), SessionOperation.both(sessions), nodeOperations)
                 .flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();

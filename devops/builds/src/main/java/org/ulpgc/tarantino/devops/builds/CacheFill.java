@@ -1,0 +1,181 @@
+package org.ulpgc.tarantino.devops.builds;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/** Java implementation of the benchmark corpus cache used by the desktop service and CI (SPEC §14.2). */
+public final class CacheFill {
+
+    private static final String MIRROR_URL = "https://mirror.cs.odu.edu/gutenberg-epub/%d/pg%d.txt";
+    private static final Pattern START = Pattern.compile("\\*\\*\\* ?START OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
+    private static final Pattern END = Pattern.compile("\\*\\*\\* ?END OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
+
+    private CacheFill() { }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 0) {
+            System.err.println("Usage: CacheFill (configured by TARANTINO_WORKLOAD, TARANTINO_BENCHMARKS, TARANTINO_CACHE_BOOKS and TARANTINO_CACHE_PARALLEL)");
+            System.exit(2);
+        }
+        var env = System.getenv();
+        Path workload = Path.of(env.getOrDefault("TARANTINO_WORKLOAD", "workload"));
+        Path benchmarks = Path.of(env.getOrDefault("TARANTINO_BENCHMARKS", "benchmarks"));
+        Path candidates = Path.of(env.getOrDefault("TARANTINO_CACHE_CANDIDATES", workload.resolve("book_ids.txt").toString()));
+        int books = integer(env, "TARANTINO_CACHE_BOOKS", 2800);
+        int parallel = integer(env, "TARANTINO_CACHE_PARALLEL", 16);
+        try {
+            fill(candidates, benchmarks, books, parallel, env.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"), System.out::println);
+        } catch (Exception failure) {
+            System.err.println(failure.getMessage());
+            System.exit(1);
+        }
+    }
+
+    public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source, Consumer<String> output)
+            throws IOException, InterruptedException {
+        if (targetBooks < 1 || parallel < 1) throw new IllegalArgumentException("Book count and parallel downloads must be positive");
+        if (!"http".equalsIgnoreCase(source) && !"rsync".equalsIgnoreCase(source)) {
+            throw new IllegalArgumentException("Unknown TARANTINO_CACHE_SOURCE: " + source + " (expected rsync or http)");
+        }
+        if ("rsync".equalsIgnoreCase(source)) output.accept("The Java desktop service uses the HTTPS mirror; no host rsync executable is needed");
+        Path cache = benchmarks.resolve("cache");
+        Path mirror = benchmarks.resolve("mirror");
+        Path skipped = cache.resolve("skipped.txt");
+        Files.createDirectories(cache);
+        Files.createDirectories(mirror);
+        if (!Files.exists(skipped)) Files.createFile(skipped);
+        List<String> all = Files.readAllLines(candidates).stream().map(String::strip).filter(line -> line.matches("[0-9]+"))
+                .distinct().toList();
+        int cachedAtStart = cached(cache).size();
+        if (cachedAtStart < targetBooks && all.size() < targetBooks) {
+            throw new IllegalStateException(candidates + " has fewer than " + targetBooks + " candidate books");
+        }
+        Set<String> known = new HashSet<>(readSkipped(skipped));
+        known.addAll(cached(cache));
+
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
+        try (ExecutorService pool = Executors.newFixedThreadPool(parallel)) {
+            while (cached(cache).size() < targetBooks) {
+                int needed = targetBooks - cached(cache).size();
+                List<String> batch = all.stream().filter(id -> !known.contains(id)).limit(Math.max(needed, Math.min(needed * 2, parallel * 4))).toList();
+                if (batch.isEmpty()) throw new IllegalStateException(candidates + " has fewer than " + targetBooks + " downloadable books");
+                List<Future<Download>> futures = new ArrayList<>();
+                for (String id : batch) futures.add(pool.submit(() -> download(client, id, cache)));
+                int before = known.size();
+                for (Future<Download> future : futures) {
+                    Download result;
+                    try {
+                        result = future.get();
+                    } catch (java.util.concurrent.ExecutionException failure) {
+                        throw new IOException("A book download failed", failure.getCause());
+                    }
+                    if (result.skipped()) {
+                        Files.writeString(skipped, result.id() + System.lineSeparator(), StandardOpenOption.APPEND);
+                        known.add(result.id());
+                    } else if (result.cached()) {
+                        known.add(result.id());
+                    } else if (result.error() != null) {
+                        output.accept(result.error());
+                    }
+                }
+                if (known.size() == before) throw new IOException("No corpus cache progress; check the network and retry");
+                output.accept("Cached " + cached(cache).size() + "/" + targetBooks + " books (" + readSkipped(skipped).size() + " skipped)");
+            }
+        }
+        mirrorCache(cache, mirror, output);
+        output.accept("Corpus ready: " + cached(cache).size() + " books in " + cache + " and " + mirror + " (" + readSkipped(skipped).size() + " skipped)");
+    }
+
+    private static Download download(HttpClient client, String id, Path cache) throws IOException, InterruptedException {
+        Path temporary = cache.resolve(id + ".txt.tmp");
+        URI uri = URI.create(MIRROR_URL.formatted(Long.parseLong(id), Long.parseLong(id)));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT).GET().build();
+            HttpResponse<Path> response;
+            try {
+                response = client.send(request, HttpResponse.BodyHandlers.ofFile(temporary));
+            } catch (IOException connectionFailure) {
+                Files.deleteIfExists(temporary);
+                if (attempt < 2) {
+                    Thread.sleep(2000L);
+                } else {
+                    return new Download(id, false, false, "Book " + id + " failed after three HTTP attempts: " + connectionFailure.getMessage());
+                }
+                continue;
+            }
+            if (response.statusCode() == 404) {
+                Files.deleteIfExists(temporary);
+                return new Download(id, false, true, null);
+            }
+            if (response.statusCode() == 200) {
+                String text = Files.readString(temporary);
+                if (START.matcher(text).find() && END.matcher(text).find()) {
+                    Files.move(temporary, cache.resolve(id + ".txt"), StandardCopyOption.REPLACE_EXISTING);
+                    return new Download(id, true, false, null);
+                }
+                Files.deleteIfExists(temporary);
+                return new Download(id, false, true, null);
+            }
+            Files.deleteIfExists(temporary);
+            if (attempt < 2) Thread.sleep(2000L);
+        }
+        return new Download(id, false, false, "Book " + id + " failed after three HTTP attempts; it will be retried if another candidate makes progress");
+    }
+
+    private static void mirrorCache(Path cache, Path mirror, Consumer<String> output) throws IOException {
+        Set<String> present = cached(cache);
+        for (String id : present) {
+            Path directory = mirror.resolve(id);
+            Files.createDirectories(directory);
+            Files.copy(cache.resolve(id + ".txt"), directory.resolve("pg" + id + ".txt"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        try (Stream<Path> entries = Files.list(mirror)) {
+            for (Path entry : entries.filter(Files::isDirectory).toList()) {
+                if (!present.contains(entry.getFileName().toString())) {
+                    try (Stream<Path> children = Files.walk(entry)) {
+                        for (Path child : children.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(child);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Set<String> cached(Path cache) throws IOException {
+        try (Stream<Path> files = Files.list(cache)) {
+            return files.map(path -> path.getFileName().toString()).filter(name -> name.matches("[0-9]+\\.txt"))
+                    .map(name -> name.substring(0, name.length() - 4)).collect(java.util.stream.Collectors.toSet());
+        }
+    }
+
+    private static List<String> readSkipped(Path skipped) throws IOException {
+        return Files.readAllLines(skipped).stream().map(String::strip).filter(line -> line.matches("[0-9]+" )).distinct().toList();
+    }
+
+    private static int integer(java.util.Map<String, String> env, String name, int fallback) {
+        String value = env.get(name);
+        return value == null || value.isBlank() ? fallback : Integer.parseInt(value);
+    }
+
+    private record Download(String id, boolean cached, boolean skipped, String error) { }
+}

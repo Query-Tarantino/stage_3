@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.query.adapters.grid;
 
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
+import com.hazelcast.spi.exception.TargetDisconnectedException;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.grid.GridBookMetadata;
 import org.ulpgc.tarantino.common.grid.GridContracts;
@@ -100,7 +101,7 @@ class GridAdaptersTest {
     void failsWithDependencyUnavailableWhenGridPostingsFailsOrTimesOut() {
         GridPostingsReader unavailable = new GridPostingsReader(
                 () -> {
-                    throw new IllegalStateException("cluster down");
+                    throw new TargetDisconnectedException("cluster down");
                 },
                 Duration.ofSeconds(1));
 

@@ -1,0 +1,131 @@
+name: Desktop distribution
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'devops/**'
+      - 'services/front-end/**'
+      - 'cluster/**'
+      - 'workload/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package ${{ matrix.os }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows, arch: x64, runner: windows-latest }
+          - { os: linux, arch: x64, runner: ubuntu-24.04 }
+          - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          - { os: macos, arch: x64, runner: macos-15-intel }
+          - { os: macos, arch: arm64, runner: macos-14 }
+          - { os: windows, arch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build the desktop jar
+        run: mvn -B -ntp -pl services/front-end -am package -DskipTests
+
+      - name: Prepare the package and write its manifest
+        shell: bash
+        run: |
+          mkdir -p target/desktop-input target/desktop-root
+          cp services/front-end/target/front-end-1.0-SNAPSHOT.jar target/desktop-input/
+          jpackage --type app-image --name 'Query Tarantino' --input target/desktop-input \
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
+            --dest target/desktop-root
+          cp -R cluster workload target/desktop-root/
+          java -cp services/front-end/target/front-end-1.0-SNAPSHOT.jar \
+            org.ulpgc.tarantino.devops.delivery.DistributionManifestWriter \
+            target/desktop-root "3.${GITHUB_RUN_NUMBER}.0" "$GITHUB_SHA"
+
+      - name: Smoke launch the package outside its root
+        if: runner.os != 'Windows'
+        run: |
+          cd target
+          export TARANTINO_HOME="$PWD/desktop-home"
+          set +e
+          if [[ '${{ runner.os }}' == 'macOS' ]]; then
+            'desktop-root/Query Tarantino.app/Contents/MacOS/Query Tarantino' unknown-operation
+          else
+            'desktop-root/Query Tarantino/bin/Query Tarantino' unknown-operation
+          fi
+          result=$?
+          set -e
+          test "$result" -eq 2
+
+      - name: Smoke launch the package outside its root
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Location target
+          $env:TARANTINO_HOME = Join-Path (Get-Location) 'desktop-home'
+          & 'desktop-root\Query Tarantino\Query Tarantino.exe' unknown-operation
+          if ($LASTEXITCODE -ne 2) { throw "Packaged launcher exited with $LASTEXITCODE, expected CLI usage code 2" }
+
+      - name: Archive the Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "target/desktop-root/*" -DestinationPath "tarantino-desktop-3.${{ github.run_number }}.0-${{ matrix.os }}-${{ matrix.arch }}.zip"
+
+      - name: Archive the macOS package
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent target/desktop-root "tarantino-desktop-3.${GITHUB_RUN_NUMBER}.0-${{ matrix.os }}-${{ matrix.arch }}.zip"
+
+      - name: Archive the Linux package
+        if: runner.os == 'Linux'
+        run: tar -czf "tarantino-desktop-3.${GITHUB_RUN_NUMBER}.0-${{ matrix.os }}-${{ matrix.arch }}.tar.gz" -C target desktop-root
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.arch }}
+          path: tarantino-desktop-3.${{ github.run_number }}.0-${{ matrix.os }}-${{ matrix.arch }}.*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish desktop packages
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create checksums and publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: 3.${{ github.run_number }}.0
+        run: |
+          TAG="desktop-${GITHUB_SHA:0:7}"
+          cd release
+          sha256sum tarantino-desktop-* > SHA256SUMS
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Query Tarantino $VERSION" --notes "Desktop packages for commit $GITHUB_SHA" || gh release view "$TAG"
+          gh release upload "$TAG" tarantino-desktop-* SHA256SUMS --clobber

@@ -1655,7 +1655,7 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | implemented |
 | `cluster/consul/start-consul.sh` | The `consul` service | None: it runs inside the `consul` container, with that image's own shell, and nothing on the host | `GatewayConsulDockerTest` | stays in the image |
 | `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
-| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
+| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | implemented |
 | `scripts/recovery/<nn>-<row>.sh`, `scripts/recovery/lib.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | retired |
 | `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--dry-run \| --run <n>]`, which fails and restores the stopped nodes at once through the node operations of §14.7 and records them through `monitor.node-samples` | `--dry-run` printing the same steps; a scenario on the lab | implemented |
 | `scripts/bench/design-comparison.sh`, `grid-backups.sh`, `doc-replicas.sh`, `index-batch.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment> [--dry-run] [--repetition <n>]`, each trial recorded through `monitor.node-samples` | `--dry-run` printing the same plan; a trial on the lab against one of the script | implemented |
