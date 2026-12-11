@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.query.ports;
 
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.PostingsFetch;
 import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.TermPostings;
@@ -20,6 +21,10 @@ public interface PostingsReader {
      * Fetches one or more posting entries per term with request tracing metadata and returns the distinct, ascending
      * workers that executed postings tasks (SPEC §4.8 and §6.3).
      */
+    default PostingsReader pinned(LocalIndexCopy copy) {
+        return this;
+    }
+
     default PostingsFetch fetch(
             int generation,
             Collection<String> terms,

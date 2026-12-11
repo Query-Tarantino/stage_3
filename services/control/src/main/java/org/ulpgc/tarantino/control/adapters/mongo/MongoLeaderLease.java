@@ -12,6 +12,8 @@ import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.control.ports.LeaderLease;
 
+import java.util.Date;
+import java.time.Instant;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +74,17 @@ public class MongoLeaderLease implements LeaderLease {
     public boolean held() {
         Bson mineAndAlive = Filters.and(leaderDocument(), Filters.eq(HOLDER, holder), ServerTime.notPassed(LEASE_UNTIL));
         return clusterState.find(mineAndAlive).projection(Projections.include(ID)).first() != null;
+    }
+
+    public void completeReconciliation() {
+        Bson mineAndAlive = Filters.and(leaderDocument(), Filters.eq(HOLDER, holder), ServerTime.notPassed(LEASE_UNTIL));
+        clusterState.updateOne(mineAndAlive, set(new Document("last_reconciliation", NOW)));
+    }
+
+    public Optional<Instant> lastReconciliation() {
+        return Optional.ofNullable(clusterState.find(leaderDocument())
+                        .projection(Projections.include("last_reconciliation")).first())
+                .map(leader -> leader.getDate("last_reconciliation")).map(Date::toInstant);
     }
 
     private List<Document> takeOrRenewPipeline() {

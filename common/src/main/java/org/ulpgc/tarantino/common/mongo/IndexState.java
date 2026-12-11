@@ -67,6 +67,12 @@ public class IndexState {
         return current().generation();
     }
 
+    public boolean markDegraded(int generation) {
+        var filter = Filters.and(Filters.eq(ID, MongoCollections.CURRENT), Filters.eq(GENERATION, generation),
+                Filters.eq(DEGRADED_AT, null));
+        return collection.updateOne(filter, set(new Document(DEGRADED_AT, NOW))).getModifiedCount() == 1;
+    }
+
     /** The generation to write: the target of a {@code RUNNING} rebuild, and the current one otherwise (SPEC §5.4). */
     public int writeGeneration() {
         return document(MongoCollections.REBUILD)

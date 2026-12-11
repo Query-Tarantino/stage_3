@@ -41,6 +41,7 @@ public class RepairDocumentsCommand {
     private final int documentReplicas;
     private final Clock clock;
     private final Duration budget;
+    private int lastBook;
 
     public RepairDocumentsCommand(DocumentCopies copies, NodeWorkers workers, DocumentReplicator replicator,
                                   PlacementOrder placement, int documentReplicas, Clock clock, Duration budget) {
@@ -62,10 +63,17 @@ public class RepairDocumentsCommand {
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
         Set<WorkerAddress> silentHolders = new HashSet<>();
-        copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
-                .stream()
-                .takeWhile(book -> clock.instant().isBefore(deadline))
-                .forEach(book -> repair(book, nodes, aliveByNode, silentHolders));
+        int needed = CopiesAsked.on(documentReplicas, nodes);
+        List<UnderReplicatedBook> page = copies.underReplicatedAfter(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
+        if (page.isEmpty() && lastBook != 0) {
+            lastBook = 0;
+            page = copies.underReplicatedAfter(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
+        }
+        for (UnderReplicatedBook book : page) {
+            if (!clock.instant().isBefore(deadline)) break;
+            lastBook = book.bookId();
+            repair(book, nodes, aliveByNode, silentHolders);
+        }
     }
 
     private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode,
@@ -79,7 +87,7 @@ public class RepairDocumentsCommand {
                 .filter(node -> !book.locations().contains(node))
                 .toList();
         for (String target : targets) {
-            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target, silentHolders);
+            ReplicationOutcome outcome = copyFromAHolder(holders, book, target, silentHolders);
             if (outcome == ReplicationOutcome.COPIED) {
                 record(book, target);
                 return;
@@ -90,10 +98,10 @@ public class RepairDocumentsCommand {
         }
     }
 
-    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target,
+    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, UnderReplicatedBook book, String target,
                                                Set<WorkerAddress> silentHolders) {
         for (WorkerAddress holder : holders) {
-            ReplicationOutcome outcome = replicator.replicate(holder, bookId, target);
+            ReplicationOutcome outcome = replicator.replicate(holder, book.bookId(), target, book.sha256());
             if (outcome == ReplicationOutcome.COPIED || outcome == ReplicationOutcome.TARGET_WITHOUT_WORKER) {
                 return outcome;
             }

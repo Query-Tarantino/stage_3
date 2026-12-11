@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.worker;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,8 +78,21 @@ final class ConsulRegistration {
         LOGGER.info("Registered {} in the Consul agent {}", services.stream().map(Service::id).toList(), agent);
     }
 
+    /** Recreates missing registrations without resetting existing checks. */
+    synchronized void restoreMissing() {
+        try {
+            var registered = TarantinoJson.read(send(HttpRequest.newBuilder(agent.resolve("/v1/agent/services")).GET()),
+                    JsonNode.class);
+            services.stream().filter(service -> !registered.has(service.id())).forEach(service ->
+                    send(HttpRequest.newBuilder(agent.resolve(REGISTER_PATH))
+                            .PUT(HttpRequest.BodyPublishers.ofString(TarantinoJson.write(service)))));
+        } catch (RuntimeException failure) {
+            LOGGER.warn("Could not reconcile Consul registrations at {}: {}", agent, failure.getMessage());
+        }
+    }
+
     /** Deregisters both services, as a worker that stops in order does (SPEC §12.1). A failure is only logged. */
-    void deregister() {
+    synchronized void deregister() {
         services.forEach(this::deregister);
     }
 
@@ -90,13 +104,14 @@ final class ConsulRegistration {
         }
     }
 
-    private void send(HttpRequest.Builder request) {
+    private String send(HttpRequest.Builder request) {
         try {
             HttpResponse<String> answer = client.send(request.timeout(AGENT_TIMEOUT).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (answer.statusCode() != OK) {
                 throw new IllegalStateException("the agent answered " + answer.statusCode() + ": " + answer.body());
             }
+            return answer.body();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (InterruptedException e) {

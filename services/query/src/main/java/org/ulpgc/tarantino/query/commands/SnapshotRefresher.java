@@ -100,12 +100,15 @@ public class SnapshotRefresher {
     /** Age in seconds of the oldest known published batch not yet searchable here, or 0 when caught up (SPEC §12.2). */
     public long lagSeconds() {
         Integer generation = lastReadGeneration;
+        Snapshot loaded = current().orElse(null);
         Instant now = clock.instant();
         Instant oldest = null;
         for (Map.Entry<PendingKey, Instant> entry : pendingBatches.entrySet()) {
             if (generation != null && entry.getKey().generation() != generation) {
                 continue;
             }
+            if (loaded != null && loaded.generation() == entry.getKey().generation()
+                    && loaded.batchIds().contains(entry.getKey().batchId())) continue;
             if (oldest == null || entry.getValue().isBefore(oldest)) {
                 oldest = entry.getValue();
             }
@@ -185,6 +188,7 @@ public class SnapshotRefresher {
         newBatches.forEach(batchId -> pendingBatches.putIfAbsent(new PendingKey(generation, batchId), now));
 
         if (newBatches.isEmpty() && existingState != null && existingState.snapshot().equals(base)) {
+            pendingBatches.keySet().removeIf(key -> key.generation() == generation && base.batchIds().contains(key.batchId()));
             checkGridCompleteness(base, pointer.degraded());
             return;
         }

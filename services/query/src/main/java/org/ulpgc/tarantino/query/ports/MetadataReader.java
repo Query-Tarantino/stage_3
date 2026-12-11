@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.query.ports;
 
+import org.ulpgc.tarantino.query.model.SearchContext;
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.BookDetails;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
@@ -16,6 +18,15 @@ public interface MetadataReader {
 
     /** The results of the given books, read with a single {@code {_id: {$in: page}}} query, in any order. */
     List<SearchResult> results(int generation, Collection<Integer> bookIds);
+
+    default MetadataReader pinned(LocalIndexCopy copy) {
+        return this;
+    }
+
+    default List<SearchResult> results(int generation, Collection<Integer> bookIds,
+                                       SearchContext context) {
+        return results(generation, bookIds);
+    }
 
     /** A book's details from {@code metadata_g<n>} for {@code GET /books/{book_id}} (SPEC §6.4). */
     default Optional<BookDetails> bookDetails(int generation, int bookId) {

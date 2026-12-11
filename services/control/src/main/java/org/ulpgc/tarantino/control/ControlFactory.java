@@ -11,7 +11,6 @@ import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.control.adapters.LocalMirror;
 import org.ulpgc.tarantino.control.adapters.broker.BrokerQueueSizes;
 import org.ulpgc.tarantino.control.adapters.broker.BrokerTaskQueue;
-import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
 import org.ulpgc.tarantino.control.adapters.grid.HazelcastGenerationMaps;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.HttpDocumentReplicator;
@@ -30,7 +29,6 @@ import org.ulpgc.tarantino.control.adapters.mongo.MongoStatusCounts;
 import org.ulpgc.tarantino.control.adapters.mongo.MongoWorkers;
 import org.ulpgc.tarantino.control.adapters.mongo.RegistryNodeWorkers;
 import org.ulpgc.tarantino.control.commands.AbandonExpiredBatchesCommand;
-import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
 import org.ulpgc.tarantino.control.commands.ControlStatusCommand;
 import org.ulpgc.tarantino.control.commands.CountUnderReplicatedCommand;
 import org.ulpgc.tarantino.control.commands.DeleteAbandonedPostingsCommand;
@@ -95,12 +93,8 @@ public final class ControlFactory {
                 dropOldGenerations(config, connections)::execute);
         Stream<Runnable> upToStep7 = Stream.concat(everyDesign, gridOnly(config, connections));
         List<Runnable> steps = Stream.concat(upToStep7, Stream.<Runnable>of(repairDocuments(config, connections)::execute)).toList();
-        return new ReconcileCommand(steps, leading, Clock.systemUTC());
-    }
-
-    /** The datalake cleanup of SPEC §4.6, with the clock of the container, which is the host's. */
-    public static CleanDatalakeCommand cleanDatalakeCommand(TarantinoConfig config) {
-        return new CleanDatalakeCommand(new FileDatalakeTemporaries(config.datalake(), config.tmpMaxAge(), Clock.systemUTC()));
+        MongoLeaderLease state = new MongoLeaderLease(connections.database(), config.controlIdentity().workerId(), config.leaderLease());
+        return new ReconcileCommand(steps, leading, state::completeReconciliation, state::lastReconciliation);
     }
 
     public static ControlStatusRoutes statusRoutes(TarantinoConfig config, Connections connections, ReconcileCommand reconcile) {

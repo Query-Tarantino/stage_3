@@ -1,10 +1,8 @@
-package org.ulpgc.tarantino.control.commands;
+package org.ulpgc.tarantino.common.datalake;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.common.datalake.DatalakePaths;
-import org.ulpgc.tarantino.control.adapters.datalake.FileDatalakeTemporaries;
-import org.ulpgc.tarantino.control.ports.DatalakeTemporaries;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

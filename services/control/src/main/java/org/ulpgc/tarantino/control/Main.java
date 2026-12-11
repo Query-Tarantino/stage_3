@@ -12,7 +12,6 @@ import org.ulpgc.tarantino.common.startup.WorkerThreads;
 import org.ulpgc.tarantino.control.adapters.consul.ConsulControlRegistration;
 import org.ulpgc.tarantino.control.adapters.http.ControlStatusRoutes;
 import org.ulpgc.tarantino.control.adapters.http.WorkerRoutes;
-import org.ulpgc.tarantino.control.commands.CleanDatalakeCommand;
 import org.ulpgc.tarantino.control.commands.LeaderPassCommand;
 import org.ulpgc.tarantino.control.commands.LeadershipCommand;
 import org.ulpgc.tarantino.control.commands.ReconcileCommand;
@@ -54,22 +53,15 @@ public class Main {
         List<Integer> candidates = ControlFactory.candidates(config);
         Leadership leadership = new Leadership();
         LeaderPassCommand pass = new LeaderPassCommand(leadership, lease::held, () -> seed(config, connections, candidates), reconcile);
-        ScheduledExecutorService reconciliation = scheduleOnOneThread(config, pass, ControlFactory.cleanDatalakeCommand(config));
+        ScheduledExecutorService reconciliation = scheduleOnOneThread(config, pass);
         beatOnItsOwnThread(config, new LeadershipCommand(lease, leadership, new LeaderLog(config.controlIdentity()),
                 () -> reconciliation.execute(WorkerThreads.exitingIfItDies(pass::execute))));
     }
 
-    /**
-     * The leader's pass and the datalake cleanup, the first ones at once and then every TARANTINO_RECONCILE_SECONDS and
-     * every TARANTINO_CLEANUP_SECONDS (SPEC §4.6 and §5.3), on one thread so they never overlap. A take-over adds a pass
-     * of its own to the same thread.
-     */
-    private static ScheduledExecutorService scheduleOnOneThread(TarantinoConfig config, LeaderPassCommand pass,
-                                                                CleanDatalakeCommand cleanDatalake) {
+    /** The periodic leader pass and any pass triggered by a takeover share one thread. */
+    private static ScheduledExecutorService scheduleOnOneThread(TarantinoConfig config, LeaderPassCommand pass) {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name(RECONCILIATION_THREAD).factory());
         scheduler.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(pass::execute), 0, config.reconcile().toMillis(),
-                TimeUnit.MILLISECONDS);
-        scheduler.scheduleWithFixedDelay(WorkerThreads.exitingIfItDies(cleanDatalake::execute), 0, config.cleanup().toMillis(),
                 TimeUnit.MILLISECONDS);
         return scheduler;
     }

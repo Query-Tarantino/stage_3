@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.control.commands;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.function.Supplier;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -20,13 +21,23 @@ public class ReconcileCommand {
 
     private final List<Runnable> steps;
     private final BooleanSupplier leading;
-    private final Clock clock;
-    private final AtomicReference<Instant> lastReconciliation = new AtomicReference<>();
+    private final Runnable completed;
+    private final Supplier<Optional<Instant>> lastReconciliation;
 
     public ReconcileCommand(List<Runnable> steps, BooleanSupplier leading, Clock clock) {
+        this(steps, leading, clock, new AtomicReference<>());
+    }
+
+    private ReconcileCommand(List<Runnable> steps, BooleanSupplier leading, Clock clock, AtomicReference<Instant> local) {
+        this(steps, leading, () -> local.set(clock.instant()), () -> Optional.ofNullable(local.get()));
+    }
+
+    public ReconcileCommand(List<Runnable> steps, BooleanSupplier leading, Runnable completed,
+                            Supplier<Optional<Instant>> lastReconciliation) {
         this.steps = List.copyOf(steps);
         this.leading = leading;
-        this.clock = clock;
+        this.completed = completed;
+        this.lastReconciliation = lastReconciliation;
     }
 
     /**
@@ -36,7 +47,7 @@ public class ReconcileCommand {
     public void execute() {
         try {
             if (runEveryStepWhileLeading()) {
-                lastReconciliation.set(clock.instant());
+                completed.run();
             }
         } catch (RuntimeException e) {
             LOGGER.warn("Reconciliation stopped, the next pass starts over: {}", e.getMessage());
@@ -56,6 +67,6 @@ public class ReconcileCommand {
 
     /** When the last whole pass finished, as {@code GET /control/status} returns it (SPEC §6.5). */
     public Optional<Instant> lastReconciliation() {
-        return Optional.ofNullable(lastReconciliation.get());
+        return lastReconciliation.get();
     }
 }

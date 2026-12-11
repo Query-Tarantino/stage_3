@@ -14,6 +14,10 @@ public interface DocumentCopies {
      */
     List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit);
 
+    default List<UnderReplicatedBook> underReplicatedAfter(List<String> nodes, int needed, int limit, int after) {
+        return underReplicated(nodes, needed, limit).stream().filter(book -> book.bookId() > after).toList();
+    }
+
     /**
      * How many books in {@code DOWNLOADED}, {@code INDEXING} or {@code PUBLISHED} are held by fewer than {@code needed}
      * of {@code nodes}, those held by none of them included: {@code under_replicated} of SPEC §6.5.

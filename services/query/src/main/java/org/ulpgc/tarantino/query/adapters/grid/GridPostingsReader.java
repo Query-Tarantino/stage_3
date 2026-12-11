@@ -74,7 +74,7 @@ public class GridPostingsReader implements PostingsReader {
             return new PostingsFetch(List.of(), List.of());
         }
         List<String> batchList = List.copyOf(batchIds);
-        long deadlineNanos = System.nanoTime() + peerTimeout.toNanos();
+        long deadlineNanos = context.deadline(peerTimeout);
         List<SubmittedTask> submitted = new ArrayList<>(terms.size());
         int awaitedIndex = 0;
         String currentTerm = null;

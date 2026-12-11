@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.query.adapters.grid;
 
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
+import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.common.grid.GridBookMetadata;
 import org.ulpgc.tarantino.common.grid.GridContracts;
 import org.ulpgc.tarantino.common.http.ProblemException;
@@ -60,6 +61,12 @@ public class GridMetadataReader implements MetadataReader {
 
     @Override
     public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
+        return results(generation, bookIds, SearchContext.untraced("-"));
+    }
+
+    @Override
+    public List<SearchResult> results(int generation, Collection<Integer> bookIds,
+                                      SearchContext context) {
         if (bookIds.isEmpty()) {
             return List.of();
         }
@@ -71,7 +78,7 @@ public class GridMetadataReader implements MetadataReader {
             throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Grid metadata reader is saturated");
         }
         try {
-            Map<Integer, GridBookMetadata> found = future.get(peerTimeout.toNanos(), TimeUnit.NANOSECONDS);
+            Map<Integer, GridBookMetadata> found = future.get(Math.max(0, context.deadline(peerTimeout) - System.nanoTime()), TimeUnit.NANOSECONDS);
             if (found.size() < keys.size()) {
                 throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Incomplete grid metadata for search page");
             }

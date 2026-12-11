@@ -1,6 +1,11 @@
 package org.ulpgc.tarantino.worker;
 
 import io.javalin.Javalin;
+import org.ulpgc.tarantino.common.mongo.IndexState;
+import org.ulpgc.tarantino.common.grid.GridEventLog;
+import org.ulpgc.tarantino.common.datalake.FileDatalakeTemporaries;
+import org.ulpgc.tarantino.common.datalake.CleanDatalakeCommand;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
@@ -21,6 +26,7 @@ import org.ulpgc.tarantino.indexer.IndexerFactory;
 import org.ulpgc.tarantino.query.QueryFactory;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -50,9 +56,10 @@ public final class Worker implements AutoCloseable {
     private final AssignmentLoop assignment;
     private final ScheduledExecutorService assignmentThread;
     private final Duration stopWithin;
+    private final ScheduledExecutorService maintenance;
 
     private Worker(EmbeddedMember member, Javalin app, Optional<ConsulRegistration> consul, Map<String, Role> roles,
-                   AssignmentLoop assignment, ScheduledExecutorService assignmentThread, Duration stopWithin) {
+                   AssignmentLoop assignment, ScheduledExecutorService assignmentThread, Duration stopWithin, ScheduledExecutorService maintenance) {
         this.member = member;
         this.app = app;
         this.consul = consul;
@@ -60,6 +67,7 @@ public final class Worker implements AutoCloseable {
         this.assignment = assignment;
         this.assignmentThread = assignmentThread;
         this.stopWithin = stopWithin;
+        this.maintenance = maintenance;
     }
 
     /**
@@ -91,7 +99,17 @@ public final class Worker implements AutoCloseable {
         Optional<ConsulRegistration> consul = ConsulRegistration.of(config);
         consul.ifPresent(ConsulRegistration::register);
         AssignmentLoop assignment = new AssignmentLoop(registry, registration, roles, new RoleLog(config.identity()));
-        return new Worker(member, app, consul, roles, assignment, beating(config, assignment), config.lease());
+        var maintenance = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("worker-maintenance").daemon(true).factory());
+        var cleanup = new CleanDatalakeCommand(
+                new FileDatalakeTemporaries(config.datalake(), config.tmpMaxAge(), Clock.systemUTC()));
+        maintenance.scheduleWithFixedDelay(cleanup::execute, 0, config.cleanup().toMillis(), TimeUnit.MILLISECONDS);
+        consul.ifPresent(registrationInConsul -> maintenance.scheduleWithFixedDelay(registrationInConsul::restoreMissing,
+                0, config.check().toMillis(), TimeUnit.MILLISECONDS));
+        if (config.indexDesign() == IndexDesign.GRID) {
+            maintenance.scheduleWithFixedDelay(() -> reportPartitionLoss(member, connections), 0,
+                    config.workerHeartbeat().toMillis(), TimeUnit.MILLISECONDS);
+        }
+        return new Worker(member, app, consul, roles, assignment, beating(config, assignment), config.lease(), maintenance);
     }
 
     /**
@@ -100,8 +118,24 @@ public final class Worker implements AutoCloseable {
      * on the thread {@code assignment} reports them stopped and writes their lines, and that thread ends; then the port
      * closes and the member leaves the cluster.
      */
+    private static void reportPartitionLoss(EmbeddedMember member, Connections connections) {
+        try {
+            var instance = member.instance();
+            if (!GridEventLog.hasLostGenerations(instance)) return;
+            var index = new IndexState(connections.database());
+            var current = index.current();
+            GridEventLog.discardOlderLosses(instance, current.generation());
+            if (!current.degraded() && GridEventLog.lostGeneration(instance, current.generation())) {
+                index.markDegraded(current.generation());
+            }
+        } catch (RuntimeException unavailable) {
+            LOGGER.warn("Could not report grid partition loss: {}", unavailable.getMessage());
+        }
+    }
+
     @Override
     public void close() {
+        maintenance.shutdownNow();
         consul.ifPresent(ConsulRegistration::deregister);
         assignment.stopAssigning();
         RoleStops.stopAll(roles.values(), stopWithin);

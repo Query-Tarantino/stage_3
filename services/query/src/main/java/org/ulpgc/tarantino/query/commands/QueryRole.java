@@ -121,9 +121,16 @@ public class QueryRole implements Role {
         ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name(SNAPSHOT_THREAD).daemon(true).factory());
         scheduler = executor;
-        subscribeOnce();
-        executor.scheduleWithFixedDelay(
-                wrapTask.apply(this::refreshTick), 0L, snapshotInterval.toMillis(), TimeUnit.MILLISECONDS);
+        try {
+            subscribeOnce();
+            executor.scheduleWithFixedDelay(
+                    wrapTask.apply(this::refreshTick), 0L, snapshotInterval.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (RuntimeException | Error failed) {
+            executor.shutdownNow();
+            scheduler = null;
+            state = RoleState.STOPPED;
+            throw failed;
+        }
     }
 
     @Override
@@ -219,16 +226,18 @@ public class QueryRole implements Role {
     }
 
     public SearchOutcome search(SearchQuery query, SearchContext context) {
-        Snapshot snapshot = requireServeableSnapshot();
-        return search.execute(snapshot, query, context, identity.workerId());
+        var loaded = requireServeableState();
+        return search.pinned(loaded.localCopy()).execute(loaded.snapshot(), query, context, identity.workerId());
     }
 
     public BookLookup book(int bookId) {
-        Snapshot snapshot = requireServeableSnapshot();
+        var loaded = requireServeableState();
+        Snapshot snapshot = loaded.snapshot();
         if (!snapshot.bookIds().contains(bookId)) {
             return new BookLookup(snapshot.indexVersion(), Optional.empty());
         }
-        Optional<BookDetails> details = metadata.bookDetails(snapshot.generation(), bookId);
+        MetadataReader reader = loaded.localCopy() == null ? metadata : metadata.pinned(loaded.localCopy());
+        Optional<BookDetails> details = reader.bookDetails(snapshot.generation(), bookId);
         if (details.isEmpty()) {
             throw new IndexUnavailableException("metadata for book " + bookId + " is missing from the index");
         }
@@ -236,6 +245,10 @@ public class QueryRole implements Role {
     }
 
     public Snapshot requireServeableSnapshot() {
+        return requireServeableState().snapshot();
+    }
+
+    private SnapshotRefresher.LoadedState requireServeableState() {
         if (state != RoleState.ACTIVE) {
             throw new QueryNotReadyException("role query is not active");
         }
@@ -245,7 +258,7 @@ public class QueryRole implements Role {
         if (snapshots.isGridDegraded()) {
             throw new QueryNotReadyException("grid index is degraded");
         }
-        return snapshots.current().orElseThrow(() -> new QueryNotReadyException("query has no index state yet"));
+        return snapshots.currentState().orElseThrow(() -> new QueryNotReadyException("query has no index state yet"));
     }
 
     /** Result of a book lookup together with the snapshot version it was evaluated against. */

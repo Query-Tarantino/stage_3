@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.query.commands;
 
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
@@ -46,6 +47,10 @@ public class SearchCommand {
         this.tokenizer = tokenizer;
     }
 
+    public SearchCommand pinned(LocalIndexCopy copy) {
+        return copy == null ? this : new SearchCommand(postings.pinned(copy), metadata.pinned(copy), tokenizer);
+    }
+
     public SearchResponse execute(Snapshot snapshot, SearchQuery query) {
         return execute(snapshot, query, SearchContext.untraced("-"), "-").response();
     }
@@ -66,7 +71,7 @@ public class SearchCommand {
             return new SearchOutcome(nothingFound(query), snapshot.indexVersion(), computedBy);
         }
         List<ScoredBook> ranked = rank(intersection(terms, index, filteredIds), terms, index, snapshot.bookCount());
-        return new SearchOutcome(response(query, ranked, page(snapshot, query, ranked)), snapshot.indexVersion(), computedBy);
+        return new SearchOutcome(response(query, ranked, page(snapshot, query, ranked, context)), snapshot.indexVersion(), computedBy);
     }
 
     private static Optional<Set<Integer>> filteredIds(Snapshot snapshot, SearchQuery query) {
@@ -84,13 +89,13 @@ public class SearchCommand {
                 .toList();
     }
 
-    private List<SearchResult> page(Snapshot snapshot, SearchQuery query, List<ScoredBook> ranked) {
+    private List<SearchResult> page(Snapshot snapshot, SearchQuery query, List<ScoredBook> ranked, SearchContext context) {
         List<Integer> page = ranked.stream()
                 .skip(query.offset())
                 .limit(query.limit())
                 .map(ScoredBook::bookId)
                 .toList();
-        return page.isEmpty() ? List.of() : inPageOrder(page, metadata.results(snapshot.generation(), page));
+        return page.isEmpty() ? List.of() : inPageOrder(page, metadata.results(snapshot.generation(), page, context));
     }
 
     private static Map<String, Map<Integer, Integer>> booksByTerm(List<TermPostings> documents) {

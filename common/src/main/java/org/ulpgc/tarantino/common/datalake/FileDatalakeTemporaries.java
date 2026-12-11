@@ -1,6 +1,5 @@
-package org.ulpgc.tarantino.control.adapters.datalake;
+package org.ulpgc.tarantino.common.datalake;
 
-import org.ulpgc.tarantino.control.ports.DatalakeTemporaries;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

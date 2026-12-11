@@ -33,7 +33,10 @@ class HttpDocumentReplicatorTest {
             String path = exchange.getRequestURI().getPath();
             requests.add(exchange.getRequestMethod() + " " + path + " " + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             int bookId = Integer.parseInt(path.split("/")[3]);
-            exchange.sendResponseHeaders(STATUS_BY_BOOK.get(bookId), -1);
+            int status = STATUS_BY_BOOK.get(bookId);
+            byte[] body = "{\"sha256\":\"expected\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, status == 200 ? body.length : -1);
+            if (status == 200) exchange.getResponseBody().write(body);
             exchange.close();
         });
         worker.start();
@@ -46,15 +49,20 @@ class HttpDocumentReplicatorTest {
 
     @Test
     void asksTheHolderToCopyTheBookToTheTargetNode() {
-        assertEquals(ReplicationOutcome.COPIED, replicator().replicate(holder(), 1, "n4"));
+        assertEquals(ReplicationOutcome.COPIED, replicator().replicate(holder(), 1, "n4", "expected"));
         assertEquals(List.of("POST /internal/documents/1/replicate {\"target\":\"n4\"}"), requests);
     }
 
     @Test
+    void rejectsACopyWithTheWrongDigest() {
+        assertEquals(ReplicationOutcome.UNAVAILABLE, replicator().replicate(holder(), 1, "n4", "different"));
+    }
+
+    @Test
     void tellsATargetWithoutWorkerFromABookNotHeldAndFromAnyOtherAnswer() {
-        assertEquals(ReplicationOutcome.TARGET_WITHOUT_WORKER, replicator().replicate(holder(), 2, "n4"));
-        assertEquals(ReplicationOutcome.NOT_HELD, replicator().replicate(holder(), 3, "n4"));
-        assertEquals(ReplicationOutcome.UNAVAILABLE, replicator().replicate(holder(), 4, "n4"));
+        assertEquals(ReplicationOutcome.TARGET_WITHOUT_WORKER, replicator().replicate(holder(), 2, "n4", "expected"));
+        assertEquals(ReplicationOutcome.NOT_HELD, replicator().replicate(holder(), 3, "n4", "expected"));
+        assertEquals(ReplicationOutcome.UNAVAILABLE, replicator().replicate(holder(), 4, "n4", "expected"));
     }
 
     @Test
@@ -62,7 +70,7 @@ class HttpDocumentReplicatorTest {
         WorkerAddress gone = holder();
         worker.stop(0);
 
-        assertEquals(ReplicationOutcome.NO_ANSWER, replicator().replicate(gone, 1, "n4"));
+        assertEquals(ReplicationOutcome.NO_ANSWER, replicator().replicate(gone, 1, "n4", "expected"));
     }
 
     private HttpDocumentReplicator replicator() {

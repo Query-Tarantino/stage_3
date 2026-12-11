@@ -150,7 +150,9 @@ class ReconcileWholePassTest {
         awaitConnected();
         new IndexState(database()).createPointer(IndexDesign.LOCAL);
         MongoIndexes.ensureStateIndexes(database());
-        return ControlFactory.reconcileCommand(config, connections, () -> true);
+        var lease = ControlFactory.leaderLease(config, connections);
+        lease.create();
+        return ControlFactory.reconcileCommand(config, connections, () -> lease.takeOrRenew().isPresent());
     }
 
     private void downloading(int bookId, int attempts) {

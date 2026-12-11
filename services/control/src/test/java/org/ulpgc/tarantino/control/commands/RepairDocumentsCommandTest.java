@@ -192,7 +192,7 @@ class RepairDocumentsCommandTest {
         }
 
         @Override
-        public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode) {
+        public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode, String sha256) {
             String request = holder.workerId() + " -> " + targetNode;
             asked.add(request);
             clock.advance(eachCopyTakes);
