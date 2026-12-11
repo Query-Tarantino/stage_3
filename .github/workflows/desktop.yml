@@ -1,0 +1,131 @@
+name: Desktop
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    paths: [devops/**, services/front-end/**, .github/workflows/desktop.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DESKTOP_JAR: services/front-end/target/front-end-1.0-SNAPSHOT.jar
+  INPUT: target/desktop-input
+  IMAGE: target/desktop
+  MODULES: java.se,jdk.unsupported,jdk.management,jdk.httpserver,jdk.net,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.naming.dns,jdk.crypto.cryptoki
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package for ${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows, arch: x64, runner: windows-latest}
+          - {os: windows, arch: arm64, runner: windows-11-arm}
+          - {os: linux, arch: x64, runner: ubuntu-latest}
+          - {os: linux, arch: arm64, runner: ubuntu-24.04-arm}
+          - {os: macos, arch: x64, runner: macos-15-intel}
+          - {os: macos, arch: arm64, runner: macos-latest}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Build the desktop jar
+        run: mvn -B -ntp -DskipTests -pl services/front-end -am package
+
+      - name: Stage the package with delivery.stage
+        run: |
+          version="3.${{ github.run_number }}.0"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "ARTIFACT=tarantino-desktop-$version-${{ matrix.os }}-${{ matrix.arch }}" >> "$GITHUB_ENV"
+          java -jar "$DESKTOP_JAR" delivery stage "$INPUT" "$version"
+
+      - name: Build the application image on Linux
+        if: matrix.os == 'linux'
+        run: |
+          jpackage --type app-image --name query-tarantino --dest "$IMAGE" --input "$INPUT" \
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
+            --java-options '-Dtarantino.distribution=$APPDIR' --add-modules "$MODULES" \
+            --jlink-options '--strip-debug --no-man-pages --no-header-files'
+          tar -C "$IMAGE" -czf "$ARTIFACT.tar.gz" query-tarantino
+
+      - name: Build the application image on macOS
+        if: matrix.os == 'macos'
+        run: |
+          jpackage --type app-image --name "Query Tarantino" --dest "$IMAGE" --input "$INPUT" \
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
+            --java-options '-Dtarantino.distribution=$APPDIR' --add-modules "$MODULES" \
+            --jlink-options '--strip-debug --no-man-pages --no-header-files'
+          ditto -c -k --keepParent "$IMAGE/Query Tarantino.app" "$ARTIFACT.zip"
+
+      - name: Build the application image on Windows
+        if: matrix.os == 'windows'
+        run: |
+          printf 'win-console=true\n' > target/query-tarantino.properties
+          jpackage --type app-image --name "Query Tarantino" --dest "$IMAGE" --input "$INPUT" \
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain --app-version "$VERSION" \
+            --java-options '-Dtarantino.distribution=$APPDIR' --java-options '-Djavax.net.ssl.trustStoreType=Windows-ROOT' \
+            --add-modules "$MODULES,jdk.crypto.mscapi" --add-launcher query-tarantino=target/query-tarantino.properties \
+            --jlink-options '--strip-debug --no-man-pages --no-header-files'
+          pwsh -NoProfile -Command "Compress-Archive -Path '$IMAGE/Query Tarantino' -DestinationPath '$ARTIFACT.zip'"
+
+      - name: Check that the packaged service answers its own CLI
+        if: matrix.os == 'linux'
+        env:
+          TARANTINO_HOME: ${{ runner.temp }}/desktop-home
+        run: |
+          cd "${{ runner.temp }}"
+          set +e
+          "$GITHUB_WORKSPACE/$IMAGE/query-tarantino/bin/query-tarantino" delivery stage again "$VERSION" | tee stage.log
+          set -e
+          grep -q "A package is staged from a clone" stage.log
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ env.ARTIFACT }}.*
+          if-no-files-found: error
+
+  publish:
+    name: Publish desktop-<short commit>
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Publish the packages and SHA256SUMS as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release
+          sha256sum tarantino-desktop-* > SHA256SUMS
+          tag="desktop-$(cut -c1-7 <<< "$GITHUB_SHA")"
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "$tag" \
+            --notes "Desktop packages of $GITHUB_SHA (SPEC §14.1)." tarantino-desktop-* SHA256SUMS
