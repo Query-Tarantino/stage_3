@@ -52,6 +52,15 @@ public class Main {
         }
     }
 
+    /**
+     * Runs the checks in a caller's JVM with that environment, giving the exit code {@link #main} exits with (SPEC §14.2).
+     * The JDK reads {@code jdk.httpclient.enableAllMethodRetry} once, at the JVM's first request, so that JVM sets it when
+     * it starts, as {@link #main} does.
+     */
+    public static int run(List<String> args, Map<String, String> environment) {
+        return run(args.toArray(String[]::new), environment);
+    }
+
     static int run(String[] args, Map<String, String> environment) {
         try {
             ChecksConfig config = ChecksConfig.from(environment);

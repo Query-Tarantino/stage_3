@@ -37,10 +37,10 @@ public final class RecoveryDelay {
         this.root = root;
     }
 
-    public int run(List<String> recoveryRuns, OperationOutput output) {
+    public int run(List<String> recoveryRuns, Map<String, String> environment, OperationOutput output) {
         List<String> command = new ArrayList<>(List.of(OPERATION));
         command.addAll(recoveryRuns);
-        String runId = records.open(root.resolve(RUNS), EXPERIMENT, command, Map.of());
+        String runId = records.open(root.resolve(RUNS), EXPERIMENT, command, environment);
         Path runDirectory = root.resolve(RUNS).resolve(runId);
         RunLog log = new RunLog(output);
         log.run(runId);
@@ -48,8 +48,8 @@ public final class RecoveryDelay {
         HYPOTHESES.forEach(log::line);
         List<String> arguments = new ArrayList<>(List.of("recovery-delay", runDirectory.toString()));
         recoveryRuns.stream().map(root::resolve).map(Path::toString).forEach(arguments::add);
-        int exit = bench.run(arguments);
-        records.close(runDirectory);
+        int exit = bench.bench(arguments, environment);
+        records.close(runDirectory, environment);
         log.line("Results in " + root.relativize(runDirectory));
         log.keepIn(runDirectory.resolve("log.txt"));
         return exit;

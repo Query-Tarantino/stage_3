@@ -75,7 +75,7 @@ class RecoverRowTest {
         }
 
         @Override
-        public void close(Path runDirectory) {
+        public void close(Path runDirectory, Map<String, String> environment) {
             steps.add("close");
         }
     }

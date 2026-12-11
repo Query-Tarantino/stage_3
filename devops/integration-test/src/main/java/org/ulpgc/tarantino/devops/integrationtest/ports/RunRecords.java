@@ -7,8 +7,9 @@ import java.util.Map;
 /** {@code bench manifest start} and {@code finish} (SPEC §9). */
 public interface RunRecords {
 
-    /** Opens a run in that directory of runs: its id. */
-    String open(Path runs, String experiment, List<String> command, Map<String, String> variables);
+    /** Opens a run in that directory of runs, recording the TARANTINO_ variables of that environment: its id. */
+    String open(Path runs, String experiment, List<String> command, Map<String, String> environment);
 
-    void close(Path runDirectory);
+    /** Closes the run with the same environment it was opened with. */
+    void close(Path runDirectory, Map<String, String> environment);
 }

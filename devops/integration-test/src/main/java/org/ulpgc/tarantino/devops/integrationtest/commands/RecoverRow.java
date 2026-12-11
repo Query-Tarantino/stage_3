@@ -213,7 +213,7 @@ public final class RecoverRow {
                 return;
             }
             stack.saveLogs(directory.resolve("logs"));
-            records.close(directory);
+            records.close(directory, settings.variables());
             log.keepIn(directory.resolve("log.txt"));
         }
 

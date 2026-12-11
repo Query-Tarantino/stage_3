@@ -39,11 +39,13 @@ public final class DesktopMain {
     private static final String NO_BROWSER = "--no-browser";
     private static final Duration COMMAND_LINE_POLL = Duration.ofMillis(500);
     private static final int OK = 200;
+    private static final String RETRY_EVERY_METHOD = "jdk.httpclient.enableAllMethodRetry";
 
     private DesktopMain() {
     }
 
     public static void main(String[] args) throws Exception {
+        resendEveryMethodOnAClosedConnection();
         DesktopFactory factory = new DesktopFactory(DesktopSettings.read(DesktopHome.current(), System.getenv()));
         List<String> arguments = List.of(args);
         URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
@@ -60,6 +62,15 @@ public final class DesktopMain {
         System.out.println("Query Tarantino is at " + page);
         open(factory, page, browse);
         new CountDownLatch(1).await();
+    }
+
+    /**
+     * The {@code checks} this JVM runs in process need what their own {@code main} sets: the JDK resends a request of any
+     * method once when it met a pooled connection the gateway's reload closed (SPEC §12.3). The JDK reads it at the JVM's
+     * first request, so it is set before any.
+     */
+    private static void resendEveryMethodOnAClosedConnection() {
+        System.setProperty(RETRY_EVERY_METHOD, Boolean.TRUE.toString());
     }
 
     static Javalin start(DesktopFactory factory) {

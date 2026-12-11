@@ -38,6 +38,6 @@ public final class RecoveryDelayOperation implements Operation {
             output.line("Usage: " + usage());
             return WRONG_USAGE;
         }
-        return new RecoveryDelay(new BenchRunRecords(), new InProcessBench(), root).run(arguments, output);
+        return new RecoveryDelay(new BenchRunRecords(), new InProcessBench(), root).run(arguments, System.getenv(), output);
     }
 }

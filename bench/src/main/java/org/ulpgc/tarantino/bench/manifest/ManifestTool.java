@@ -52,7 +52,7 @@ public final class ManifestTool {
      * recording these TARANTINO_ variables with the environment's (SPEC §9 and §14.2).
      */
     public static String open(Path runsDirectory, String experiment, int clientConcurrency, List<String> command, Map<String, String> variables) {
-        Map<String, String> environment = new HashMap<>(System.getenv());
+        Map<String, String> environment = new HashMap<>(ToolEnvironment.current());
         environment.putAll(variables);
         return start(runsDirectory, experiment, clientConcurrency, command, new ProcessCommandRunner(), Lab.ofOperator(),
                 ServiceConfiguration.tarantinoVariables(environment)).runId();
