@@ -8,6 +8,7 @@ import org.ulpgc.tarantino.devops.core.adapters.SystemProcessRunner;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.builds.FillCacheOperation;
 import org.ulpgc.tarantino.devops.delivery.ManifestOperation;
+import org.ulpgc.tarantino.devops.delivery.adapters.operations.StageOperation;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
@@ -102,6 +103,7 @@ import org.ulpgc.tarantino.devops.monitor.commands.ReadBook;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
 import java.net.InetAddress;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -185,6 +187,7 @@ public final class DesktopFactory {
         BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new FillCacheOperation(distribution, settings.home().resolve("builds/benchmarks"), System.getenv()),
+                new StageOperation(packaged, DesktopFactory::desktopJar, clock),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
@@ -305,6 +308,16 @@ public final class DesktopFactory {
             return InetAddress.getLocalHost().getHostName();
         } catch (UnknownHostException unnamed) {
             return LOOPBACK;
+        }
+    }
+
+    /** The packaged desktop jar, or empty when the service runs from classes in a development environment. */
+    private static Optional<Path> desktopJar() {
+        try {
+            Path location = Path.of(DesktopFactory.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            return Optional.of(location).filter(path -> path.getFileName().toString().endsWith(".jar"));
+        } catch (URISyntaxException | NullPointerException unavailable) {
+            return Optional.empty();
         }
     }
 

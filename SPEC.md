@@ -1476,6 +1476,7 @@ The cluster is also operated from a downloadable application, so that a lab comp
 | `SHA256SUMS` | The SHA-256 of every archive and native installer of the release |
 
 - `.github/workflows/desktop.yml` builds one artifact per system and architecture on a runner of that system, on every push to `dev` and `main` and on every pull request that touches `devops/`, `services/front-end/` or the workflow. On `dev` and `main` it publishes them, with `SHA256SUMS`, in the GitHub release `desktop-<short commit>`, a prerelease; on a pull request it keeps them as workflow artifacts only.
+- `delivery.stage <directory> <version>` runs from the source checkout and uses Java to prepare the `jpackage` input: the desktop jar, `cluster/`, `workload/` and their checksum manifest. It excludes machine-specific inventory files and team notes, and refuses to stage a package from another package.
 - `distribution.json` is in the application folder and holds `version`, `commit`, the full 40-character SHA it was built from, `built_at` and `files`, the SHA-256 of every application file outside the runtime. The images the package deploys are `querytarantino/<image>:<commit>` (§2.4).
 - Its version is `3.<run number>.0` of the workflow, because `jpackage` takes only numbers.
 - The launcher, `Query Tarantino` on Windows and macOS and `bin/query-tarantino` on Linux, starts the desktop service and opens `http://127.0.0.1:<TARANTINO_DESKTOP_PORT>/` in the default browser. A second launch on the same computer only opens the browser: the first one holds the port.

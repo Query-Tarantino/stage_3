@@ -51,17 +51,10 @@ jobs:
       - name: Prepare the package and write its manifest
         shell: bash
         run: |
-          mkdir -p target/desktop-input target/desktop-root target/desktop-installer
-          cp services/front-end/target/front-end-1.0-SNAPSHOT.jar target/desktop-input/
-          mkdir -p target/desktop-input/cluster
-          cp cluster/compose.node.yml cluster/compose.node.desktop.yml \
-            cluster/resources.env cluster/timing.env target/desktop-input/cluster/
-          cp -R cluster/configurations cluster/designs cluster/consul cluster/mongo \
-            target/desktop-input/cluster/
-          cp -R workload target/desktop-input/
+          mkdir -p target/desktop-root target/desktop-installer
           java -cp services/front-end/target/front-end-1.0-SNAPSHOT.jar \
-            org.ulpgc.tarantino.devops.delivery.DistributionManifestWriter \
-            target/desktop-input "3.${GITHUB_RUN_NUMBER}.0" "$GITHUB_SHA"
+            org.ulpgc.tarantino.frontend.DesktopMain delivery stage \
+            target/desktop-input "3.${GITHUB_RUN_NUMBER}.0"
           jpackage --type app-image --name 'Query Tarantino' --input target/desktop-input \
             --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
             --app-version "3.${GITHUB_RUN_NUMBER}.0" \
