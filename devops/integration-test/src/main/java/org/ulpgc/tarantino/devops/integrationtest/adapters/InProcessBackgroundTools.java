@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.devops.integrationtest.adapters;
 
+import org.ulpgc.tarantino.bench.containers.StatsTool;
 import org.ulpgc.tarantino.bench.faultload.FaultLoadTool;
 import org.ulpgc.tarantino.bench.health.HealthTool;
 import org.ulpgc.tarantino.common.config.ToolEnvironment;
@@ -19,7 +20,8 @@ public final class InProcessBackgroundTools implements BackgroundTools {
 
     private static final Map<String, BiFunction<List<String>, CountDownLatch, Integer>> TOOLS = Map.of(
             FAULT_LOAD, FaultLoadTool::runUntil,
-            HEALTH, HealthTool::runUntil);
+            HEALTH, HealthTool::runUntil,
+            STATS, StatsTool::runUntil);
 
     @Override
     public Running start(String tool, List<String> arguments, Map<String, String> environment, OperationOutput output) {

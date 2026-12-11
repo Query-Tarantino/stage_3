@@ -6,13 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The {@code bench} tools that run beside an experiment until it stops them, {@code fault-load} and {@code health},
+ * The {@code bench} tools that run beside an experiment until it stops them, {@code fault-load}, {@code health} and {@code stats},
  * in this JVM with their arguments and environment, printing into that output (SPEC §8.4, §14.2).
  */
 public interface BackgroundTools {
 
     String FAULT_LOAD = "fault-load";
     String HEALTH = "health";
+    String STATS = "stats";
 
     /** Starts that tool; it runs until {@link Running#stop()}. */
     Running start(String tool, List<String> arguments, Map<String, String> environment, OperationOutput output);
