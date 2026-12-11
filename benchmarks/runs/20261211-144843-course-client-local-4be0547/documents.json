@@ -1,0 +1,10 @@
+{
+  "run_dir" : "benchmarks/runs/20261211-144843-course-client-local-4be0547",
+  "index_version" : null,
+  "passed" : false,
+  "failure_kind" : "FUNCTIONAL_MISMATCH",
+  "failure_detail" : "No /documents/ paths found in gateway logs under benchmarks/runs/20261211-144843-course-client-local-4be0547/gateway",
+  "paths_checked" : 0,
+  "instances" : [ ],
+  "comparisons" : [ ]
+}

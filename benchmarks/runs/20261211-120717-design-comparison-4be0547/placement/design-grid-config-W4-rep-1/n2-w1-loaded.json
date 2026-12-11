@@ -1,0 +1,24 @@
+{
+  "worker_id" : "n2-w1",
+  "node" : "n2",
+  "design" : "grid",
+  "index_version" : "g1-b13-33acd48e",
+  "heap_used_mb" : 319.7,
+  "documents" : 1330,
+  "document_bytes" : 543215130,
+  "local" : null,
+  "grid" : {
+    "members" : [ "n1-w1", "n2-w1", "n3-w1", "n4-w1" ],
+    "cluster_safe" : true,
+    "partitions_owned" : 68,
+    "entries_owned" : 487508,
+    "entries_backup" : 489309,
+    "metadata_owned" : 695,
+    "metadata_backup" : 700,
+    "owned_cost_mb" : 122.2,
+    "backup_cost_mb" : 122.0,
+    "published_entries_owned" : 487508,
+    "published_postings_owned" : 4290327,
+    "published_metadata_owned" : 695
+  }
+}
