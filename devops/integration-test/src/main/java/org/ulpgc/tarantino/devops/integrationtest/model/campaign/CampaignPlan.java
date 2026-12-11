@@ -24,6 +24,8 @@ public final class CampaignPlan {
     private static final List<String> BEHAVIOUR = List.of("index-freshness", "routing-trace", "role-rotation");
     private static final List<String> FAULTS = List.of("F1-one-node", "F2-two-nodes", "L1-majority-loss");
     private static final String SIX_SCENARIO = "F3-three-nodes";
+    /** The scenarios whose runs {@code bench fault-summary} reads, as {@code fault_runs} listed them. */
+    public static final List<String> SUMMARISED_SCENARIOS = Stream.concat(FAULTS.stream(), Stream.of(SIX_SCENARIO)).toList();
     private static final String JAR_PLACEHOLDER = "<path to load-test.jar>";
 
     private CampaignPlan() {
