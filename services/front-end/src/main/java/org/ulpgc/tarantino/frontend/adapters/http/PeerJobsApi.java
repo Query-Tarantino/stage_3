@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 
 /**
  * {@code POST /peer/operations/{operation}} from the group's operator machine, and the jobs it started with their logs,
- * which it can stop (SPEC §14.4 and §14.7).
+ * which it can stop, and the benchmark jobs, which any computer of the lab may read (SPEC §14.4, §14.5 and §14.7).
  */
 public final class PeerJobsApi {
 
@@ -35,8 +35,8 @@ public final class PeerJobsApi {
 
     public void register(Javalin app) {
         app.post(PeerMessages.OPERATIONS, this::start);
-        app.get(PeerMessages.JOB, context -> routes.job(context, startedForTheOperator(context)));
-        app.get(PeerMessages.JOB_LOG, context -> routes.log(context, startedForTheOperator(context)));
+        app.get(PeerMessages.JOB, context -> routes.job(context, readableBy(context)));
+        app.get(PeerMessages.JOB_LOG, context -> routes.log(context, readableBy(context)));
         app.delete(PeerMessages.JOB, context -> routes.stop(context, startedForTheOperator(context)));
     }
 
@@ -48,6 +48,12 @@ public final class PeerJobsApi {
         OperationRequest request = context.bodyAsClass(OperationRequest.class);
         Membership membership = operatorsGroup(request.groupId(), context.ip());
         routes.start(context, name, Optional.ofNullable(request.arguments()).orElse(List.of()), membership.copy().name());
+    }
+
+    /** A benchmark job for any computer of the lab; a node operation's job only for the group's operator machine. */
+    private Predicate<Job> readableBy(Context context) {
+        boolean operator = enrollment.membership().map(membership -> enrollment.fromOperator(membership.copy().groupId(), context.ip())).orElse(false);
+        return job -> PeerBenchmarksApi.benchmark(job) || operator && nodeOperations.contains(OperationName.parse(job.operation()));
     }
 
     private Predicate<Job> startedForTheOperator(Context context) {

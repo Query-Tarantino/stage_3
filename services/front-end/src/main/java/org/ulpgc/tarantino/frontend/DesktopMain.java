@@ -13,10 +13,12 @@ import org.ulpgc.tarantino.frontend.adapters.http.AdminApi;
 import org.ulpgc.tarantino.frontend.adapters.http.GroupApi;
 import org.ulpgc.tarantino.frontend.adapters.http.LibraryApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerApi;
+import org.ulpgc.tarantino.frontend.adapters.http.PeerBenchmarksApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerJobsApi;
 import org.ulpgc.tarantino.frontend.adapters.http.PeerServer;
 import org.ulpgc.tarantino.frontend.adapters.http.PrerequisitesApi;
 import org.ulpgc.tarantino.frontend.adapters.http.RolesApi;
+import org.ulpgc.tarantino.frontend.adapters.http.RunFiles;
 import org.ulpgc.tarantino.frontend.adapters.http.WebServer;
 import org.ulpgc.tarantino.frontend.model.DesktopSettings;
 
@@ -88,7 +90,8 @@ public final class DesktopMain {
         JobRunner jobs = factory.jobRunner();
         jobs.closeInterruptedJobs();
         PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
-                new PeerJobsApi(factory.enrollment(), factory.nodeOperations(), jobs, factory.jobStore())::register));
+                new PeerJobsApi(factory.enrollment(), factory.nodeOperations(), jobs, factory.jobStore())::register,
+                new PeerBenchmarksApi(factory.enrollment(), factory.catalog(), jobs, factory.jobStore(), new RunFiles(factory.distribution()))::register));
         startDiscovery(factory);
         new SeatKeeper(factory.enrollment(), jobs, factory.roles()).start();
         return WebServer.start(factory.settings().desktopPort(), List.of(

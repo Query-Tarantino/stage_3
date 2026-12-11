@@ -222,6 +222,11 @@ public final class DesktopFactory {
         return nodeOperationNames;
     }
 
+    /** The package or the clone this service runs from, whose {@code benchmarks/runs} holds its runs. */
+    public Path distribution() {
+        return distribution;
+    }
+
     public DesktopSettings settings() {
         return settings;
     }
