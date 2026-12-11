@@ -4,6 +4,7 @@ import io.javalin.Javalin;
 import org.ulpgc.tarantino.devops.core.adapters.DesktopHome;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
+import org.ulpgc.tarantino.frontend.adapters.DistributionDirectory;
 import org.ulpgc.tarantino.frontend.adapters.SeatKeeper;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
 import org.ulpgc.tarantino.frontend.adapters.jobs.AdminJobService;
@@ -31,6 +32,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 
 /**
@@ -49,6 +51,10 @@ public final class DesktopMain {
     }
 
     public static void main(String[] args) throws Exception {
+        Optional<Integer> relaunched = DistributionDirectory.relaunchedInside(DesktopMain.class, args);
+        if (relaunched.isPresent()) {
+            System.exit(relaunched.get());
+        }
         resendEveryMethodOnAClosedConnection();
         countARefusedConnectionAsTheLoadsOwnError();
         DesktopFactory factory = new DesktopFactory(DesktopSettings.read(DesktopHome.current(), System.getenv()));
