@@ -1633,6 +1633,7 @@ The operator machine acts on the nodes of its group through their desktop servic
 | `deployment.node-stop`, `node-restore`, `node-pause`, `node-resume` | `scripts/chaos/kill-node.sh`, `restore-node.sh`, `pause-node.sh`, `resume-node.sh` | Every process of the node killed, started from `node.env`, paused or resumed |
 | `deployment.process-kill <process>`, `process-start <process>` | `scripts/chaos/kill-process.sh`, `start-process.sh` | One process |
 | `monitor.node-logs <process>` | The `ssh` of `cluster/collect.sh` | `docker compose logs --no-color --timestamps` |
+| `monitor.node-processes`, `monitor.replica-set`, `monitor.consul-members`, `monitor.control-workers` | The `ssh` of `cluster/status.sh` | `docker compose ps` of every profile, and `rs.status()`, `consul members` and `GET /control/workers` run inside the node's `mongo`, `consul` and `control` |
 | `monitor.node-samples <containers\|host>` | The `ssh` streams of `bench record` | `containers` prints the lines of `docker stats --format '{{json .}}'`; `host` prints `source host` or `source docker-vm`, then the lines of the host loop of `bench record` (§9): the number of processors once, then every second the `cpu` line of `/proc/stat`, `MemTotal` and `MemAvailable` of `/proc/meminfo`, the line of the node's interface in `/proc/net/dev` and `end-of-reading`. On Docker Engine the desktop service reads those files in Java, the interface being the one of its LAN address; on Docker Desktop the loop runs inside Docker's VM, in a container of the node's worker image with host networking, on `eth0`. Both run until the operator machine stops the job with `DELETE /peer/jobs/{job_id}` |
 
 ### 14.8 From the scripts to Java
@@ -1647,7 +1648,7 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/sync-mirror.sh`, `cluster/corpus/check-mirror.sh` | `session.sh` | `deployment.seat-up`, which copies the mirror and checks it in Java (§14.4) | The mirror checked against `workload/corpus.sha256` | implemented |
 | `cluster/node-facts.sh` | `session.sh`, `bench manifest` | `deployment.node-facts`, which `bench manifest` reads when the desktop service runs it | The manifest of a run | implemented |
 | `cluster/deploy.sh`, `cluster/teardown.sh` | Experiments, scenarios, the operator | `deployment.deploy <design> <configuration>`, `deployment.teardown` | `integration-test.e2e` | implemented |
-| `cluster/status.sh` | The operator | `monitor.status` | The same picture as §2.4 | pending |
+| `cluster/status.sh` | The operator | `monitor.status`, which reads every node through the node operations of §14.7 | The same picture as §2.4 | implemented |
 | `cluster/collect.sh` | Experiments and scenarios | `monitor.collect <run dir> [<trial>]` | The files of §9 | implemented |
 | `cluster/bench.sh`, `cluster/checks.sh` | Experiments and the operator | `integration-test.bench <tool> [<argument>…]`, `integration-test.checks [<argument>…]` | The same tools, in process | implemented |
 | `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | implemented |

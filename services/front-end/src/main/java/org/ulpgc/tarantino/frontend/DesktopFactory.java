@@ -44,8 +44,10 @@ import org.ulpgc.tarantino.devops.integrationtest.commands.LabSessions;
 import org.ulpgc.tarantino.devops.integrationtest.commands.LocalComparison;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.StatusOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.ProcHostLoop;
+import org.ulpgc.tarantino.devops.monitor.commands.ClusterStatus;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 import org.ulpgc.tarantino.devops.integrationtest.commands.RoleRotation;
 import org.ulpgc.tarantino.devops.integrationtest.commands.RoutingTrace;
@@ -58,6 +60,7 @@ import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpNodeFleet;
 import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
 import org.ulpgc.tarantino.devops.deployment.model.node.NodeAction;
 import org.ulpgc.tarantino.devops.monitor.NodeLogs;
+import org.ulpgc.tarantino.devops.monitor.NodeStatus;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 import org.ulpgc.tarantino.devops.deployment.adapters.ClusterFilesSource;
@@ -162,7 +165,8 @@ public final class DesktopFactory {
         List<Operation> nodeOperations = Stream.<Stream<? extends Operation>>of(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
                         new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress))),
                 NetworkEndOperation.both().stream(),
-                Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
+                Stream.of(NodeAction.DEPLOYMENT, List.of(NodeLogs.ACTION), NodeStatus.ACTIONS).flatMap(List::stream)
+                        .map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
                 .<Operation>flatMap(operations -> operations).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
@@ -178,7 +182,7 @@ public final class DesktopFactory {
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
-                new CollectOperation(enrollment, logs, distribution),
+                new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
                 new EndToEndOperation(new EndToEnd(group, tools, runs, distribution, clock)),
                 ToolOperation.bench(tools, group), ToolOperation.checks(tools, group));
         SingleDeployment oneDeployment = new SingleDeployment(group, runs, distribution);
