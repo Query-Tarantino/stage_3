@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
@@ -131,12 +132,14 @@ public final class DesktopFactory {
         DeployGroup deploy = new DeployGroup(enrollment, fleet, source, lastDeployment, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
         DevStackRowRecovery rows = new DevStackRowRecovery(processes, distribution);
         CollectLogs logs = new CollectLogs(fleet);
+        EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, packaged.cluster(), System.getenv());
+        InProcessBench tools = new InProcessBench();
         this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution),
-                new EndToEndOperation(new EndToEnd(new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, packaged.cluster(), System.getenv()),
-                        new InProcessBench(), new BenchRunRecords(), distribution, clock))),
+                new EndToEndOperation(new EndToEnd(group, tools, new BenchRunRecords(), distribution, clock)),
+                ToolOperation.bench(tools, group), ToolOperation.checks(tools, group)),
                 nodeOperations.stream()).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
