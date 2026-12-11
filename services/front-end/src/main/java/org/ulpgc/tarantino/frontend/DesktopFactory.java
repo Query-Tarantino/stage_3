@@ -15,6 +15,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DistributionCheckout;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.GroupLabNodes;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.HttpIngestion;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBackgroundTools;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
@@ -24,6 +25,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.Comparison
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.FaultOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.GroupExperimentOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.NetworkEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
@@ -151,9 +153,11 @@ public final class DesktopFactory {
         this.roles = new GroupRoles(enrollment, new HttpControlClient());
         DockerSampleStreams samples = new DockerSampleStreams(processes, settings.home(), engine,
                 new ProcHostLoop(Path.of(PROC), Runtime.getRuntime().availableProcessors()), host::lanAddress);
-        List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
-                new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress))),
-                Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
+        List<Operation> nodeOperations = Stream.<Stream<? extends Operation>>of(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
+                        new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress))),
+                NetworkEndOperation.both().stream(),
+                Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
+                .<Operation>flatMap(operations -> operations).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
         FileDeploymentRecord lastDeployment = new FileDeploymentRecord(settings.home());
@@ -162,8 +166,9 @@ public final class DesktopFactory {
         CollectLogs logs = new CollectLogs(fleet);
         EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, fleet, clock,
                 packaged.cluster(), System.getenv());
-        InProcessBench tools = new InProcessBench();
-        BenchRunRecords runs = new BenchRunRecords();
+        GroupLabNodes labNodes = new GroupLabNodes(group);
+        InProcessBench tools = new InProcessBench(labNodes);
+        BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
