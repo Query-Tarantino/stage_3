@@ -1,0 +1,76 @@
+package org.ulpgc.tarantino.devops.integrationtest.adapters;
+
+import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
+import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
+import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
+import org.ulpgc.tarantino.devops.deployment.commands.Enrollment;
+import org.ulpgc.tarantino.devops.deployment.commands.PlanDeployment;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
+import org.ulpgc.tarantino.devops.deployment.model.group.Group;
+import org.ulpgc.tarantino.devops.deployment.model.group.Member;
+import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
+
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** The group of this operator machine, through {@code deployment.deploy}, {@code deployment.teardown} and {@code monitor.collect} (SPEC §14.7). */
+public final class EnrolledGroupDeployment implements GroupDeployment {
+
+    private static final String DEFAULT_PUBLIC_PORT = "80";
+    private static final int OPERATIONS_PORT = 8081;
+    private static final int CONSUL_HTTP_PORT = 8500;
+
+    private final Enrollment enrollment;
+    private final DeployGroup deploy;
+    private final CollectLogs logs;
+    private final Path cluster;
+    private final Map<String, String> processEnvironment;
+
+    public EnrolledGroupDeployment(Enrollment enrollment, DeployGroup deploy, CollectLogs logs, Path cluster, Map<String, String> processEnvironment) {
+        this.enrollment = enrollment;
+        this.deploy = deploy;
+        this.logs = logs;
+        this.cluster = cluster;
+        this.processEnvironment = Map.copyOf(processEnvironment);
+    }
+
+    @Override
+    public int deploy(DeploymentChoice choice, OperationOutput output) throws InterruptedException {
+        return deploy.deploy(choice, output);
+    }
+
+    @Override
+    public int teardown(OperationOutput output) throws InterruptedException {
+        return deploy.teardown(output);
+    }
+
+    /** As {@code export_lab_defaults}: what the process has wins, then the deployment's files and variants, then the addresses. */
+    @Override
+    public Map<String, String> environment(DeploymentChoice choice) {
+        Map<String, String> environment = new HashMap<>(processEnvironment);
+        EnvFiles.read(cluster.resolve("designs").resolve(choice.design() + ".env")).forEach(environment::putIfAbsent);
+        choice.variants().forEach(environment::putIfAbsent);
+        EnvFiles.read(cluster.resolve("timing.env")).forEach(environment::putIfAbsent);
+        List<String> servers = group().nodes().stream().limit(PlanDeployment.SERVER_COUNT).map(Member::address).toList();
+        String first = servers.getFirst();
+        String port = EnvFiles.read(cluster.resolve("resources.env")).getOrDefault("TARANTINO_PUBLIC_PORT", DEFAULT_PUBLIC_PORT);
+        environment.putIfAbsent("TARANTINO_PUBLIC_URL", "http://" + first + ":" + port);
+        environment.putIfAbsent("TARANTINO_OPERATIONAL_URL", "http://" + first + ":" + OPERATIONS_PORT);
+        environment.putIfAbsent("TARANTINO_CONSUL", "http://" + first + ":" + CONSUL_HTTP_PORT);
+        environment.putIfAbsent("TARANTINO_MONGO_URI", PlanDeployment.mongoUri(servers));
+        return environment;
+    }
+
+    @Override
+    public int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException {
+        return logs.collect(group(), runDirectory, trial, output);
+    }
+
+    private Group group() {
+        return enrollment.refresh().orElseThrow(() -> new IllegalStateException("This computer has no group"));
+    }
+}

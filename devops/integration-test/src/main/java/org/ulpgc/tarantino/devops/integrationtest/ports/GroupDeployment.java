@@ -1,0 +1,21 @@
+package org.ulpgc.tarantino.devops.integrationtest.ports;
+
+import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Optional;
+
+/** The group this operator machine deploys: deploying, tearing down, its lab environment and its logs (SPEC §14.7). */
+public interface GroupDeployment {
+
+    int deploy(DeploymentChoice choice, OperationOutput output) throws InterruptedException;
+
+    int teardown(OperationOutput output) throws InterruptedException;
+
+    /** What {@code export_lab_defaults} exported for the tools: the deployment's files and the addresses of {@code n1} to {@code n3}. */
+    Map<String, String> environment(DeploymentChoice choice);
+
+    int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException;
+}
