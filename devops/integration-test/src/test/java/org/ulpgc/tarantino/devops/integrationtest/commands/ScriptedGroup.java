@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 final class ScriptedGroup implements GroupDeployment {
 
     static final String OPERATIONAL_URL = "http://n1:8081";
+    static final String PUBLIC_URL = "http://n1:80";
 
     private final List<String> steps;
     private final int deployExit;
@@ -39,7 +40,7 @@ final class ScriptedGroup implements GroupDeployment {
 
     @Override
     public Map<String, String> environment(DeploymentChoice choice) {
-        return Map.of("TARANTINO_OPERATIONAL_URL", OPERATIONAL_URL);
+        return Map.of("TARANTINO_OPERATIONAL_URL", OPERATIONAL_URL, "TARANTINO_PUBLIC_URL", PUBLIC_URL, "TARANTINO_FAULT_SECONDS", "0");
     }
 
     @Override
