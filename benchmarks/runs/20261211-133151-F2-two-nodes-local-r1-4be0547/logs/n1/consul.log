@@ -1,0 +1,175 @@
+consul-1  | 2026-12-11T13:33:22.837024399Z ==> Starting Consul agent...
+consul-1  | 2026-12-11T13:33:22.837045003Z                Version: '1.22.5'
+consul-1  | 2026-12-11T13:33:22.837047158Z             Build Date: '2026-02-26 11:50:53 +0000 UTC'
+consul-1  | 2026-12-11T13:33:22.837048240Z                Node ID: '84938e05-2454-fbb5-25cc-0a13102620ef'
+consul-1  | 2026-12-11T13:33:22.837049275Z              Node name: 'n1'
+consul-1  | 2026-12-11T13:33:22.837050225Z             Datacenter: 'tarantino' (Segment: '<all>')
+consul-1  | 2026-12-11T13:33:22.837051304Z                 Server: true (Bootstrap: false)
+consul-1  | 2026-12-11T13:33:22.837053396Z            Client Addr: [0.0.0.0] (HTTP: 8500, HTTPS: -1, gRPC: -1, gRPC-TLS: -1, DNS: -1)
+consul-1  | 2026-12-11T13:33:22.837054577Z           Cluster Addr: 10.22.146.66 (LAN: 8301, WAN: 8302)
+consul-1  | 2026-12-11T13:33:22.837055561Z      Gossip Encryption: false
+consul-1  | 2026-12-11T13:33:22.837056514Z       Auto-Encrypt-TLS: false
+consul-1  | 2026-12-11T13:33:22.837057430Z            ACL Enabled: false
+consul-1  | 2026-12-11T13:33:22.837058357Z      Reporting Enabled: false
+consul-1  | 2026-12-11T13:33:22.837059281Z     ACL Default Policy: allow
+consul-1  | 2026-12-11T13:33:22.837060227Z              HTTPS TLS: Verify Incoming: false, Verify Outgoing: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:33:22.837061285Z               gRPC TLS: Verify Incoming: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:33:22.837062600Z       Internal RPC TLS: Verify Incoming: false, Verify Outgoing: false (Verify Hostname: false), Min Version: TLSv1_2
+consul-1  | 2026-12-11T13:33:22.837063678Z 
+consul-1  | 2026-12-11T13:33:22.837064576Z ==> Log data will now stream in as it occurs:
+consul-1  | 2026-12-11T13:33:22.837065582Z 
+consul-1  | 2026-12-11T13:33:22.837066463Z 2026-12-11T13:33:22.836Z [WARN]  agent: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T13:33:22.839907965Z 2026-12-11T13:33:22.839Z [WARN]  agent.auto_config: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T13:33:22.894327836Z 2026-12-11T13:33:22.894Z [INFO]  agent.server.raft: initial configuration: index=0 servers=[]
+consul-1  | 2026-12-11T13:33:22.894340898Z 2026-12-11T13:33:22.894Z [INFO]  agent.server.raft: entering follower state: follower="Node at 10.22.146.66:8300 [Follower]" leader-address= leader-id=
+consul-1  | 2026-12-11T13:33:22.895146314Z 2026-12-11T13:33:22.895Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n1.tarantino 10.22.146.66
+consul-1  | 2026-12-11T13:33:22.895463213Z 2026-12-11T13:33:22.895Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n1 10.22.146.66
+consul-1  | 2026-12-11T13:33:22.895468558Z 2026-12-11T13:33:22.895Z [INFO]  agent.router: Initializing LAN area manager
+consul-1  | 2026-12-11T13:33:22.895783058Z 2026-12-11T13:33:22.895Z [INFO]  agent.server: Adding LAN server: server="n1 (Addr: tcp/10.22.146.66:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:33:22.895791529Z 2026-12-11T13:33:22.895Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n1.tarantino area=wan
+consul-1  | 2026-12-11T13:33:22.895803030Z 2026-12-11T13:33:22.895Z [INFO]  agent.server.autopilot: reconciliation now disabled
+consul-1  | 2026-12-11T13:33:22.896392496Z 2026-12-11T13:33:22.896Z [INFO]  agent.server.cert-manager: initialized server certificate management
+consul-1  | 2026-12-11T13:33:22.896959260Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/artist
+consul-1  | 2026-12-11T13:33:22.896963837Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/album
+consul-1  | 2026-12-11T13:33:22.896965297Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/festival
+consul-1  | 2026-12-11T13:33:22.896966373Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/exportedservices
+consul-1  | 2026-12-11T13:33:22.896980665Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/namespaceexportedservices
+consul-1  | 2026-12-11T13:33:22.896985306Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/internal/v1/tombstone
+consul-1  | 2026-12-11T13:33:22.897033801Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/recordlabel
+consul-1  | 2026-12-11T13:33:22.897036072Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/album
+consul-1  | 2026-12-11T13:33:22.897037169Z 2026-12-11T13:33:22.896Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/partitionexportedservices
+consul-1  | 2026-12-11T13:33:22.897038285Z 2026-12-11T13:33:22.897Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/computedexportedservices
+consul-1  | 2026-12-11T13:33:22.897039361Z 2026-12-11T13:33:22.897Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/executive
+consul-1  | 2026-12-11T13:33:22.897040417Z 2026-12-11T13:33:22.897Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/artist
+consul-1  | 2026-12-11T13:33:22.897041467Z 2026-12-11T13:33:22.897Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/concept
+consul-1  | 2026-12-11T13:33:22.897102992Z 2026-12-11T13:33:22.897Z [INFO]  agent: Starting server: address=[::]:8500 network=tcp protocol=http
+consul-1  | 2026-12-11T13:33:22.897105477Z 2026-12-11T13:33:22.897Z [INFO]  agent: started state syncer
+consul-1  | 2026-12-11T13:33:22.897106535Z 2026-12-11T13:33:22.897Z [INFO]  agent: Consul agent running!
+consul-1  | 2026-12-11T13:33:22.897136417Z 2026-12-11T13:33:22.897Z [INFO]  agent: Retry join is supported for the following discovery methods: cluster=LAN discovery_methods="aliyun aws azure digitalocean gce k8s linode mdns os packet scaleway softlayer tencentcloud triton vsphere"
+consul-1  | 2026-12-11T13:33:22.897138931Z 2026-12-11T13:33:22.897Z [INFO]  agent: Joining cluster...: cluster=LAN
+consul-1  | 2026-12-11T13:33:22.897139957Z 2026-12-11T13:33:22.897Z [INFO]  agent: (LAN) joining: lan_addresses=["10.22.146.66", "10.22.146.76", "10.22.146.77"]
+consul-1  | 2026-12-11T13:33:22.898212314Z 2026-12-11T13:33:22.898Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n2 10.22.146.76
+consul-1  | 2026-12-11T13:33:22.898244550Z 2026-12-11T13:33:22.898Z [INFO]  agent.server: Adding LAN server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:33:22.898447128Z 2026-12-11T13:33:22.898Z [INFO]  agent: (LAN) joined: number_of_nodes=2
+consul-1  | 2026-12-11T13:33:22.898460642Z 2026-12-11T13:33:22.898Z [INFO]  agent: Join cluster completed. Synced with initial agents: cluster=LAN num_agents=2
+consul-1  | 2026-12-11T13:33:22.898678896Z 2026-12-11T13:33:22.898Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n2.tarantino 10.22.146.76
+consul-1  | 2026-12-11T13:33:22.898683845Z 2026-12-11T13:33:22.898Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n2.tarantino area=wan
+consul-1  | 2026-12-11T13:33:22.919950146Z 2026-12-11T13:33:22.919Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T13:33:22.919966198Z 2026-12-11T13:33:22.919Z [INFO]  agent.server: Adding LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:33:22.921059499Z 2026-12-11T13:33:22.921Z [INFO]  agent.server: Found expected number of peers, attempting bootstrap: peers="10.22.146.66:8300,10.22.146.76:8300,10.22.146.77:8300"
+consul-1  | 2026-12-11T13:33:22.926808059Z 2026-12-11T13:33:22.926Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:33:22.926819083Z 2026-12-11T13:33:22.926Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:33:28.518970950Z 2026-12-11T13:33:28.518Z [INFO]  agent.server: New leader elected: payload=n3
+consul-1  | 2026-12-11T13:33:30.518864893Z 2026-12-11T13:33:30.518Z [INFO]  agent: Synced node info
+consul-1  | 2026-12-11T13:33:39.087138343Z 2026-12-11T13:33:39.086Z [INFO]  agent: Synced service: service=n1-w1
+consul-1  | 2026-12-11T13:33:39.160527422Z 2026-12-11T13:33:39.160Z [INFO]  agent: Synced service: service=n1-w1-query
+consul-1  | 2026-12-11T13:33:39.426313104Z 2026-12-11T13:33:39.426Z [INFO]  agent: Synced check: check=service:n1-w1
+consul-1  | 2026-12-11T13:33:39.512623244Z 2026-12-11T13:33:39.512Z [INFO]  agent: Synced check: check=service:n1-w1-query
+consul-1  | 2026-12-11T13:33:40.826559144Z 2026-12-11T13:33:40.826Z [INFO]  agent: Synced service: service=control-n1
+consul-1  | 2026-12-11T13:33:42.055247281Z 2026-12-11T13:33:42.055Z [INFO]  agent: Synced check: check=service:control-n1
+consul-1  | 2026-12-11T13:33:52.848589388Z 2026-12-11T13:33:52.848Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n4 10.22.146.78
+consul-1  | 2026-12-11T13:34:28.485980315Z 2026-12-11T13:34:28.485Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="391.01µs" leaderChecksum=d0dfa79f7d44f228 rangeEnd=54 rangeStart=1 readChecksum=d0dfa79f7d44f228
+consul-1  | 2026-12-11T13:35:22.896108948Z 2026-12-11T13:35:22.895Z [WARN]  agent: [core][Channel #1 SubChannel #10]grpc: addrConn.createTransport failed to connect to {Addr: "tarantino-10.22.146.76:8300", ServerName: "n2", }. Err: connection error: desc = "transport: Error while dialing: dial tcp 10.22.146.66:0->10.22.146.76:8300: operation was canceled"
+consul-1  | 2026-12-11T13:35:28.476725486Z 2026-12-11T13:35:28.476Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="70.224µs" leaderChecksum=7274dcbe45ce5171 rangeEnd=65 rangeStart=54 readChecksum=7274dcbe45ce5171
+consul-1  | 2026-12-11T13:36:30.519029195Z 2026-12-11T13:36:30.518Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="138.854µs" leaderChecksum=2899fa8649fcff3c rangeEnd=75 rangeStart=65 readChecksum=2899fa8649fcff3c
+consul-1  | 2026-12-11T13:36:43.408793427Z 2026-12-11T13:36:43.408Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:43.408803910Z 2026-12-11T13:36:43.408Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query?passing from=10.22.146.70:46024 error="rpc error getting client: failed to get conn: rpc error: lead thread didn't get connection"
+consul-1  | 2026-12-11T13:36:43.448002127Z 2026-12-11T13:36:43.447Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-worker?passing from=10.22.146.70:46038 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:43.469395741Z 2026-12-11T13:36:43.469Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:43.488346964Z 2026-12-11T13:36:43.488Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-control?passing from=10.22.146.70:46046 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:43.589423758Z 2026-12-11T13:36:43.589Z [WARN]  agent.cache: handling error in Cache.Notify: cache-type=connect-ca-root error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" index=9
+consul-1  | 2026-12-11T13:36:43.589567414Z 2026-12-11T13:36:43.589Z [WARN]  agent.cache: handling error in Cache.Notify: cache-type=connect-ca-root error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" index=9
+consul-1  | 2026-12-11T13:36:43.589841902Z 2026-12-11T13:36:43.589Z [WARN]  agent.cache: handling error in Cache.Notify: cache-type=connect-ca-root error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" index=9
+consul-1  | 2026-12-11T13:36:43.590103111Z 2026-12-11T13:36:43.589Z [WARN]  agent.cache: handling error in Cache.Notify: cache-type=connect-ca-root error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" index=9
+consul-1  | 2026-12-11T13:36:43.669357849Z 2026-12-11T13:36:43.669Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:43.869227260Z 2026-12-11T13:36:43.869Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.069329535Z 2026-12-11T13:36:44.069Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.269374210Z 2026-12-11T13:36:44.269Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.367962881Z 2026-12-11T13:36:44.367Z [ERROR] agent: Coordinate update error: error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.469442188Z 2026-12-11T13:36:44.469Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.528246779Z 2026-12-11T13:36:44.528Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query?passing from=10.22.146.70:46060 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.565403861Z 2026-12-11T13:36:44.565Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-worker?passing from=10.22.146.70:46074 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.602349908Z 2026-12-11T13:36:44.602Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-control?passing from=10.22.146.70:46086 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.669458775Z 2026-12-11T13:36:44.669Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.869246655Z 2026-12-11T13:36:44.869Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:44.896650285Z 2026-12-11T13:36:44.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:36:44.897097348Z 2026-12-11T13:36:44.897Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.069444042Z 2026-12-11T13:36:45.069Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.269349822Z 2026-12-11T13:36:45.269Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.469573148Z 2026-12-11T13:36:45.469Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.642520071Z 2026-12-11T13:36:45.642Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query?passing from=10.22.146.70:46088 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.669195964Z 2026-12-11T13:36:45.669Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.680499159Z 2026-12-11T13:36:45.680Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-worker?passing from=10.22.146.70:46094 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.718118769Z 2026-12-11T13:36:45.717Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-control?passing from=10.22.146.70:46108 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.871072796Z 2026-12-11T13:36:45.869Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:45.897068745Z 2026-12-11T13:36:45.896Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:46.069369234Z 2026-12-11T13:36:46.069Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.269278764Z 2026-12-11T13:36:46.269Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.476039610Z 2026-12-11T13:36:46.472Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.669452502Z 2026-12-11T13:36:46.669Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.758764257Z 2026-12-11T13:36:46.758Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query?passing from=10.22.146.70:46116 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.796064957Z 2026-12-11T13:36:46.795Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-worker?passing from=10.22.146.70:46126 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.833308796Z 2026-12-11T13:36:46.833Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-control?passing from=10.22.146.70:46136 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.869270717Z 2026-12-11T13:36:46.869Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:46.897238001Z 2026-12-11T13:36:46.897Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.069228377Z 2026-12-11T13:36:47.069Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.205127492Z 2026-12-11T13:36:47.205Z [WARN]  agent.cache: handling error in Cache.Notify: cache-type=connect-ca-root error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" index=9
+consul-1  | 2026-12-11T13:36:47.269222641Z 2026-12-11T13:36:47.269Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.469449284Z 2026-12-11T13:36:47.469Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.669029089Z 2026-12-11T13:36:47.668Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.869157919Z 2026-12-11T13:36:47.869Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.872131078Z 2026-12-11T13:36:47.872Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query?passing from=10.22.146.70:46150 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.896597360Z 2026-12-11T13:36:47.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n4 has failed, no acks received
+consul-1  | 2026-12-11T13:36:47.897757012Z 2026-12-11T13:36:47.897Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:47.910226415Z 2026-12-11T13:36:47.910Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-worker?passing from=10.22.146.70:46160 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:47.947428180Z 2026-12-11T13:36:47.947Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-control?passing from=10.22.146.70:46168 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:48.069271790Z 2026-12-11T13:36:48.069Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:48.269258596Z 2026-12-11T13:36:48.269Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:48.469504990Z 2026-12-11T13:36:48.469Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:48.669086354Z 2026-12-11T13:36:48.669Z [ERROR] agent.http: Request error: method=GET url=/v1/health/service/tarantino-query from=10.22.146.70:37596 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:48.860434269Z 2026-12-11T13:36:48.860Z [WARN]  agent.server.raft: heartbeat timeout reached, starting election: last-leader-addr=10.22.146.77:8300 last-leader-id=65b4561f-1cf3-52e9-219c-6cc0f7b0de61
+consul-1  | 2026-12-11T13:36:48.860455639Z 2026-12-11T13:36:48.860Z [INFO]  agent.server.raft: entering candidate state: node="Node at 10.22.146.66:8300 [Candidate]" term=3
+consul-1  | 2026-12-11T13:36:48.860699591Z 2026-12-11T13:36:48.860Z [ERROR] agent.server.raft: failed to make requestVote RPC: target="{Voter 65b4561f-1cf3-52e9-219c-6cc0f7b0de61 10.22.146.77:8300}" error="dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused" term=3
+consul-1  | 2026-12-11T13:36:48.860964700Z 2026-12-11T13:36:48.860Z [INFO]  agent.server.raft: pre-vote campaign failed, waiting for election timeout: term=2 tally=1 refused=2 votesNeeded=2
+consul-1  | 2026-12-11T13:36:48.896828754Z 2026-12-11T13:36:48.896Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:49.896624469Z 2026-12-11T13:36:49.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:36:49.896637864Z 2026-12-11T13:36:49.896Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:50.897450414Z 2026-12-11T13:36:50.897Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:51.896336438Z 2026-12-11T13:36:51.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n4 has failed, no acks received
+consul-1  | 2026-12-11T13:36:51.897198190Z 2026-12-11T13:36:51.897Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:52.895715112Z 2026-12-11T13:36:52.895Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:36:52.896847222Z 2026-12-11T13:36:52.896Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:53.896466745Z 2026-12-11T13:36:53.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:36:53.896481469Z 2026-12-11T13:36:53.896Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:54.897404716Z 2026-12-11T13:36:54.897Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:55.005996146Z 2026-12-11T13:36:55.005Z [INFO]  agent.server.raft: entering follower state: follower="Node at 10.22.146.66:8300 [Follower]" leader-address= leader-id=
+consul-1  | 2026-12-11T13:36:55.056303274Z 2026-12-11T13:36:55.056Z [INFO]  agent.server: New leader elected: payload=n2
+consul-1  | 2026-12-11T13:36:55.896599670Z 2026-12-11T13:36:55.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n4 has failed, no acks received
+consul-1  | 2026-12-11T13:36:55.897788627Z 2026-12-11T13:36:55.897Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:56.256958612Z 2026-12-11T13:36:56.256Z [INFO]  agent.server.serf.lan: serf: EventMemberFailed: n3 10.22.146.77
+consul-1  | 2026-12-11T13:36:56.256976149Z 2026-12-11T13:36:56.256Z [INFO]  agent.server: Removing LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:36:56.897121659Z 2026-12-11T13:36:56.897Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:57.897880381Z 2026-12-11T13:36:57.897Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:36:58.896698628Z 2026-12-11T13:36:58.896Z [INFO]  agent.server.memberlist.lan: memberlist: Suspect n3 has failed, no acks received
+consul-1  | 2026-12-11T13:36:58.897017428Z 2026-12-11T13:36:58.896Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:36:59.256913170Z 2026-12-11T13:36:59.256Z [INFO]  agent.server.serf.lan: serf: EventMemberFailed: n4 10.22.146.78
+consul-1  | 2026-12-11T13:36:59.897064246Z 2026-12-11T13:36:59.896Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:37:00.896855088Z 2026-12-11T13:37:00.896Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:37:01.897211061Z 2026-12-11T13:37:01.897Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:37:02.897000328Z 2026-12-11T13:37:02.896Z [WARN]  agent: error getting server health from server: server=n3 error="rpc error getting client: failed to get conn: dial tcp 10.22.146.66:0->10.22.146.77:8300: connect: connection refused"
+consul-1  | 2026-12-11T13:37:03.057189867Z 2026-12-11T13:37:03.057Z [INFO]  agent.server.serf.lan: serf: EventMemberLeave (forced): n3 10.22.146.77
+consul-1  | 2026-12-11T13:37:03.057207954Z 2026-12-11T13:37:03.057Z [INFO]  agent.server: Removing LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:37:03.896938867Z 2026-12-11T13:37:03.896Z [WARN]  agent: error getting server health from server: server=n3 error="context deadline exceeded"
+consul-1  | 2026-12-11T13:37:07.895624729Z 2026-12-11T13:37:07.895Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:37:22.896715297Z 2026-12-11T13:37:22.896Z [INFO]  agent.server.memberlist.wan: memberlist: Suspect n3.tarantino has failed, no acks received
+consul-1  | 2026-12-11T13:37:22.896739987Z 2026-12-11T13:37:22.896Z [INFO]  agent.server.memberlist.wan: memberlist: Marking n3.tarantino as failed, suspect timeout reached (0 peer confirmations)
+consul-1  | 2026-12-11T13:37:22.896744862Z 2026-12-11T13:37:22.896Z [INFO]  agent.server.serf.wan: serf: EventMemberLeave: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:37:22.896746610Z 2026-12-11T13:37:22.896Z [INFO]  agent.server: Handled event for server in area: event=member-leave server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:37:55.116114702Z 2026-12-11T13:37:55.115Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="131.451µs" leaderChecksum=32dc35e3863ba665 rangeEnd=90 rangeStart=75 readChecksum=32dc35e3863ba665
+consul-1  | 2026-12-11T13:38:44.642504758Z 2026-12-11T13:38:44.642Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n4 10.22.146.78
+consul-1  | 2026-12-11T13:38:44.758276903Z 2026-12-11T13:38:44.758Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T13:38:44.758306558Z 2026-12-11T13:38:44.758Z [INFO]  agent.server: Adding LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T13:38:44.856293327Z 2026-12-11T13:38:44.856Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T13:38:44.856302378Z 2026-12-11T13:38:44.856Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n3.tarantino area=wan
+consul-1  | 2026-12-11T13:38:55.020742215Z 2026-12-11T13:38:55.020Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="293.632µs" leaderChecksum=574d811015aee0ff rangeEnd=109 rangeStart=90 readChecksum=574d811015aee0ff
+consul-1  | 2026-12-11T13:39:55.023112217Z 2026-12-11T13:39:55.022Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="119.44µs" leaderChecksum=60785226b7ec3a99 rangeEnd=122 rangeStart=109 readChecksum=60785226b7ec3a99

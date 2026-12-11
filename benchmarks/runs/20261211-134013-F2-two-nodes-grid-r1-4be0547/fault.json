@@ -1,0 +1,11 @@
+{
+  "scenario" : "F2-two-nodes",
+  "design" : "grid",
+  "configuration" : "W4",
+  "stopped_nodes" : [ "n3", "n4" ],
+  "failure_kind" : "stop",
+  "within_tolerance" : false,
+  "failed_at" : "2026-12-11T13:43:29.510327548Z",
+  "restored_at" : "2026-12-11T13:45:30.750958895Z",
+  "recovered_at" : "2026-12-11T13:46:57.690767335Z"
+}

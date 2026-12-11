@@ -1,0 +1,371 @@
+Scenario: F2-two-nodes at W4; stops n3 n4 at the same instant, failure kind stop; they host two workers, one MongoDB secondary, one Consul server and one control follower; within the declared tolerance: no, a limit test; runs per design: 1
+Expected behaviour in design grid (SPEC 8.3): Partitions whose owner and backup were on n3 and n4 are lost, so every instance becomes degraded and every search fails with 503 until the restore and the rebuild of SPEC 11.3 switch generation. No acknowledged document and no state is lost: the index is rebuilt from the documents
+Bounds with cluster/timing.env: about one partition in six has its owner and its backup on n3 and n4, so every search fails from within 10 s of failed_at, Hazelcast's failure detection, until the rebuild after the restore switches generation: unavailable_seconds at least 110, plus the rebuild; integrity.json without data loss
+[main] INFO org.ulpgc.tarantino.bench.fault.FaultTool - Started fault.json in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547
+Step 1 at 2026-12-11T13:41:15.432Z: a fresh deployment of design grid at W4 with tranche 1
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@54e7df6a, com.mongodb.Jep395RecordCodecProvider@3fed2870, com.mongodb.KotlinCodecProvider@77128536, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[cluster-6b1bfdafb677322a5071004e-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=14584273, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:42:07 UTC 2026, lastUpdateTimeNanos=10147165570387}
+[cluster-6b1bfdafb677322a5071004e-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=14584425, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:42:07 UTC 2026, lastUpdateTimeNanos=10147165570437}
+[cluster-6b1bfdafb677322a5071004e-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=14585933, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86204610235771ac3a, counter=4}, lastWriteDate=Fri Dec 11 13:42:07 UTC 2026, lastUpdateTimeNanos=10147165570412}
+[cluster-6b1bfdafb677322a5071004e-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation aggregate with ID 5. Remaining time: 1993 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.76:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.66:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.77:27017, type=UNKNOWN, state=CONNECTING}].
+[main] INFO org.ulpgc.tarantino.bench.fault.FaultTool - benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547 reached its healthy baseline
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 4 ready instance(s) and gateway on g1-b10-1fd5b62a
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@41a2befb, com.mongodb.Jep395RecordCodecProvider@6c40365c, com.mongodb.KotlinCodecProvider@7bedc48a, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[cluster-6b1bfddae8909d32d9948c1f-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=15833534, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:42:49 UTC 2026, lastUpdateTimeNanos=10190411852412}
+[cluster-6b1bfddae8909d32d9948c1f-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=15833782, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86204610235771ac3a, counter=4}, lastWriteDate=Fri Dec 11 13:42:49 UTC 2026, lastUpdateTimeNanos=10190411852430}
+[cluster-6b1bfddae8909d32d9948c1f-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=15833727, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:42:49 UTC 2026, lastUpdateTimeNanos=10190411852432}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1992 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.76:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.66:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.77:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bfddae8909d32d9948c1f-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.integrity.IntegrityTool - Integrity of generation 1: 2000 books ok, data loss false; saved in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/integrity.json
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 4 of 4 alive workers in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/placement
+Step 2 at 2026-12-11T13:43:17.066Z: the open-loop load to http://10.22.146.66:8080, bench health and bench record
+Step 3 at 2026-12-11T13:43:17.067Z: tranche 2 one book after another
+[main] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Started open-loop fault-load against http://10.22.146.66:8080 at 50.0 req/s into benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/load/fault-load.csv
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2200
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@2b6856dd, com.mongodb.Jep395RecordCodecProvider@5db45159, com.mongodb.KotlinCodecProvider@6107227e, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[cluster-6b1bfe0059e885a13fe8b9b3-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17310948, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:43:27 UTC 2026, lastUpdateTimeNanos=10227972591798}
+[cluster-6b1bfe0059e885a13fe8b9b3-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17172652, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:43:27 UTC 2026, lastUpdateTimeNanos=10227972456198}
+[cluster-6b1bfe0059e885a13fe8b9b3-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=17172811, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86204610235771ac3a, counter=4}, lastWriteDate=Fri Dec 11 13:43:27 UTC 2026, lastUpdateTimeNanos=10227972456220}
+[cluster-6b1bfe0059e885a13fe8b9b3-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.held.HeldTool - 2 workers of [n3, n4] hold 0 books and 0 batches; saved in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/held.json
+[main] INFO org.ulpgc.tarantino.bench.fault.FaultTool - failed at 2026-12-11T13:43:29.510327548Z
+kill n4 at 2026-12-11T13:43:29.646Z
+kill n3 at 2026-12-11T13:43:29.646Z
+ Container tarantino-consul-1 Killing 
+ Container tarantino-worker-1 Killing 
+ Container tarantino-mongo-1 Killing 
+ Container tarantino-worker-1 Killing 
+ Container tarantino-control-1 Killing 
+ Container tarantino-consul-1 Killing 
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+ Container tarantino-worker-1 Killed 
+ Container tarantino-consul-1 Killed 
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+ Container tarantino-control-1 Killed 
+ Container tarantino-consul-1 Killed 
+ Container tarantino-worker-1 Killed 
+ Container tarantino-mongo-1 Killed 
+Step 4 at 2026-12-11T13:43:30.241Z: n3 n4 stay down together for 120 s
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+[consul-health] WARN org.ulpgc.tarantino.bench.health.HealthRecorder - Consul health poll failed (HTTP_ERROR): Consul returned HTTP 500 for http://10.22.146.66:8500/v1/health/service/tarantino-query
+Step 5 at 2026-12-11T13:45:30.242Z: the restore
+[main] INFO org.ulpgc.tarantino.bench.fault.FaultTool - restored at 2026-12-11T13:45:30.750958895Z
+restore n3 at 2026-12-11T13:45:30.885Z
+restore n4 at 2026-12-11T13:45:30.885Z
+ Container tarantino-worker-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-control-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-worker-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-mongo-1 Started 
+Step 6 at 2026-12-11T13:45:31.332Z: waiting for the declared recovery condition
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@6bffbc6d, com.mongodb.Jep395RecordCodecProvider@1b84f475, com.mongodb.KotlinCodecProvider@7749bf93, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[cluster-6b1bfe7ce3f1a952dacb97fb-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Exception in monitor thread while connecting to server 10.22.146.77:27017
+com.mongodb.MongoSocketOpenException: Exception opening socket
+	at com.mongodb.internal.connection.SocketStream.open(SocketStream.java:92)
+	at com.mongodb.internal.connection.InternalStreamConnection.open(InternalStreamConnection.java:236)
+	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.setupNewConnectionAndGetInitialDescription(DefaultServerMonitor.java:282)
+	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.lookupServerDescription(DefaultServerMonitor.java:253)
+	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.run(DefaultServerMonitor.java:203)
+Caused by: java.net.ConnectException: Connection refused (connect failed)
+	at java.base/sun.nio.ch.Net.pollConnect(Native Method)
+	at java.base/sun.nio.ch.Net.pollConnectNow(Unknown Source)
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(Unknown Source)
+	at java.base/sun.nio.ch.NioSocketImpl.connect(Unknown Source)
+	at java.base/java.net.SocksSocketImpl.connect(Unknown Source)
+	at java.base/java.net.Socket.connect(Unknown Source)
+	at com.mongodb.internal.connection.SocketStreamHelper.initialize(SocketStreamHelper.java:76)
+	at com.mongodb.internal.connection.SocketStream.initializeSocket(SocketStream.java:122)
+	at com.mongodb.internal.connection.SocketStream.open(SocketStream.java:84)
+	... 4 more
+[cluster-6b1bfe7ce3f1a952dacb97fb-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18616109, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:45:32 UTC 2026, lastUpdateTimeNanos=10351846533393}
+[cluster-6b1bfe7ce3f1a952dacb97fb-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=18615919, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:45:32 UTC 2026, lastUpdateTimeNanos=10351846533392}
+[cluster-6b1bfe7ce3f1a952dacb97fb-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[cluster-6b1bfe7ce3f1a952dacb97fb-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=1042682, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfe7ba120fdf814bc4666, counter=3}, lastWriteDate=Fri Dec 11 13:45:42 UTC 2026, lastUpdateTimeNanos=10361833259060}
+[main] INFO org.ulpgc.tarantino.bench.fault.FaultTool - recovered at 2026-12-11T13:46:57.690767335Z
+Step 7 at 2026-12-11T13:46:58.197Z: the load, bench health and bench record stop, then integrity, equivalence on every instance and the placement
+[fault-load-shutdown] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Fault-load stopped cleanly: scheduled=11007, completed=2151, http_errors=8856, timeouts=0, connection_errors=0, saturated=0, cancelled=0, incorrect_probes=0
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] ERROR org.ulpgc.tarantino.bench.record.RecordTool - A recording stream failed: java.io.IOException: Stream closed
+[main] INFO org.ulpgc.tarantino.bench.record.RecordTool - Recorded 4 nodes into benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547; 4 of 8 streams failed
+The process 87789 ended with an error while stopping
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@6200f9cb, com.mongodb.Jep395RecordCodecProvider@2002fc1d, com.mongodb.KotlinCodecProvider@69453e37, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[main] INFO org.mongodb.driver.cluster - Waiting for server to become available for operation find with ID 5. Remaining time: 1992 ms. Selector: ReadPreferenceServerSelector{readPreference=primary}, topology description: {type=REPLICA_SET, servers=[{address=10.22.146.76:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.66:27017, type=UNKNOWN, state=CONNECTING}, {address=10.22.146.77:27017, type=UNKNOWN, state=CONNECTING}].
+[cluster-6b1bfed3ca16b8ec3cb86ed9-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16336222, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfe7ba120fdf814bc4666, counter=3}, lastWriteDate=Fri Dec 11 13:46:58 UTC 2026, lastUpdateTimeNanos=10439039516806}
+[cluster-6b1bfed3ca16b8ec3cb86ed9-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16334895, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:46:58 UTC 2026, lastUpdateTimeNanos=10439039516824}
+[cluster-6b1bfed3ca16b8ec3cb86ed9-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16337607, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:46:58 UTC 2026, lastUpdateTimeNanos=10439039516795}
+[cluster-6b1bfed3ca16b8ec3cb86ed9-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.integrity.IntegrityTool - Integrity of generation 2: 2800 books ok, data loss false; saved in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/integrity.json
+[main] INFO org.ulpgc.tarantino.checks.EquivalenceCommand - Equivalence passed for 30 queries across 4 ready instance(s) and gateway on g2-b28-c9239ca7
+[main] INFO org.ulpgc.tarantino.bench.fault.PlacementTool - Saved the placement of 4 of 4 alive workers in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/placement
+Step 8 at 2026-12-11T13:47:49.222Z: the run is collected
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.66:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.76:27017 to client view of cluster
+[main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.77:27017 to client view of cluster
+[main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@6156496, com.mongodb.Jep395RecordCodecProvider@3c153a1, com.mongodb.KotlinCodecProvider@b62fe6d, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+[cluster-6b1bff063fda8ff6d7cf4f7d-10.22.146.77:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.77:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16109428, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.77:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfe7ba120fdf814bc4666, counter=3}, lastWriteDate=Fri Dec 11 13:47:50 UTC 2026, lastUpdateTimeNanos=10490815320363}
+[cluster-6b1bff063fda8ff6d7cf4f7d-10.22.146.76:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.76:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16086770, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.76:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd86c93339c02a364466, counter=4}, lastWriteDate=Fri Dec 11 13:47:50 UTC 2026, lastUpdateTimeNanos=10490815323341}
+[cluster-6b1bff063fda8ff6d7cf4f7d-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.66:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=16080201, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.66:27017, hosts=[10.22.146.66:27017, 10.22.146.76:27017, 10.22.146.77:27017], passives=[], arbiters=[], primary='10.22.146.66:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bfd8614465df45c0789fc, counter=6}, lastWriteDate=Fri Dec 11 13:47:50 UTC 2026, lastUpdateTimeNanos=10490815320393}
+[cluster-6b1bff063fda8ff6d7cf4f7d-10.22.146.66:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.66:27017 with max election id 7fffffff0000000000000001 and max set version 1
+[main] INFO org.ulpgc.tarantino.bench.integrity.IntegrityWork - Work of benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547: 0 documents and 0 index updates missing, 0 held pieces of work; data loss false
+[main] WARN org.ulpgc.tarantino.bench.availability.WorkFigures - held.json holds no book: no takeover_seconds
+[main] INFO org.ulpgc.tarantino.bench.availability.AvailabilityTool - Wrote the availability of 11007 requests of benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547 into summary.csv and timeline.csv
+[main] INFO org.ulpgc.tarantino.bench.usage.UsageTool - Added 216 resource figures of 3 windows to benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/summary.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-134013-F2-two-nodes-grid-r1-4be0547 in benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547/manifest.json
