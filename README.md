@@ -8,6 +8,7 @@ Distributed search engine over [Project Gutenberg](https://www.gutenberg.org/) b
 
 | Guide | What it covers |
 | --- | --- |
+| [docs/desktop.md](docs/desktop.md) | The desktop package: installing it on each system, its web interface, its command line and the operation that replaces each script |
 | [docs/deployment.md](docs/deployment.md) | The lab machines, the prerequisites of each one, and how to deploy, inspect and stop each design |
 | [docs/running.md](docs/running.md) | The single-host stack for development, every endpoint to try and every variable |
 | [checks/README.md](checks/README.md) | The functional API checks, the OpenAPI validation and the query equivalence |
