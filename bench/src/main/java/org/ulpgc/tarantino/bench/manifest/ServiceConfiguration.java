@@ -47,7 +47,11 @@ public record ServiceConfiguration(int replicas, String javaVersion, String java
         if (containerIds.isEmpty()) {
             return Map.of();
         }
-        JsonNode containers = DockerState.tree(runner.output(Stream.concat(INSPECT.stream(), containerIds.stream()).toList()));
+        return ofInspected(DockerState.tree(runner.output(Stream.concat(INSPECT.stream(), containerIds.stream()).toList())));
+    }
+
+    /** The same, from the array {@code docker inspect} printed for every container, as {@code deployment.node-facts} gives it. */
+    static Map<String, ServiceConfiguration> ofInspected(JsonNode containers) {
         return StreamSupport.stream(containers.spliterator(), false)
                 .collect(Collectors.groupingBy(ServiceConfiguration::service, TreeMap::new,
                         Collectors.collectingAndThen(Collectors.toList(), ServiceConfiguration::of)));

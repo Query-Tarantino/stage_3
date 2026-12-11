@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.ulpgc.tarantino.bench.network.LabNodes;
 import org.ulpgc.tarantino.bench.network.SessionInventory;
 import org.ulpgc.tarantino.bench.recovery.HttpStack;
 import org.ulpgc.tarantino.bench.run.EnvFile;
@@ -18,15 +19,17 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * A lab session seen from the operator machine (SPEC §2.4 and §9): {@code cluster/inventory.env} in the clone, which
- * only a lab session writes, {@code ~/tarantino/session.env}, and the cluster behind {@code TARANTINO_OPERATIONAL_URL}.
+ * A lab session seen from the operator machine (SPEC §2.4 and §9): {@code cluster/inventory.env} in the checkout, which
+ * only a lab session writes, its {@code session.env}, and the cluster behind {@code TARANTINO_OPERATIONAL_URL}.
  * A run with an inventory is a lab run, and its manifest reads every node of it. A cluster that does not answer, as
  * before a deployment, leaves the nodes without workers and clock offsets. A node's clock is read from its first alive
  * worker that tells its time, as SPEC §9 allows, and a node none of whose workers answers has no offset.
  */
 public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clock, Map<String, String> environment) {
 
-    static final Path SESSION_ENV = Path.of("tarantino", "session.env");
+    static final String SESSION_FILE = "session.env";
+    static final Path SESSION_ENV = Path.of("tarantino", SESSION_FILE);
+    static final String DESKTOP_HOME = "TARANTINO_HOME";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Lab.class);
     private static final String INTERFACE_PREFIX = "TARANTINO_INTERFACE_";
@@ -40,8 +43,14 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
     public static Optional<Lab> ofOperator() {
         Map<String, String> environment = ToolEnvironment.current();
         return Optional.of(SessionInventory.FILE).filter(Files::exists)
-                .map(inventory -> new Lab(inventory, Path.of(System.getProperty("user.home")).resolve(SESSION_ENV),
+                .map(inventory -> new Lab(inventory, sessionEnv(environment),
                         HttpClusterApi.of(HttpStack.operationalUrl(environment)), Clock.systemUTC(), environment));
+    }
+
+    /** {@code session.env} in the desktop service's {@code TARANTINO_HOME}, else in {@code ~/tarantino}, where {@code session.sh} wrote it. */
+    static Path sessionEnv(Map<String, String> environment) {
+        return Optional.ofNullable(environment.get(DESKTOP_HOME)).filter(home -> !home.isBlank()).map(home -> Path.of(home).resolve(SESSION_FILE))
+                .orElseGet(() -> Path.of(System.getProperty("user.home")).resolve(SESSION_ENV));
     }
 
     LabSession session(String experiment, String runId) {
@@ -69,8 +78,10 @@ public record Lab(Path inventory, Path sessionEnv, ClusterApi cluster, Clock clo
 
     /** The processes each node runs now, by node name. */
     Map<String, Map<String, ServiceConfiguration>> processes(CommandRunner local) {
+        Optional<LabNodes> labNodes = LabNodes.bound();
         return inventoryNodes().stream().collect(Collectors.toMap(SessionInventory.Node::name,
-                node -> ServiceConfiguration.ofNodeContainers(new SshCommandRunner(node.sshDestination(), local)),
+                node -> labNodes.map(reached -> ServiceConfiguration.ofInspected(DockerState.tree(reached.facts(node.name())).path("containers")))
+                        .orElseGet(() -> ServiceConfiguration.ofNodeContainers(new SshCommandRunner(node.sshDestination(), local))),
                 (first, second) -> first, TreeMap::new));
     }
 

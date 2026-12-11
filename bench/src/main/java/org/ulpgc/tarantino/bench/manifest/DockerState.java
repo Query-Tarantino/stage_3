@@ -22,7 +22,11 @@ public record DockerState(String version, String operatingSystem, int cpus, long
     private static final ObjectMapper MAPPER = TarantinoJson.mapper();
 
     public static DockerState of(CommandRunner runner) {
-        JsonNode info = tree(runner.output(INFO));
+        return ofInfo(tree(runner.output(INFO)));
+    }
+
+    /** From what {@code docker info --format '{{json .}}'} printed. */
+    static DockerState ofInfo(JsonNode info) {
         return new DockerState(info.path("ServerVersion").asText(), info.path("OperatingSystem").asText(),
                 info.path("NCPU").asInt(), info.path("MemTotal").asLong(), rootless(info));
     }
