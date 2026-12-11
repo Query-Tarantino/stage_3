@@ -1,7 +1,7 @@
 package org.ulpgc.tarantino.common.config;
 
 import java.util.Map;
-import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 
 /**
  * The environment a {@code bench} or {@code checks} tool reads: the process's own, or the one a desktop service job gives
@@ -19,7 +19,7 @@ public final class ToolEnvironment {
         return BOUND.orElse(System.getenv());
     }
 
-    public static <T> T with(Map<String, String> environment, Callable<T> tool) throws Exception {
-        return ScopedValue.where(BOUND, Map.copyOf(environment)).call(tool::call);
+    public static <T> T with(Map<String, String> environment, Supplier<T> tool) {
+        return ScopedValue.where(BOUND, Map.copyOf(environment)).call(tool::get);
     }
 }
