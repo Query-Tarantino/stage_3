@@ -86,7 +86,7 @@ public final class HttpNodeFleet implements NodeFleet {
 
     private HttpResponse<String> send(Member node, String path, HttpRequest.Builder request) {
         try {
-            return client.send(request.uri(URI.create("http://" + node.address() + ":" + peerPort + path)).timeout(TIMEOUT).build(),
+            return client.send(request.uri(URI.create("http://" + node.address() + ":" + node.peerPortOr(peerPort) + path)).timeout(TIMEOUT).build(),
                     HttpResponse.BodyHandlers.ofString());
         } catch (IOException unanswered) {
             throw new UncheckedIOException(node.seat().id() + " at " + node.address() + " did not answer", unanswered);

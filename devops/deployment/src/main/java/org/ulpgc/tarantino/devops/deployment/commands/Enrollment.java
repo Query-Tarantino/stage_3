@@ -12,6 +12,9 @@ import org.ulpgc.tarantino.devops.deployment.model.group.SeatState;
 import org.ulpgc.tarantino.devops.deployment.ports.MachineStore;
 import org.ulpgc.tarantino.devops.deployment.ports.RegistryClient;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.util.List;
@@ -26,6 +29,8 @@ import java.util.function.Predicate;
  */
 public final class Enrollment {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(Enrollment.class);
+
     private final LocalMachine machine;
     private final int peerPort;
     private final MachineStore machines;
@@ -34,7 +39,7 @@ public final class Enrollment {
     private final Clock clock;
 
     public Enrollment(LocalMachine machine, int peerPort, MachineStore machines, HostedGroupRegistry hosted, RegistryClient remote, Clock clock) {
-        this.machine = machine;
+        this.machine = new LocalMachine(machine.identity(), machine.hostname(), machine.address(), peerPort);
         this.peerPort = peerPort;
         this.machines = machines;
         this.hosted = hosted;
@@ -79,7 +84,7 @@ public final class Enrollment {
     }
 
     public synchronized Group report(SeatState state, List<String> roles) {
-        return change(registry -> registry.report(groupId(), machine.machineId(), machine.key(), state, roles, machine.address()),
+        return change(registry -> registry.report(groupId(), machine.machineId(), machine.key(), state, roles, machine.address(), peerPort),
                 (address, groupId) -> remote.report(address, groupId, machine, state, roles));
     }
 
@@ -97,8 +102,14 @@ public final class Enrollment {
     public synchronized Optional<Group> refresh() {
         return membership().map(membership -> {
             try {
-                return remember(membership.registry(), keepsRegistry(membership) ? hosted.group().orElseThrow() : remote.offer(membership.registry()));
-            } catch (UncheckedIOException registryDown) {
+                Group current = keepsRegistry(membership) ? hosted.group().orElseThrow() : remote.offer(membership.registry());
+                if (!membership.groupId().equals(current.groupId())) {
+                    LOGGER.warn(
+                            "Registry {} returned group {} instead of {}", membership.registry(), current.groupId(), membership.groupId());
+                    return membership.copy();
+                }
+                return remember(membership.registry(), current);
+            } catch (UncheckedIOException | EnrollmentException registryDown) {
                 return membership.copy();
             }
         });
@@ -110,7 +121,7 @@ public final class Enrollment {
             Group current = keepsRegistry(membership) ? local.apply(hosted) : other.apply(membership.registry(), membership.groupId());
             return remember(membership.registry(), current);
         } catch (EnrollmentException refused) {
-            Optional.ofNullable(refused.current()).ifPresent(current -> remember(membership.registry(), current));
+            Optional.ofNullable(refused.current()).filter(group -> membership.groupId().equals(group.groupId())).ifPresent(current -> remember(membership.registry(), current));
             throw refused;
         }
     }

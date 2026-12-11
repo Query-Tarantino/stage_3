@@ -28,8 +28,14 @@ public final class NodeComposeOperation implements Operation {
     private final NodeEngine engine;
     private final Supplier<Optional<String>> node;
     private final Clock clock;
+    private final Runnable stopped;
 
     public NodeComposeOperation(NodeAction action, NodeEngine engine, Supplier<Optional<String>> node, Clock clock) {
+        this(action, engine, node, clock, () -> {});
+    }
+
+    public NodeComposeOperation(NodeAction action, NodeEngine engine, Supplier<Optional<String>> node, Clock clock, Runnable stopped) {
+        this.stopped = stopped;
         this.action = action;
         this.engine = engine;
         this.node = node;
@@ -56,6 +62,7 @@ public final class NodeComposeOperation implements Operation {
         Optional<String> thisNode = node.get();
         if (thisNode.isEmpty() || !engine.hasEnvironment()) {
             output.line("This computer runs no node: " + action.name() + " has nothing to act on");
+            if (thisNode.isPresent() && action.doneWithoutNode()) stopped.run();
             return action.doneWithoutNode() ? 0 : WRONG_USAGE;
         }
         if (arguments.size() != (action.onProcess() ? 1 : 0) || action.onProcess() && !NodeAction.PROCESSES.contains(arguments.getFirst())) {
@@ -66,6 +73,8 @@ public final class NodeComposeOperation implements Operation {
             String target = action.onProcess() ? arguments.getFirst() + " on " + thisNode.get() : thisNode.get();
             output.line(action.verb() + " " + target + " at " + INSTANT.format(clock.instant()));
         }
-        return engine.compose(Stream.concat(action.composeArguments().stream(), arguments.stream()).toList(), output::line);
+        int result = engine.compose(Stream.concat(action.composeArguments().stream(), arguments.stream()).toList(), output::line);
+        if (result == 0 && action.doneWithoutNode()) stopped.run();
+        return result;
     }
 }

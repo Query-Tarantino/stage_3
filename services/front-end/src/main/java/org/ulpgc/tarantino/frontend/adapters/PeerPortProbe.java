@@ -10,21 +10,30 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 
-/** Whether the peer port is this computer's to use: free, or held by its own desktop service (SPEC §14.4). */
+/** Checks availability from the CLI, or starts and checks the peer listener from the desktop service (SPEC §14.4). */
 public final class PeerPortProbe implements BooleanSupplier {
 
     private static final int OK = 200;
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
 
     private final int port;
+    private BooleanSupplier start;
+    private boolean started;
+
+    public synchronized void listen(java.util.function.BooleanSupplier start) {
+        this.start = start;
+        started = start.getAsBoolean();
+    }
 
     public PeerPortProbe(int port) {
         this.port = port;
     }
 
     @Override
-    public boolean getAsBoolean() {
-        return free() || ownServiceAnswers();
+    public synchronized boolean getAsBoolean() {
+        if (start == null) return free() || ownServiceAnswers();
+        if (!started && free()) started = start.getAsBoolean();
+        return started && ownServiceAnswers();
     }
 
     private boolean free() {

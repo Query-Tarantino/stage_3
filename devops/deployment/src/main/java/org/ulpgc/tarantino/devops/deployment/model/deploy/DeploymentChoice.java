@@ -29,6 +29,9 @@ public record DeploymentChoice(String design, String configuration, Map<String, 
         if (!VARIANTS.containsAll(variants.keySet())) {
             throw new IllegalArgumentException("A variant is one of " + VARIANTS + ": " + variants.keySet());
         }
+        variants.forEach((name, value) -> {
+            if (!validVariant(name, value)) throw new IllegalArgumentException("Invalid " + name + "=" + value);
+        });
         variants = Map.copyOf(variants);
     }
 
@@ -49,11 +52,31 @@ public record DeploymentChoice(String design, String configuration, Map<String, 
         Map<String, String> variants = new TreeMap<>();
         for (String assignment : arguments.subList(POSITIONAL, arguments.size())) {
             String[] parts = assignment.split(ASSIGNMENT, 2);
-            if (parts.length != 2 || !VARIANTS.contains(parts[0]) || variants.put(parts[0], parts[1]) != null) {
+            if (parts.length != 2 || !validVariant(parts[0], parts[1]) || variants.put(parts[0], parts[1]) != null) {
                 return Optional.empty();
             }
         }
         return Optional.of(new DeploymentChoice(arguments.get(0), arguments.get(1), variants));
+    }
+
+    private static boolean validVariant(String name, String value) {
+        return switch (name) {
+            case "TARANTINO_INDEX_BATCH", "TARANTINO_DOCUMENT_REPLICAS" -> inRange(value, 1, Integer.MAX_VALUE);
+            case "TARANTINO_GRID_BACKUPS" -> inRange(value, 0, 6);
+            case "TARANTINO_ROUTING" -> Set.of("readiness", "liveness").contains(value);
+            case "TARANTINO_GATEWAY_RETRY" -> Set.of("on", "off").contains(value);
+            case "TARANTINO_CANDIDATES" -> value.matches("[a-zA-Z0-9_-]+(?:[.]txt)?");
+            default -> false;
+        };
+    }
+
+    private static boolean inRange(String value, int min, int max) {
+        try {
+            int number = Integer.parseInt(value);
+            return number >= min && number <= max;
+        } catch (NumberFormatException invalid) {
+            return false;
+        }
     }
 
     /** The arguments that give this choice back, the variants in name order. */

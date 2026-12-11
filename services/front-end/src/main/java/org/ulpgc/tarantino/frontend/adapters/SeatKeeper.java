@@ -50,7 +50,11 @@ public final class SeatKeeper implements AutoCloseable {
 
     private void keep() {
         try {
-            enrollment.membership().map(Membership::copy).filter(this::due).ifPresent(group ->
+            var current = enrollment.refresh();
+            current.flatMap(group -> group.member(enrollment.machine().machineId()))
+                    .filter(me -> me.peerPort() != enrollment.machine().peerPort() || !me.address().equals(enrollment.machine().address()))
+                    .ifPresent(me -> enrollment.report(me.seatState(), me.roles()));
+            current.filter(this::due).ifPresent(group ->
                     jobs.start(SeatUpOperation.NAME, List.of(), group.name()));
             enrollment.membership().map(Membership::copy).flatMap(group -> group.member(enrollment.machine().machineId()))
                     .filter(member -> member.seatState() == SeatState.RUNNING).ifPresent(this::reportRoles);

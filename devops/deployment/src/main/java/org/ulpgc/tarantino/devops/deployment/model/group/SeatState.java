@@ -6,5 +6,6 @@ public enum SeatState {
     PREPARING,
     WAITING_QUORUM,
     RUNNING,
+    STOPPED,
     FAILED
 }

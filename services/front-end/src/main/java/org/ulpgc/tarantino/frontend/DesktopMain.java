@@ -55,7 +55,7 @@ public final class DesktopMain {
         List<String> arguments = List.of(args);
         URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
         if (!arguments.isEmpty() && !arguments.equals(List.of(NO_BROWSER))) {
-            JobService jobs = alreadyRunning(page) ? new AdminJobService(page) : new LocalJobService(factory.jobRunner(), factory.jobStore());
+            JobService jobs = alreadyRunning(page) ? new AdminJobService(page) : new LocalJobService(factory.jobRunner(), factory.jobStore(), factory::localGroup);
             System.exit(new CommandLine(factory.catalog(), jobs, System.out, COMMAND_LINE_POLL).run(arguments));
         }
         boolean browse = !arguments.contains(NO_BROWSER);
@@ -90,13 +90,13 @@ public final class DesktopMain {
     static Javalin start(DesktopFactory factory) {
         JobRunner jobs = factory.jobRunner();
         jobs.closeInterruptedJobs();
-        PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
+        factory.peerPort().listen(() -> PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
                 new PeerJobsApi(factory.enrollment(), factory.nodeOperations(), jobs, factory.jobStore())::register,
-                new PeerBenchmarksApi(factory.enrollment(), factory.catalog(), jobs, factory.jobStore(), new RunFiles(factory.distribution()))::register));
+                new PeerBenchmarksApi(factory.enrollment(), factory.catalog(), jobs, factory.jobStore(), new RunFiles(factory.distribution()))::register)).isPresent());
         startDiscovery(factory);
         new SeatKeeper(factory.enrollment(), jobs, factory.roles()).start();
         return WebServer.start(factory.settings().desktopPort(), List.of(
-                new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
+                new AdminApi(factory.catalog(), jobs, factory.jobStore(), factory::localGroup)::register,
                 new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register,
                 new GroupApi(factory.enrollment(), factory.directory(), jobs, factory.jobStore())::register,
                 new RolesApi(factory.roles())::register,

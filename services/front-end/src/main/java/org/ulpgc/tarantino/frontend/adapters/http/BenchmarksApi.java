@@ -88,8 +88,8 @@ public final class BenchmarksApi {
 
     private Optional<String> operator(Announcement group) {
         int port = RegistryAddress.parse(group.registry(), peerPort).registry().port();
-        return group.members().stream().filter(member -> member.seat() == Seat.OPERATOR).map(Member::address).findFirst()
-                .map(address -> "http://" + address + ":" + port);
+        return group.members().stream().filter(member -> member.seat() == Seat.OPERATOR).findFirst()
+                .map(member -> "http://" + member.address() + ":" + member.peerPortOr(port));
     }
 
     private Announcement group(Context context) {

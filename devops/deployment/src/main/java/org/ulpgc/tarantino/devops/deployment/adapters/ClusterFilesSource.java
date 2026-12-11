@@ -27,6 +27,11 @@ public final class ClusterFilesSource implements DeploymentSource {
 
     @Override
     public DeploymentInputs inputs(DeploymentChoice choice, List<NodeAddress> nodes) {
+        String candidates = choice.variants().get("TARANTINO_CANDIDATES");
+        if (candidates != null && !List.of("none", "mirror").contains(candidates)
+                && !Files.isRegularFile(distribution.root().resolve("workload").resolve(candidates))) {
+            throw new IllegalArgumentException("Unknown candidate file: " + candidates);
+        }
         Path cluster = distribution.cluster();
         return new DeploymentInputs(choice.design(), choice.configuration(),
                 existing(cluster.resolve("configurations").resolve(choice.configuration() + ".env")),

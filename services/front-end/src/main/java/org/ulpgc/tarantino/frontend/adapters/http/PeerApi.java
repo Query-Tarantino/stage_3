@@ -44,7 +44,7 @@ public final class PeerApi {
     private void join(Context context) {
         JoinRequest request = context.bodyAsClass(JoinRequest.class);
         required(request.groupId(), request.machineId(), request.machineKey(), request.hostname(), request.address());
-        Member joining = Member.joined(request.machineId(), request.hostname(), request.address(), clock.instant());
+        Member joining = Member.joined(request.machineId(), request.hostname(), request.address(), clock.instant()).atPeerPort(request.peerPort());
         context.json(translated(() -> registry.join(request.groupId(), joining, request.machineKey())));
     }
 
@@ -63,7 +63,7 @@ public final class PeerApi {
         required(request.groupId(), request.seatState(), request.address());
         List<String> roles = Optional.ofNullable(request.roles()).orElse(List.of());
         context.json(translated(() -> registry.report(request.groupId(), context.pathParam(PeerMessages.MACHINE_ID),
-                context.header(PeerMessages.MACHINE_KEY), request.seatState(), roles, request.address())));
+                context.header(PeerMessages.MACHINE_KEY), request.seatState(), roles, request.address(), request.peerPort())));
     }
 
     private void design(Context context) {

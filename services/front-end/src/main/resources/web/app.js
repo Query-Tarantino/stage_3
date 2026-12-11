@@ -10,7 +10,7 @@ async function renderConfiguration(view) {
     if (state && state.group) return renderGroup(view);
     let stop = () => {};
     renderSetup(view, () => {
-        stop = renderGroup(view);
+        if (view.isConnected) stop = renderGroup(view);
     });
     return () => stop();
 }
@@ -35,8 +35,12 @@ async function render() {
     const {section, argument} = route();
     document.getElementById("sections").replaceChildren(...SECTIONS.map(item =>
         element("a", {href: "#" + item.id, "aria-current": item === section ? "page" : false}, item.label)));
-    const stop = await section.render(document.getElementById("view"), argument);
-    if (typeof stop === "function") leave = stop;
+    const view = element("div", {});
+    document.getElementById("view").replaceChildren(view);
+    const stop = await section.render(view, argument);
+    if (typeof stop !== "function") return;
+    if (view.isConnected) leave = stop;
+    else stop();
 }
 
 addEventListener("hashchange", render);

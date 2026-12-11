@@ -20,6 +20,13 @@ runs:
         path: benchmarks/mirror
         key: mirror-${{ inputs.books || '2800' }}-${{ hashFiles(inputs.candidates) }}
 
+    - name: Set up Java 25 for a cold mirror
+      if: steps.mirror.outputs.cache-hit != 'true'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+      with:
+        distribution: temurin
+        java-version: '25'
+
     - name: Download the books into the mirror
       if: steps.mirror.outputs.cache-hit != 'true'
       shell: bash

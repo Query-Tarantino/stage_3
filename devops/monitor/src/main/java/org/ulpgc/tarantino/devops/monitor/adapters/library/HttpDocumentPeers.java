@@ -38,9 +38,10 @@ public final class HttpDocumentPeers implements DocumentPeers {
     }
 
     @Override
-    public Map<String, String> aliveWorkers() {
+    public Map<String, List<String>> aliveWorkers() {
         return workers.get().stream().filter(ClusterWorker::alive).sorted(Comparator.comparing(ClusterWorker::workerId))
-                .collect(Collectors.toMap(ClusterWorker::node, worker -> worker.host() + ":" + worker.port(), (first, second) -> first));
+                .collect(Collectors.groupingBy(ClusterWorker::node,
+                        Collectors.mapping(worker -> worker.host() + ":" + worker.port(), Collectors.toList())));
     }
 
     @Override
@@ -54,7 +55,15 @@ public final class HttpDocumentPeers implements DocumentPeers {
             if (response.statusCode() != OK) {
                 return new CopyAnswer.Silent("answered " + response.statusCode());
             }
-            JsonNode copy = TarantinoJson.read(response.body(), JsonNode.class);
+            JsonNode copy;
+            try {
+                copy = TarantinoJson.read(response.body(), JsonNode.class);
+                if (copy == null || !copy.path("header").isTextual() || !copy.path("body").isTextual()) {
+                    return new CopyAnswer.Silent("invalid document response");
+                }
+            } catch (RuntimeException invalid) {
+                return new CopyAnswer.Silent("invalid document response");
+            }
             return new CopyAnswer.Found(copy.path("header").asText(), copy.path("body").asText());
         } catch (IOException unanswered) {
             return new CopyAnswer.Silent("no answer within " + peerTimeout.toSeconds() + " s");
