@@ -1,6 +1,6 @@
 # Query Tarantino · Stage 3 · SPEC
 
-Version 2.3 · December 10, 2026
+Version 2.4 · December 11, 2026
 
 Stage 3 contracts. Everything shared by two or more modules has its literal name here and, in code, lives only in `common`. If something is not here, ask before inventing it.
 
@@ -187,7 +187,7 @@ stage_3/
 │   ├── bench/<experiment>.sh, comparison-block.sh, all.sh
 │   ├── chaos/<scenario>.sh, lib.sh, kill-node.sh, restore-node.sh, pause-node.sh, resume-node.sh,
 │   │   kill-process.sh, start-process.sh
-│   └── recovery/<nn>-<row>.sh, lib.sh, recovery.env
+│   └── recovery/recovery.env
 ├── docs/deployment.md, docs/running.md
 ├── workload/                sample_ids.txt, book_ids.txt, tranche1_ids.txt, tranche2_ids.txt, queries.txt,
 │                            stopwords.txt, corpus.sha256, documents.sha256, expected/
@@ -989,7 +989,7 @@ What is replicated, how far, and what the cluster still depends on when every ap
 
 ### 8.2 Process-failure matrix (CI)
 
-Each row is a test with its script in `scripts/recovery/<nn>-<row>.sh`. The script brings up the development stack with three workers that run the three roles, causes the failure as the last column says, restarts what stopped without `TARANTINO_CRASH_AT` and ends with `bench recovery`, which checks that every seeded book ends `PUBLISHED`, that `GET /books/{book_id}` answers `200` for each, that `/search` finds each one exactly once, and that no book is in two published batches of the current generation. CI runs the thirteen rows in each design on every pull request to `main`, and rows 05 and 06 also with `TARANTINO_QUEUE_TAKE=plain`; those are test runs and are never committed.
+Each row is a test run by `integration-test.recovery <nn> [<design> [<take>]]` (§14.8). It brings up the development stack with three workers that run the three roles, causes the failure as the last column says, restarts what stopped without `TARANTINO_CRASH_AT` and ends with `bench recovery`, which checks that every seeded book ends `PUBLISHED`, that `GET /books/{book_id}` answers `200` for each, that `/search` finds each one exactly once, and that no book is in two published batches of the current generation. CI runs the thirteen rows in each design on every pull request to `main`, and rows 05 and 06 also with `TARANTINO_QUEUE_TAKE=plain`; those are test runs and are never committed.
 
 | Row | What stops | What is left | Who notices | How it recovers | How to cause it |
 | --- | --- | --- | --- | --- | --- |
@@ -1021,7 +1021,7 @@ Each row is a test with its script in `scripts/recovery/<nn>-<row>.sh`. The scri
 | `indexer:after-publish` | After “Publish a batch” and before marking its books |
 | `indexer:after-mark` | After marking its books `PUBLISHED` and before sending `BatchPublished` |
 
-- Each script starts with `docker compose -f docker-compose.dev.yml down -v`, brings the stack up with `--env-file scripts/recovery/recovery.env`, `--scale worker=3` and `--scale control=2`, and takes the design from `TARANTINO_INDEX_DESIGN`. At a crash point it waits for a worker to exit with code 1, for at most 120 s or the run fails, and brings it back without the variable.
+- Each row starts with `docker compose -f docker-compose.dev.yml down -v`, brings the stack up with `--env-file scripts/recovery/recovery.env`, `--scale worker=3` and `--scale control=2`, and takes the design and the take from its arguments, or else from `TARANTINO_INDEX_DESIGN` and `TARANTINO_QUEUE_TAKE`. At a crash point it waits for a worker to exit with code 1, for at most 120 s or the run fails, and brings it back without the variable.
 - `scripts/recovery/recovery.env` keeps the short timing of Stage 2 and the §4.7 invariants: `TARANTINO_LEASE_SECONDS=6`, `TARANTINO_HEARTBEAT_SECONDS=2`, `TARANTINO_RECONCILE_SECONDS=3`, `TARANTINO_BATCH_TIMEOUT_SECONDS=5`, `TARANTINO_REQUEUE_SECONDS=10`, `TARANTINO_GC_SECONDS=60`, `TARANTINO_TMP_MAX_AGE_SECONDS=60`, `TARANTINO_SNAPSHOT_SECONDS=2`, `TARANTINO_READY_MAX_LAG_SECONDS=20` and `TARANTINO_INDEX_BATCH=5`.
 - A crash between two points is recovered like one of the rows, as in Stage 2, and if Mongo or Hazelcast fail halfway through a job the worker does the same as after a crash: it drops the job without marking anything, the leases expire and `control` redoes it.
 
@@ -1165,7 +1165,7 @@ In `W1` a book has one copy and a partition no backup, because there is one node
 | `node-loss` | `scripts/chaos/<scenario>.sh <design>` | D | Both designs, on the configuration of each scenario (§8.3) | Recovery, availability and integrity (§8.4, §8.5) |
 | `course-client` | `scripts/bench/course-client.sh <design> <path to load-test.jar>` | C | Both designs at `W4` | The course load client for its whole ramp, and whether its answers were the complete search |
 | `local-comparison` | `scripts/bench/local-comparison.sh` | B | The development stack on one computer: both designs with one to four worker processes, `P1` to `P4`, the whole corpus, `TARANTINO_REPETITIONS` each (below) | Indexing, search and resource use per process of both designs on one host, apart from every lab figure |
-| `queue-take` | `scripts/bench/queue-take.sh <take>` | D | The development stack on one computer, design `local`: rows 05 and 06 of §8.2, five times each, with each take (below) | How fast a message held by a worker that dies comes back, next to Stage 2's `activemq-persistent` |
+| `queue-take` | `integration-test.queue-take <take>` | D | The development stack on one computer, design `local`: rows 05 and 06 of §8.2, five times each, with each take (below) | How fast a message held by a worker that dies comes back, next to Stage 2's `activemq-persistent` |
 | `lab-network` | `cluster/session.sh start`, which runs `bench network` | D | Every session, first, on all its computers | The network every other run of the session crossed (below) |
 
 **A `design-comparison` trial**, named `design-<design>-config-<configuration>-rep-<n>`, and a `grid-backups` trial, named `backups-0-rep-<n>`, follow the same steps. An `index-batch` trial, `batch-100-design-<design>-rep-<n>`, which names its design because the experiment runs both, and a `doc-replicas` trial, `replicas-1-rep-<n>`, follow them without step 5:
@@ -1205,7 +1205,7 @@ Both instants are on the operator machine's clock, so no clock offset enters. `f
 
 **Local benchmark.** `scripts/bench/local-comparison.sh [--repetition <n>]` compares the two designs on one computer, the one that runs it, with the development stack. Before the first trial it checks the mirror against `workload/corpus.sha256` inside the `tarantino-bench` image, and refuses to start while containers of another project run on the computer, which `bench stats` would count. Each repetition is one run `local-comparison`, whose trials `design-<design>-config-P<n>-rep-<repetition>` interleave both designs with one to four worker processes. Each trial starts the stack afresh with `TARANTINO_CANDIDATES=mirror` and `--scale worker=<n>`, waits until the corpus is `PUBLISHED` and every instance is ready (`bench ready` against the stack's gateway), runs `checks equivalence workload/expected/corpus-queries.json`, which stops the trial when it fails, then the three phases of `bench load` through the stack's gateway and `bench search-latency`, and collects the logs of `worker`, `control` and `gateway` into `logs/<trial>/local/` for `bench indexing`. `bench stats`, on the computer, records `nodes/local/stats.csv`, one row per container every second, for the whole run, and `host.csv` at the run's root; `bench usage` then reads each trial's windows, per process. `bench manifest` runs on the computer too, where `docker` is. `bench comparison` over the repetitions gives `comparison.csv`, `pairs.csv` and `scaling.csv` with `P1` as the baseline and every scaling of processes. Its figures come from one host, where every process and the load generator share the same cores, memory and disk and nothing crosses a network between nodes: they are compared with each other and never with a lab figure, and they show nothing about distribution across machines, which the lab's `e2e-<design>` and fault runs show.
 
-**Lost messages.** `scripts/bench/queue-take.sh <take>` brings up the development stack with `scripts/recovery/recovery.env` and `TARANTINO_QUEUE_TAKE=<take>` and runs rows 05 and 06 of §8.2 five times each. `bench recovery-delay <run dir>…`, kept from Stage 2, reads their transition lines into `recovery-delay.csv`: for each book a crash left behind, the seconds from the crash to its requeue by `control`, empty when there was none, and to its next claim, with their medians per row and take. With `local-comparison`, it is an official result not measured on the lab cluster: it measures how a message comes back, not how the cluster is deployed, and it stands next to Stage 2's single-host run `20261106-073911-recovery-delay-c1376c7` (§10). It runs from a clean commit of `dev`, outside `all.sh`, and its manifest names the computer.
+**Lost messages.** `integration-test.queue-take <take>` brings up the development stack with `scripts/recovery/recovery.env` and `TARANTINO_QUEUE_TAKE=<take>` and runs rows 05 and 06 of §8.2 five times each. `integration-test.recovery-delay <run dir>…` runs `bench recovery-delay`, kept from Stage 2, which reads their transition lines into `recovery-delay.csv`: for each book a crash left behind, the seconds from the crash to its requeue by `control`, empty when there was none, and to its next claim, with their medians per row and take. With `local-comparison`, it is an official result not measured on the lab cluster: it measures how a message comes back, not how the cluster is deployed, and it stands next to Stage 2's single-host run `20261106-073911-recovery-delay-c1376c7` (§10). It runs from a clean commit of `dev`, outside `all.sh`, and its manifest names the computer.
 
 **Expected results.** `bench oracle` computes them once from the corpus cache, with the crawler's split, the `common` tokenizer and the ranking of §7, and with neither design. Each answer is the `total` and the complete ordered list of `book_id`s, and `checks equivalence` reads every page of `limit=100` to compare them.
 
@@ -1638,7 +1638,7 @@ Each script below is replaced by the operation of its row and then removed, with
 | Script | Called by | Operation | Equivalence checked by | State |
 | --- | --- | --- | --- | --- |
 | `cluster/session.sh` | The operator | `deployment.session-start`, `deployment.session-end` | A session on the development stack's simulated group and one on the lab | pending |
-| `cluster/lib.sh`, `scripts/chaos/lib.sh`, `scripts/chaos/node.sh`, `scripts/recovery/lib.sh` | The other scripts | The modules of `devops/` | Their callers' rows | pending |
+| `cluster/lib.sh`, `scripts/chaos/lib.sh`, `scripts/chaos/node.sh` | The other scripts | The modules of `devops/` | Their callers' rows | pending |
 | `cluster/images.sh` | `session.sh` | `builds.load-images` and `deployment.load-images` | The images of the commit on every node | pending |
 | `cluster/sync-mirror.sh`, `cluster/corpus/check-mirror.sh` | `session.sh` | `deployment.sync-mirror` | The mirror checked against `workload/corpus.sha256` | pending |
 | `cluster/node-facts.sh` | `session.sh`, `bench manifest` | `deployment.node-facts` | The manifest of a run | pending |
@@ -1650,10 +1650,11 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/consul/start-consul.sh` | The `consul` service | The arguments of `consul agent`, built by `deployment.node-up` | Consul's members after a deployment | pending |
 | `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
 | `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
-| `scripts/recovery/<nn>-<row>.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | pending |
+| `scripts/recovery/<nn>-<row>.sh`, `scripts/recovery/lib.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | retired |
 | `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--run <n>]` and §14.7 | A scenario on the lab | pending |
 | `scripts/bench/<experiment>.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment>` | A trial on the lab against one of the script | pending |
 | `scripts/bench/all.sh` | The operator | `integration-test.campaign` | `--dry-run` printing the same steps | pending |
-| `scripts/bench/local-comparison.sh`, `queue-take.sh`, `recovery-delay.sh` | Their owners | `integration-test.local-comparison`, `integration-test.queue-take`, `integration-test.recovery-delay` | A run on one computer | pending |
+| `scripts/bench/queue-take.sh`, `recovery-delay.sh` | D | `integration-test.queue-take`, `integration-test.recovery-delay` | `--dry-run` printing the same plan; rows 05 and 06 through `integration-test.recovery` | retired |
+| `scripts/bench/local-comparison.sh` | Its owner | `integration-test.local-comparison` | A run on one computer | pending |
 
 A run launched from a package names the package's `commit` and is clean only when every file `distribution.json` lists still has its SHA-256 (§9); a run launched from a clone keeps reading git.

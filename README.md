@@ -108,7 +108,7 @@ scripts/bench/grid-backups.sh                       # design grid at W4 without 
 scripts/bench/index-freshness.sh grid               # from a published update to correct answers
 scripts/bench/routing-trace.sh local                # an instance joining, leaving and recovering
 scripts/bench/role-rotation.sh local                # the node-by-task matrix
-scripts/bench/queue-take.sh transactional          # a lost message's way back, on the development stack
+query-tarantino integration-test queue-take transactional  # a lost message's way back, on the development stack
 scripts/chaos/F1-one-node.sh grid                   # one node stopped under load, with availability and integrity
 ```
 

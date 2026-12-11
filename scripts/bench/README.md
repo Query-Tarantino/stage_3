@@ -46,7 +46,7 @@ java -jar bench/target/bench-1.0-SNAPSHOT.jar oracle benchmarks/cache workload w
 
 Each owner fills the last column with the `run_id` of the official run when it is committed. The node-loss scenarios are in [scripts/chaos/README.md](../chaos/README.md), and [benchmarks/README.md](../../benchmarks/README.md) reads the results.
 
-`scripts/bench/queue-take.sh <take>` is the one experiment that runs on the development stack, on one computer and outside `all.sh`: rows 05 and 06 of the process-failure matrix with each take, as `plan-variants-stage-3.md` says. The variants and their reasons are in that file.
+`query-tarantino integration-test queue-take <take>` is the one experiment that runs on the development stack, on one computer and outside `all.sh`: rows 05 and 06 of the process-failure matrix with each take, as `plan-variants-stage-3.md` says. The variants and their reasons are in that file.
 
 While a script measures, `bench record` streams `docker stats` and `/proc` from every node over SSH into `nodes/<node>/` of the run; nothing has to be collected from the nodes afterwards except the logs.
 
