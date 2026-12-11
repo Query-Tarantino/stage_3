@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.bench.health;
 
 import org.slf4j.Logger;
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
@@ -31,6 +32,14 @@ public final class HealthTool {
 
     public static int run(List<String> args) {
         return run(args, System::getenv, HealthRecorder.DEFAULT_INTERVAL, new CountDownLatch(1), true);
+    }
+
+    /**
+     * The same in a JVM that runs other tools, as the desktop service does (SPEC §14.2): the environment of its call, no
+     * shutdown hook, and it stops once {@code stop} is counted down.
+     */
+    public static int runUntil(List<String> args, CountDownLatch stop) {
+        return run(args, ToolEnvironment.current()::get, HealthRecorder.DEFAULT_INTERVAL, stop, false);
     }
 
     static int run(
