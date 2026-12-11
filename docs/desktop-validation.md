@@ -12,13 +12,13 @@ The desktop workflow builds a separate `jpackage` app image for Windows x64/arm6
 
 The gateway integration test runs nginx, Consul and a backend in Docker. It creates containers and copies configuration into them with `docker cp`, so it does not depend on host bind-mount paths being shared with Docker Desktop or Colima.
 
-The source checkout still contains shell helper libraries used by legacy experiment scripts. The downloadable application package contains only the Compose configuration and the Consul entrypoint that runs inside its container; it omits host-side shell helpers. The remaining source-checkout callers are kept until their Java replacements have been checked against them.
+Host-side automation entrypoints and their Bash helper libraries have been removed. The downloadable package contains only the Compose configuration and the Consul entrypoint that runs inside its container. The only remaining shell entrypoints are `cluster/consul/start-consul.sh` and the gateway image entrypoints; containers invoke them internally.
 
 ## Validation completed on the development machine
 
 The full Maven reactor passed on macOS Apple Silicon with Java 25, Docker/Colima and MongoDB 7. The local Mongo instance used `TARANTINO_MONGO_URI=mongodb://127.0.0.1:37017`; this avoids an intermittent Colima/Testcontainers issue where a dynamically published Mongo port accepts TCP but the Mongo driver receives an end-of-stream during handshake. The Mongo container used for this run was stopped afterward.
 
-The full 2,800-book corpus was downloaded and compared on this machine. The current Gutenberg HTTP mirror differed from the pinned manifest for 18 texts; `builds.fill-cache` restored those exact files from the checksum-addressed release `corpus-97b2148ec32f`, then `cluster/corpus/check-mirror.sh` reported that all 2,800 mirror books matched `workload/corpus.sha256`.
+The full 2,800-book corpus was downloaded and compared on this machine. The current Gutenberg HTTP mirror differed from the pinned manifest for 18 texts; `builds.fill-cache` restored those exact files from the checksum-addressed release `corpus-97b2148ec32f`, then the Java cache verification reported that all 2,800 mirror books matched `workload/corpus.sha256`.
 
 The macOS arm64 application image was smoke-launched outside its package root. The macOS `.pkg` installer, Windows installers and Linux installers were not tested in this work; Windows/Linux checks were intentionally omitted, as were the two-cluster physical-lab journeys.
 
