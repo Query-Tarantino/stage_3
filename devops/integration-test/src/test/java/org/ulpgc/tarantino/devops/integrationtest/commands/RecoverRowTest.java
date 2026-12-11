@@ -38,7 +38,7 @@ class RecoverRowTest {
         int exit = recover("07", "grid");
 
         assertEquals(0, exit);
-        assertEquals(List.of("build bench", "fresh 1 {TARANTINO_CRASH_AT=indexer:during-batch-write}", "missing", "open recovery-07-grid-transactional-r3",
+        assertEquals(List.of("build bench", "seed", "fresh 1 {TARANTINO_CRASH_AT=indexer:during-batch-write}", "missing", "open recovery-07-grid-transactional-r3",
                 "restart crashed", "missing", "bench recovery 07 run-1 2026-12-10T10:00:00Z", "logs", "close"), steps);
         assertEquals(List.of("run-1"), runIds);
         assertTrue(Files.readString(root.resolve("benchmarks/runs/run-1/log.txt")).contains("Opened run run-1 with failed_at 2026-12-10T10:00:00Z"));
