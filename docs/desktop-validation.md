@@ -12,6 +12,8 @@ The desktop workflow builds a separate `jpackage` app image for Windows x64/arm6
 
 The gateway integration test runs nginx, Consul and a backend in Docker. It creates containers and copies configuration into them with `docker cp`, so it does not depend on host bind-mount paths being shared with Docker Desktop or Colima.
 
+The source checkout still contains shell helper libraries used by its legacy experiment scripts. Their Java operations are implemented for the desktop service; removing those helpers is a separate retirement step after each remaining source-checkout caller has matching dry-run evidence and lab equivalence. The downloaded application does not source these shell files.
+
 ## Validation completed on the development machine
 
 The full Maven reactor passed on macOS Apple Silicon with Java 25, Docker/Colima and MongoDB 7. The local Mongo instance used `TARANTINO_MONGO_URI=mongodb://127.0.0.1:37017`; this avoids an intermittent Colima/Testcontainers issue where a dynamically published Mongo port accepts TCP but the Mongo driver receives an end-of-stream during handshake. The Mongo container used for this run was stopped afterward.
