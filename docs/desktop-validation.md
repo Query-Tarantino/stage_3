@@ -12,7 +12,7 @@ The desktop workflow builds a separate `jpackage` app image for Windows x64/arm6
 
 The gateway integration test runs nginx, Consul and a backend in Docker. It creates containers and copies configuration into them with `docker cp`, so it does not depend on host bind-mount paths being shared with Docker Desktop or Colima.
 
-The source checkout still contains shell helper libraries used by legacy experiment scripts. The downloaded application does not source them; their final removal remains coupled to replacing or retiring those source-checkout callers.
+The source checkout still contains shell helper libraries used by legacy experiment scripts. The downloadable application package contains only the Compose configuration and the Consul entrypoint that runs inside its container; it omits host-side shell helpers. The remaining source-checkout callers are kept until their Java replacements have been checked against them.
 
 ## Validation completed on the development machine
 
