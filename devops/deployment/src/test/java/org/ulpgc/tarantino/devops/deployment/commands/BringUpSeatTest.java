@@ -86,9 +86,9 @@ class BringUpSeatTest {
 
     private static final class W4Source implements DeploymentSource {
         @Override
-        public DeploymentInputs inputs(String design, String configuration, List<NodeAddress> nodes) {
-            return new DeploymentInputs(design, configuration, Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
-                    List.of(), Map.of(), "0123456789abcdef0123456789abcdef01234567", nodes);
+        public DeploymentInputs inputs(DeploymentChoice choice, List<NodeAddress> nodes) {
+            return new DeploymentInputs(choice.design(), choice.configuration(), Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
+                    List.of(), choice.variants(), "0123456789abcdef0123456789abcdef01234567", nodes);
         }
 
         @Override

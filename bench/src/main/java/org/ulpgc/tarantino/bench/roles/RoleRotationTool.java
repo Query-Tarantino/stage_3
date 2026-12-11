@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.roles;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
@@ -53,7 +54,7 @@ public final class RoleRotationTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, System.getenv(), Clock.systemUTC(), Pause.ofThread());
+        return run(args, ToolEnvironment.current(), Clock.systemUTC(), Pause.ofThread());
     }
 
     static int run(List<String> args, Map<String, String> environment, Clock clock, Pause pause) {

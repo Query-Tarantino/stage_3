@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.checks;
 
+import org.ulpgc.tarantino.common.config.NodeRequests;
+
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
@@ -13,8 +15,9 @@ import java.util.stream.Collectors;
 import static java.net.HttpURLConnection.HTTP_OK;
 
 /**
- * Executes HTTP checks inside a service container on a remote cluster node over SSH ({@code docker compose exec -T ... curl})
- * without requiring Docker to be installed on the operator host (SPEC §2.4 and §6.1).
+ * Executes HTTP checks inside a service container on a remote cluster node ({@code docker compose exec -T ... curl}): through
+ * the node's desktop service when it runs {@code checks}, else over SSH, without requiring Docker on the operator host
+ * (SPEC §2.4, §6.1 and §14.7).
  */
 final class InsideCompose {
 
@@ -68,6 +71,12 @@ final class InsideCompose {
 
     private ParsedHttp executeCurl(NodeInventory.Node node, String service, String url)
             throws IOException, InterruptedException {
+        Optional<NodeRequests> desktop = NodeRequests.bound();
+        if (desktop.isPresent()) {
+            validateServiceName(service);
+            validateHttpUrl(url);
+            return parse(desktop.get().getInside(node.name(), service, url));
+        }
         RemoteExecutor.CommandResult result = ssh.run(node, remoteComposeArgs(service, url));
         if (result.exitCode() != 0) {
             String details = !result.stderr().isBlank() ? result.stderr().strip() : result.stdout().strip();

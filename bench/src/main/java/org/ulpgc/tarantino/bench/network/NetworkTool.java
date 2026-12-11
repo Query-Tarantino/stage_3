@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.network;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.manifest.CommandRunner;
@@ -45,7 +46,7 @@ public final class NetworkTool {
             return WRONG_USAGE;
         }
         try {
-            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE, System.getenv()).nodes();
+            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE, ToolEnvironment.current()).nodes();
             int failed = new NetworkSurvey(computers(nodes), PORT).writeInto(Path.of(args.getFirst()));
             LOGGER.info("Measured the network of {} computers, {} pairs failed", nodes.size() + 1, failed);
             return failed == 0 ? DONE : FAILED;
@@ -61,8 +62,8 @@ public final class NetworkTool {
             LOGGER.error("Usage: bench network-server <port>");
             return WRONG_USAGE;
         }
-        try (ServerSocket listening = new ServerSocket(port.get())) {
-            new NetworkServer(NetworkProbe.SPEC).serveOneClient(listening);
+        try {
+            serveOneClient(port.get());
             return DONE;
         } catch (IOException e) {
             LOGGER.error("The network server on port {} failed: {}", port.get(), e.getMessage());
@@ -77,7 +78,7 @@ public final class NetworkTool {
             return WRONG_USAGE;
         }
         try {
-            System.out.println(new NetworkClient(NetworkProbe.SPEC).measure(args.getFirst(), port.get()).csvValues());
+            System.out.println(measureLink(args.getFirst(), port.get()).csvValues());
             return DONE;
         } catch (IOException e) {
             LOGGER.error("Could not measure the link to {}:{}: {}", args.getFirst(), port.get(), e.getMessage());
@@ -89,11 +90,30 @@ public final class NetworkTool {
         if (nodes.isEmpty()) {
             throw new IllegalArgumentException(SessionInventory.FILE + " lists no node");
         }
+        Computer operator = new LocalComputer(OPERATOR, addressOnTheRouteTo(nodes.getFirst().address()), NetworkProbe.SPEC);
+        return Stream.concat(Stream.of(operator), nodeComputers(nodes).stream()).toList();
+    }
+
+    private static List<Computer> nodeComputers(List<SessionInventory.Node> nodes) {
+        Optional<LabNodes> labNodes = LabNodes.bound();
+        if (labNodes.isPresent()) {
+            return nodes.stream().map(node -> labNodes.get().endpoint(node.name(), node.address())).toList();
+        }
         CommandRunner runner = new ProcessCommandRunner();
         String image = BENCH_IMAGE + runner.output(FULL_COMMIT).strip();
-        Computer operator = new LocalComputer(OPERATOR, addressOnTheRouteTo(nodes.getFirst().address()), NetworkProbe.SPEC);
-        return Stream.concat(Stream.of(operator),
-                nodes.stream().map(node -> new SshComputer(node.name(), node.address(), node.sshDestination(), image, runner))).toList();
+        return nodes.stream().<Computer>map(node -> new SshComputer(node.name(), node.address(), node.sshDestination(), image, runner)).toList();
+    }
+
+    /** {@code bench network-server <port>} without its process: serves one client on that port, and returns. */
+    public static void serveOneClient(int port) throws IOException {
+        try (ServerSocket listening = new ServerSocket(port)) {
+            new NetworkServer(NetworkProbe.SPEC).serveOneClient(listening);
+        }
+    }
+
+    /** {@code bench network-client <host> <port>} without its process. */
+    public static LinkMeasure measureLink(String host, int port) throws IOException {
+        return new NetworkClient(NetworkProbe.SPEC).measure(host, port);
     }
 
     /** The address this computer sends from to reach {@code address}; a connected UDP socket sends nothing. */

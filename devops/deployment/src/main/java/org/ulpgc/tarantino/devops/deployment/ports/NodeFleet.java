@@ -14,4 +14,7 @@ public interface NodeFleet {
 
     /** Waits until the job ends, giving every new line of its log: its exit code. */
     int await(Member node, String jobId, Consumer<String> lines) throws InterruptedException;
+
+    /** Stops that job if it still runs. */
+    void stop(Member node, String jobId);
 }

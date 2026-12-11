@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.faultload;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,7 +42,17 @@ public final class FaultLoadTool {
     public static int run(List<String> args) {
         System.setProperty(DISABLE_RETRY_CONNECT, Boolean.TRUE.toString());
         CountDownLatch stopSignal = new CountDownLatch(1);
-        return run(args, System.getenv(), Clock.systemUTC(), null, RuntimeHookRegistrar.JVM, stopSignal);
+        return run(args, ToolEnvironment.current(), Clock.systemUTC(), null, RuntimeHookRegistrar.JVM, stopSignal);
+    }
+
+    /**
+     * The same in a JVM that runs other tools, as the desktop service does (SPEC §14.2): the environment of its call, no
+     * shutdown hook, and it stops cleanly once {@code stop} is counted down. That JVM sets
+     * {@code jdk.httpclient.disableRetryConnect} before its first request, since the JDK reads it only once.
+     */
+    public static int runUntil(List<String> args, CountDownLatch stop) {
+        return run(args, ToolEnvironment.current(), Clock.systemUTC(), null, shutdownAction -> () -> {
+        }, stop);
     }
 
     static int run(

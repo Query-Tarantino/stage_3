@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.bench.health;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -100,5 +102,32 @@ class HealthToolTest {
         assertTrue(lines.get(1).endsWith(",n1-w1,passing,"), "Unexpected row 1: " + lines.get(1));
         assertTrue(lines.get(2).endsWith(",,,"), "Unexpected row 2: " + lines.get(2));
         assertTrue(lines.get(3).endsWith(",,,http_error"), "Unexpected row 3: " + lines.get(3));
+    }
+
+    @Test
+    void runsInAnotherToolsJvmWithTheEnvironmentOfItsCallUntilStopped(@TempDir Path tempDir) throws Exception {
+        CountDownLatch polled = new CountDownLatch(1);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/health/service/tarantino-query", exchange -> {
+            byte[] body = PASSING_JSON.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+            polled.countDown();
+        });
+        server.start();
+        CountDownLatch stop = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Map<String, String> call = Map.of(HealthTool.CONSUL_ENV, "http://127.0.0.1:" + server.getAddress().getPort());
+            Future<Integer> exitCode = executor.submit(() -> ToolEnvironment.with(call, () -> HealthTool.runUntil(List.of(tempDir.toString()), stop)));
+            assertTrue(polled.await(5, TimeUnit.SECONDS));
+            stop.countDown();
+            assertEquals(0, exitCode.get(5, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+            server.stop(0);
+        }
+        assertTrue(Files.readAllLines(tempDir.resolve(HealthCsvWriter.FILE_NAME)).get(1).endsWith(",n1-w1,passing,"));
     }
 }

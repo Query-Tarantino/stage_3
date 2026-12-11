@@ -10,7 +10,7 @@ import java.util.Optional;
  * {@code /proc/meminfo}, the interface's line of {@code /proc/net/dev} and {@link #END_OF_READING}. The CPU is busy
  * time over the time between two readings, so the first reading gives no sample.
  */
-final class ProcReadings {
+public final class ProcReadings {
 
     static final String END_OF_READING = "end-of-reading";
 
@@ -34,7 +34,7 @@ final class ProcReadings {
     private long receivedBytes;
     private long sentBytes;
 
-    Optional<NodeHostSample> read(String line, Instant arrivedAt) {
+    public Optional<NodeHostSample> read(String line, Instant arrivedAt) {
         String text = line.strip();
         if (text.equals(END_OF_READING)) {
             return endOfReading(arrivedAt);

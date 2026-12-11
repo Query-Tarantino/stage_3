@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.integrity;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import com.mongodb.client.MongoDatabase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +59,7 @@ public final class IntegrityTool {
         }
         try (HttpClient client = HttpClient.newHttpClient()) {
             IntegrityReport report = check(config, MongoDatabases.database(config.mongoUri()), client, Clock.systemUTC(),
-                    PhaseTimeout.from(System.getenv()));
+                    PhaseTimeout.from(ToolEnvironment.current()));
             Path file = report.writeTo(Path.of(args.getFirst()));
             LOGGER.info("Integrity of generation {}: {} books ok, data loss {}; saved in {}", report.generation(),
                     report.documents().ok(), report.dataLoss(), file);

@@ -6,16 +6,64 @@ import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
 import org.ulpgc.tarantino.devops.core.adapters.FileJobStore;
 import org.ulpgc.tarantino.devops.core.adapters.SystemProcessRunner;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
+import org.ulpgc.tarantino.devops.builds.FillCacheOperation;
+import org.ulpgc.tarantino.devops.delivery.ManifestOperation;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.ControlWorkerRoles;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DistributionCheckout;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerLocalStack;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.GitSessionRuns;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.GroupLabNodes;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.HttpIngestion;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBackgroundTools;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.SessionFile;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.CampaignOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ComparisonOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.FaultOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.GroupExperimentOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.LocalComparisonOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.NetworkEndOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.SessionOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.Campaign;
+import org.ulpgc.tarantino.devops.integrationtest.commands.ComparisonBlock;
+import org.ulpgc.tarantino.devops.integrationtest.commands.CourseClientLoad;
+import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
+import org.ulpgc.tarantino.devops.integrationtest.commands.FaultRun;
+import org.ulpgc.tarantino.devops.integrationtest.commands.IndexFreshness;
+import org.ulpgc.tarantino.devops.integrationtest.commands.LabSessions;
+import org.ulpgc.tarantino.devops.integrationtest.commands.LocalComparison;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeGetOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.StatusOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
+import org.ulpgc.tarantino.devops.monitor.adapters.samples.ProcHostLoop;
+import org.ulpgc.tarantino.devops.monitor.commands.ClusterStatus;
+import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
+import org.ulpgc.tarantino.devops.integrationtest.commands.RoleRotation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.RoutingTrace;
+import org.ulpgc.tarantino.devops.integrationtest.commands.SingleDeployment;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeFactsOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.TeardownOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpNodeFleet;
 import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
 import org.ulpgc.tarantino.devops.deployment.model.node.NodeAction;
 import org.ulpgc.tarantino.devops.monitor.NodeLogs;
+import org.ulpgc.tarantino.devops.monitor.NodeStatus;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 import org.ulpgc.tarantino.devops.deployment.adapters.ClusterFilesSource;
@@ -25,10 +73,12 @@ import org.ulpgc.tarantino.devops.deployment.adapters.DockerProcessCli;
 import org.ulpgc.tarantino.devops.deployment.adapters.NetworkQuorumProbe;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatDownOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileDeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.HttpControlClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
+import org.ulpgc.tarantino.devops.deployment.adapters.LocalNodeFacts;
 import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.PrerequisitesOperation;
@@ -72,9 +122,11 @@ public final class DesktopFactory {
     private static final Duration DEPLOY_WAIT = Duration.ofSeconds(300);
     private static final Duration DEPLOY_POLL = Duration.ofSeconds(2);
     private static final Duration NODE_JOB_POLL = Duration.ofSeconds(1);
+    private static final Duration INGEST_RETRY = Duration.ofSeconds(1);
     private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
     private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
     private static final String DEFAULT_PUBLIC_PORT = "80";
+    private static final String PROC = "/proc";
 
     private final DesktopSettings settings;
     private final Path distribution = DistributionRoot.current();
@@ -111,12 +163,54 @@ public final class DesktopFactory {
                 distribution.resolve("workload").resolve("corpus.sha256"), source.corpusImage(), engine, processes);
         BringUpSeat bringUp = new BringUpSeat(new PlanDeployment(), source, engine, mirror, new NetworkQuorumProbe());
         this.roles = new GroupRoles(enrollment, new HttpControlClient());
-        List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)),
-                Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
+        DockerSampleStreams samples = new DockerSampleStreams(processes, settings.home(), engine,
+                new ProcHostLoop(Path.of(PROC), Runtime.getRuntime().availableProcessors()), host::lanAddress);
+        List<Operation> nodeOperations = Stream.<Stream<? extends Operation>>of(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
+                        new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress)),
+                        new NodeGetOperation(engine, roles::node)),
+                NetworkEndOperation.both().stream(),
+                Stream.of(NodeAction.DEPLOYMENT, List.of(NodeLogs.ACTION), NodeStatus.ACTIONS).flatMap(List::stream)
+                        .map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
+                .<Operation>flatMap(operations -> operations).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
-        DeployGroup deploy = new DeployGroup(enrollment, new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL), source, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
-        this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
-                new DeployOperation(deploy), new TeardownOperation(deploy)), nodeOperations.stream()).toList());
+        HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
+        FileDeploymentRecord lastDeployment = new FileDeploymentRecord(settings.home());
+        DeployGroup deploy = new DeployGroup(enrollment, fleet, source, lastDeployment, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
+        DevStackRowRecovery rows = new DevStackRowRecovery(processes, distribution);
+        CollectLogs logs = new CollectLogs(fleet);
+        EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, fleet, clock,
+                packaged.cluster(), System.getenv());
+        GroupLabNodes labNodes = new GroupLabNodes(group);
+        InProcessBench tools = new InProcessBench(labNodes);
+        BenchRunRecords runs = new BenchRunRecords(labNodes);
+        List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
+                new FillCacheOperation(distribution, settings.home().resolve("builds/benchmarks"), System.getenv()),
+                new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
+                new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
+                new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
+                new EndToEndOperation(new EndToEnd(group, tools, runs, distribution, clock)),
+                ToolOperation.bench(tools, group), ToolOperation.checks(tools, group));
+        SingleDeployment oneDeployment = new SingleDeployment(group, runs, distribution);
+        InProcessBackgroundTools background = new InProcessBackgroundTools();
+        DockerCourseClient courseClient = new DockerCourseClient(processes, packaged::commit, settings.home());
+        List<Operation> experiments = Stream.concat(ComparisonOperation.all(new ComparisonBlock(group, tools, runs, distribution, clock), System.getenv()).stream(),
+                Stream.of(new GroupExperimentOperation(IndexFreshness.NAME, List.of(), ignored -> new IndexFreshness(tools, distribution), oneDeployment),
+                        new GroupExperimentOperation(RoleRotation.NAME, List.of(), ignored -> new RoleRotation(tools, clock), oneDeployment),
+                        new GroupExperimentOperation(CourseClientLoad.NAME, List.of("path to load-test.jar"),
+                                jar -> new CourseClientLoad(Path.of(jar.getFirst()), courseClient, group, tools, distribution), oneDeployment),
+                        new GroupExperimentOperation(RoutingTrace.NAME, List.of(),
+                                ignored -> new RoutingTrace(group, tools, background, new ControlWorkerRoles(roles), distribution, clock), oneDeployment),
+                        new FaultOperation(new FaultRun(group, tools, background, new HttpIngestion(INGEST_RETRY), runs, distribution, clock)),
+                        new LocalComparisonOperation(new LocalComparison(new DockerLocalStack(processes, distribution),
+                                new DirectoryCorpusMirror(distribution.resolve("benchmarks").resolve("mirror"), distribution.resolve("workload").resolve("corpus.sha256"),
+                                        source.corpusImage(), engine, processes), tools, background, runs, distribution), System.getenv()))).toList();
+        SessionFile sessionFile = new SessionFile(settings.home(), packaged.cluster());
+        LabSessions sessions = new LabSessions(group, labNodes, tools, runs, sessionFile, new GitSessionRuns(packaged, processes, settings.home()),
+                requirements(), distribution, clock);
+        Campaign campaign = new Campaign(name -> experiments.stream().filter(operation -> operation.name().toString().equals(name)).findFirst(),
+                tools, runs, new DistributionCheckout(packaged, processes), sessionFile, group, courseClient, distribution, System.getenv());
+        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, List.<Operation>of(new CampaignOperation(campaign), new ManifestOperation()), SessionOperation.both(sessions), nodeOperations)
+                .flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
@@ -129,6 +223,11 @@ public final class DesktopFactory {
     /** The operations of SPEC §14.7 a node runs for its group's operator machine. */
     public Set<OperationName> nodeOperations() {
         return nodeOperationNames;
+    }
+
+    /** The package or the clone this service runs from, whose {@code benchmarks/runs} holds its runs. */
+    public Path distribution() {
+        return distribution;
     }
 
     public DesktopSettings settings() {

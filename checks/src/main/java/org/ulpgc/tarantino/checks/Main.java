@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.checks;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.terms.FileStopwordsLoader;
@@ -45,10 +46,19 @@ public class Main {
      */
     public static void main(String[] args) {
         System.setProperty(RETRY_EVERY_METHOD, Boolean.TRUE.toString());
-        int exitCode = run(args, System.getenv());
+        int exitCode = run(args, ToolEnvironment.current());
         if (exitCode != EXIT_OK) {
             System.exit(exitCode);
         }
+    }
+
+    /**
+     * Runs the checks in a caller's JVM with that environment, giving the exit code {@link #main} exits with (SPEC §14.2).
+     * The JDK reads {@code jdk.httpclient.enableAllMethodRetry} once, at the JVM's first request, so that JVM sets it when
+     * it starts, as {@link #main} does.
+     */
+    public static int run(List<String> args, Map<String, String> environment) {
+        return run(args.toArray(String[]::new), environment);
     }
 
     static int run(String[] args, Map<String, String> environment) {

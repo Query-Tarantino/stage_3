@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.devops.deployment.adapters;
 import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
+import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentInputs;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.NodeAddress;
 import org.ulpgc.tarantino.devops.deployment.ports.DeploymentSource;
@@ -25,13 +26,13 @@ public final class ClusterFilesSource implements DeploymentSource {
     }
 
     @Override
-    public DeploymentInputs inputs(String design, String configuration, List<NodeAddress> nodes) {
+    public DeploymentInputs inputs(DeploymentChoice choice, List<NodeAddress> nodes) {
         Path cluster = distribution.cluster();
-        return new DeploymentInputs(design, configuration,
-                existing(cluster.resolve("configurations").resolve(configuration + ".env")),
+        return new DeploymentInputs(choice.design(), choice.configuration(),
+                existing(cluster.resolve("configurations").resolve(choice.configuration() + ".env")),
                 List.of(existing(cluster.resolve("resources.env")), existing(cluster.resolve("timing.env")),
-                        existing(cluster.resolve("designs").resolve(design + ".env"))),
-                Map.of(), distribution.commit(), nodes);
+                        existing(cluster.resolve("designs").resolve(choice.design() + ".env"))),
+                choice.variants(), distribution.commit(), nodes);
     }
 
     @Override

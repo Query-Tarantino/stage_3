@@ -27,4 +27,7 @@ if [ -z "${members}" ]; then
 fi
 
 timestamp="$(date -u +"%Y-%m-%dT%H:%M:%S.%3NZ")"
+case "${timestamp}" in
+    *N*) timestamp="$(date -u +"%Y-%m-%dT%H:%M:%S").000Z" ;;
+esac
 printf 'routing upstream=query_ready members=%s at=%s gateway=%s\n' "${members}" "${timestamp}" "${GATEWAY_NODE}"

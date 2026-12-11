@@ -47,7 +47,7 @@ class ManifestToolTest {
     @Test
     void startsARunNamedAfterTheExperimentAndCommitAndFinishesIt() throws IOException {
         int started = ManifestTool.run(List.of("start", runsDirectory.toString(), "recovery-04-r2", "0",
-                "--", "scripts/recovery/04-indexer-after-claim.sh", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
+                "--", "integration-test.recovery", "04", "2"), stack(), new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.empty(), Map.of());
 
         String runId = printed.toString(StandardCharsets.UTF_8).strip();
         Path runDirectory = runsDirectory.resolve(runId);
@@ -55,7 +55,7 @@ class ManifestToolTest {
         assertEquals(ManifestTool.DONE, started);
         assertTrue(runId.matches("\\d{8}-\\d{6}-recovery-04-r2-3f2a9c1"), runId);
         assertEquals(new GitState("3f2a9c1", true, "arch-testing"), manifest.git());
-        assertEquals(List.of("scripts/recovery/04-indexer-after-claim.sh", "2"), manifest.command());
+        assertEquals(List.of("integration-test.recovery", "04", "2"), manifest.command());
         assertEquals(new DockerState("28.3.2", "Docker Desktop", 8, 8_222_093_312L, false), manifest.docker());
         assertEquals(Map.of("control", new ServiceConfiguration(1, "jdk-25.0.1+8", "-Xmx512m",
                 Map.of("TARANTINO_RECONCILE_SECONDS", "3"))), manifest.services());
@@ -218,7 +218,7 @@ class ManifestToolTest {
     void opensTheLabNetworkRunBeforeTheSessionKnowsItsId() throws IOException {
         Lab lab = labWithoutLabNetworkRun();
 
-        ManifestTool.run(List.of("start", runsDirectory.toString(), "lab-network", "0", "--", "cluster/session.sh"), lab(),
+        ManifestTool.run(List.of("start", runsDirectory.toString(), "lab-network", "0", "--", "integration-test.session-start"), lab(),
                 new PrintStream(printed, true, StandardCharsets.UTF_8), Optional.of(lab), Map.of());
 
         String runId = printed.toString(StandardCharsets.UTF_8).strip();

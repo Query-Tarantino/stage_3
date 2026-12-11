@@ -23,11 +23,23 @@
         </dependency>
         <dependency>
             <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>devops-builds</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>devops-delivery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
             <artifactId>devops-deployment</artifactId>
         </dependency>
         <dependency>
             <groupId>org.ulpgc.tarantino</groupId>
             <artifactId>devops-monitor</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.ulpgc.tarantino</groupId>
+            <artifactId>devops-integration-test</artifactId>
         </dependency>
         <dependency>
             <groupId>io.javalin</groupId>

@@ -10,6 +10,7 @@ import org.ulpgc.tarantino.common.json.TarantinoJson;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -64,16 +65,20 @@ class GatewayConsulDockerTest {
         String consulName = "tarantino-consul-" + suffix;
         String backendName = "tarantino-backend-" + suffix;
         String gatewayName = "tarantino-gateway-" + suffix;
+        Path consulConfigDir = repoRoot.resolve("target/gateway-consul-config-" + suffix);
+        Path backendConf = repoRoot.resolve("target/gateway-backend-" + suffix + ".conf");
+        int consulPort = availablePort();
+        int publicPort = availablePort();
+        int operationalPort = availablePort();
 
         try {
             runChecked(List.of(dockerBin, "network", "create", network), repoRoot);
             runChecked(List.of(dockerBin, "build", "-f", "cluster/gateway/Dockerfile", "-t", imageTag, "."), repoRoot);
 
-            Path consulConfigDir = prepareConsulConfigDir(repoRoot.resolve("cluster/consul"));
+            prepareConsulConfigDir(repoRoot.resolve("cluster/consul"), consulConfigDir);
             runChecked(List.of(
-                    dockerBin, "run", "-d", "--name", consulName, "--network", network,
-                    "-p", "127.0.0.1:0:8500",
-                    "-v", consulConfigDir.toAbsolutePath() + ":/consul/config:ro",
+                    dockerBin, "create", "--name", consulName, "--network", network,
+                    "-p", "127.0.0.1:" + consulPort + ":8500",
                     "-e", "CONSUL_ROLE=server",
                     "-e", "CONSUL_BOOTSTRAP_EXPECT=1",
                     "-e", "TARANTINO_NODE=test-n1",
@@ -82,28 +87,25 @@ class GatewayConsulDockerTest {
                     "--entrypoint", "/bin/sh",
                     CONSUL_IMAGE, "/consul/config/start-consul.sh"
             ), repoRoot);
-            int consulPort = publishedPort(dockerBin, consulName, 8500);
-            waitForConsulLeader(consulPort);
+            runChecked(List.of(dockerBin, "cp", consulConfigDir.toString() + "/.", consulName + ":/consul/config/"), repoRoot);
+            runChecked(List.of(dockerBin, "start", consulName), repoRoot);
+            waitForConsulLeader(dockerBin, consulName, consulPort);
 
-            Path backendConf = writeBackendConfig(tempDir.resolve("backend.conf"));
-            runChecked(List.of(
-                    dockerBin, "run", "-d", "--name", backendName, "--network", network,
-                    "-v", backendConf.toAbsolutePath() + ":/etc/nginx/nginx.conf:ro",
-                    NGINX_IMAGE
-            ), repoRoot);
+            writeBackendConfig(backendConf);
+            runChecked(List.of(dockerBin, "create", "--name", backendName, "--network", network, NGINX_IMAGE), repoRoot);
+            runChecked(List.of(dockerBin, "cp", backendConf.toString(), backendName + ":/etc/nginx/nginx.conf"), repoRoot);
+            runChecked(List.of(dockerBin, "start", backendName), repoRoot);
             String backendIp = containerIp(dockerBin, backendName);
 
             runChecked(List.of(
                     dockerBin, "run", "-d", "--name", gatewayName, "--network", network,
-                    "-p", "127.0.0.1:0:80",
-                    "-p", "127.0.0.1:0:8081",
+                    "-p", "127.0.0.1:" + publicPort + ":80",
+                    "-p", "127.0.0.1:" + operationalPort + ":8081",
                     "-e", "TARANTINO_NODE=test-n1",
                     "-e", "TARANTINO_PUBLIC_PORT=80",
                     "-e", "TARANTINO_CONSUL=http://" + consulName + ":8500",
                     imageTag
             ), repoRoot);
-            int publicPort = publishedPort(dockerBin, gatewayName, 80);
-            int operationalPort = publishedPort(dockerBin, gatewayName, 8081);
             waitForGatewayPort(publicPort);
 
             runChecked(List.of(dockerBin, "exec", gatewayName, "nginx", "-t"), repoRoot);
@@ -166,11 +168,12 @@ class GatewayConsulDockerTest {
             runQuietly(List.of(dockerBin, "rm", "-f", gatewayName, backendName, consulName));
             runQuietly(List.of(dockerBin, "network", "rm", network));
             runQuietly(List.of(dockerBin, "rmi", "-f", imageTag));
+            Files.deleteIfExists(backendConf);
+            deleteTree(consulConfigDir);
         }
     }
 
-    private Path prepareConsulConfigDir(Path sourceDir) throws IOException {
-        Path dir = tempDir.resolve("consul-config");
+    private static void prepareConsulConfigDir(Path sourceDir, Path dir) throws IOException {
         Files.createDirectories(dir);
         for (String name : List.of("server.json", "client.json", "start-consul.sh")) {
             String content = Files.readString(sourceDir.resolve(name), StandardCharsets.UTF_8)
@@ -181,10 +184,9 @@ class GatewayConsulDockerTest {
                 target.toFile().setExecutable(true);
             }
         }
-        return dir;
     }
 
-    private static Path writeBackendConfig(Path file) throws IOException {
+    private static void writeBackendConfig(Path file) throws IOException {
         String conf = """
                 events {}
                 http {
@@ -217,7 +219,13 @@ class GatewayConsulDockerTest {
                 }
                 """;
         Files.writeString(file, conf, StandardCharsets.UTF_8);
-        return file;
+    }
+
+    private static void deleteTree(Path directory) throws IOException {
+        if (!Files.exists(directory)) return;
+        try (var paths = Files.walk(directory)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
     }
 
     private static void registerService(int consulPort, String id, String name, String address, int port, String checkPath)
@@ -234,7 +242,8 @@ class GatewayConsulDockerTest {
         assertEquals(200, response.statusCode(), "Failed to register service " + name + ": " + response.body());
     }
 
-    private static void waitForConsulLeader(int consulPort) throws InterruptedException {
+    private static void waitForConsulLeader(String dockerBin, String containerName, int consulPort)
+            throws IOException, InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
             try {
@@ -246,7 +255,8 @@ class GatewayConsulDockerTest {
             }
             Thread.sleep(250);
         }
-        throw new AssertionError("Consul server did not elect a leader within 20s");
+        throw new AssertionError("Consul server did not elect a leader within 20s. Container logs:\n"
+                + dockerLogs(dockerBin, containerName));
     }
 
     private static void waitForGatewayPort(int publicPort) throws InterruptedException {
@@ -363,11 +373,10 @@ class GatewayConsulDockerTest {
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static int publishedPort(String dockerBin, String containerName, int containerPort)
-            throws IOException, InterruptedException {
-        String output = runChecked(List.of(dockerBin, "port", containerName, String.valueOf(containerPort)), null).trim();
-        String firstLine = output.split("\\R")[0].trim();
-        return Integer.parseInt(firstLine.substring(firstLine.lastIndexOf(':') + 1));
+    private static int availablePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0, 0, java.net.InetAddress.getLoopbackAddress())) {
+            return socket.getLocalPort();
+        }
     }
 
     private static String containerIp(String dockerBin, String containerName) throws IOException, InterruptedException {

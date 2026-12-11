@@ -53,7 +53,7 @@ public final class BringUpSeat {
             return SeatState.WAITING_QUORUM;
         }
         List<NodeAddress> nodes = group.nodes().stream().map(member -> new NodeAddress(member.seat().id(), member.address())).toList();
-        Map<String, String> environment = planner.plan(source.inputs(choice.design(), choice.configuration(), nodes)).get(me.seat().id());
+        Map<String, String> environment = planner.plan(source.inputs(choice, nodes)).get(me.seat().id());
         engine.environment(environment);
         output.line("Node " + me.seat().id() + " of group " + group.name() + " runs " + environment.get(PlanDeployment.PROFILES)
                 + " of " + choice.design() + " " + choice.configuration() + " on Docker " + engine.mode());

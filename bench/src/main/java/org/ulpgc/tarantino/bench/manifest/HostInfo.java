@@ -58,12 +58,21 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
     private static String cpu(CommandRunner runner) {
         String osName = OS_NAME.toLowerCase(Locale.ROOT);
         if (osName.startsWith("windows")) {
-            return runner.output(WINDOWS_CPU).strip();
+            return commandCpu(runner, WINDOWS_CPU);
         }
         if (osName.startsWith("mac")) {
-            return runner.output(MAC_CPU).strip();
+            return commandCpu(runner, MAC_CPU);
         }
         return linuxCpu();
+    }
+
+    private static String commandCpu(CommandRunner runner, List<String> command) {
+        try {
+            String model = runner.output(command).strip();
+            return model.isBlank() ? System.getProperty("os.arch") : model;
+        } catch (RuntimeException unavailable) {
+            return System.getProperty("os.arch");
+        }
     }
 
     private static String linuxCpu() {
@@ -74,7 +83,7 @@ public record HostInfo(String cpu, int cores, long memoryBytes, long diskBytes, 
                     .findFirst()
                     .orElse("");
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            return System.getProperty("os.arch");
         }
     }
 

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.recovery;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
@@ -172,6 +173,6 @@ public final class RecoveryTool {
     }
 
     private static Stack gateway() {
-        return HttpStack.of(System.getenv());
+        return HttpStack.of(ToolEnvironment.current());
     }
 }

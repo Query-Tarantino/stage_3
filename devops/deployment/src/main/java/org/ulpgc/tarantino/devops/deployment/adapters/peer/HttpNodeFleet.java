@@ -18,12 +18,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** {@code POST /peer/operations/{operation}} and {@code GET /peer/jobs/{job_id}} with its log, polled (SPEC §14.4). */
+/**
+ * {@code POST /peer/operations/{operation}}, {@code GET /peer/jobs/{job_id}} with its log, polled and given line by
+ * line, and {@code DELETE /peer/jobs/{job_id}} (SPEC §14.4).
+ */
 public final class HttpNodeFleet implements NodeFleet {
 
     private static final int ACCEPTED = 202;
     private static final int OK = 200;
+    private static final int NOT_FOUND = 404;
     private static final String RUNNING = "RUNNING";
+    private static final char NEW_LINE = '\n';
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     private final int peerPort;
@@ -51,13 +56,23 @@ public final class HttpNodeFleet implements NodeFleet {
         long read = 0;
         while (true) {
             JsonNode job = TarantinoJson.read(ok(node, "/peer/jobs/" + jobId), JsonNode.class);
+            boolean ended = !RUNNING.equals(job.path("status").asText());
             String log = ok(node, "/peer/jobs/" + jobId + "/log?from=" + read);
-            read += log.getBytes(StandardCharsets.UTF_8).length;
-            log.lines().forEach(lines);
-            if (!RUNNING.equals(job.path("status").asText())) {
+            String whole = ended ? log : log.substring(0, log.lastIndexOf(NEW_LINE) + 1);
+            read += whole.getBytes(StandardCharsets.UTF_8).length;
+            whole.lines().forEach(lines);
+            if (ended) {
                 return job.path("exit_code").asInt();
             }
             Thread.sleep(poll);
+        }
+    }
+
+    @Override
+    public void stop(Member node, String jobId) {
+        HttpResponse<String> answer = send(node, "/peer/jobs/" + jobId, HttpRequest.newBuilder().DELETE());
+        if (answer.statusCode() != ACCEPTED && answer.statusCode() != NOT_FOUND) {
+            throw new IllegalStateException(node.seat().id() + " answered " + answer.statusCode() + " to stopping " + jobId + ": " + answer.body());
         }
     }
 

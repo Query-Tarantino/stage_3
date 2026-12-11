@@ -7,7 +7,7 @@ import java.util.Optional;
 
 /**
  * The MongoDB a tool of {@code bench} reads: {@code TARANTINO_MONGO_URI}, or its default when it is unset or blank
- * (SPEC §4.7). A tool that needs only the database reads only this variable: {@code cluster/bench.sh} hands it the
+ * (SPEC §4.7). A tool that needs only the database reads only this variable: the Java tool operation supplies the
  * deployment's variables too, and {@code TARANTINO_CANDIDATES=mirror} without the nodes' {@code TARANTINO_MIRROR} is
  * no configuration of a process.
  */

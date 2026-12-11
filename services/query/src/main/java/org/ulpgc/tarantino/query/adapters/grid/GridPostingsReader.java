@@ -8,6 +8,7 @@ import com.hazelcast.core.MemberLeftException;
 import com.hazelcast.partition.Partition;
 import com.hazelcast.partition.PartitionService;
 import com.hazelcast.spi.exception.TargetNotMemberException;
+import com.hazelcast.spi.exception.TargetDisconnectedException;
 import org.ulpgc.tarantino.common.grid.GridContracts;
 import org.ulpgc.tarantino.common.grid.MemberIdentity;
 import org.ulpgc.tarantino.common.grid.TermPostingsResult;
@@ -184,6 +185,7 @@ public class GridPostingsReader implements PostingsReader {
             }
             if (cursor instanceof MemberLeftException
                     || cursor instanceof TargetNotMemberException
+                    || cursor instanceof TargetDisconnectedException
                     || cursor instanceof HazelcastInstanceNotActiveException) {
                 return TermPostingsCall.Status.MEMBER_LEFT;
             }

@@ -19,8 +19,8 @@ class FiguresToolTest {
     void passesWhenEveryFigureNamesARunAndAFileThatExist(@TempDir Path benchmarks) throws IOException {
         run(benchmarks);
         Files.writeString(benchmarks.resolve("runs").resolve(RUN).resolve("summary.csv"), "metric");
-        Path figures = write(benchmarks, "Table 3,\"Indexing, both designs\"," + RUN + ",summary.csv,scripts/bench/local-comparison.sh",
-                "Figure 2,The run as a whole," + RUN + ",,scripts/bench/local-comparison.sh");
+        Path figures = write(benchmarks, "Table 3,\"Indexing, both designs\"," + RUN + ",summary.csv,integration-test.local-comparison",
+                "Figure 2,The run as a whole," + RUN + ",,integration-test.local-comparison");
 
         assertEquals(FiguresTool.DONE, FiguresTool.check(figures));
     }

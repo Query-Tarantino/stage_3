@@ -8,11 +8,13 @@ Distributed search engine over [Project Gutenberg](https://www.gutenberg.org/) b
 
 | Guide | What it covers |
 | --- | --- |
-| [docs/deployment.md](docs/deployment.md) | The lab machines, the prerequisites of each one, and how to deploy, inspect and stop each design |
+| [docs/installation.md](docs/installation.md) | Downloading the desktop application, configuring a cluster and using its Benchmark and Library pages |
+| [docs/desktop-validation.md](docs/desktop-validation.md) | Automated package coverage and the physical-cluster checks required before a lab rollout |
+| [docs/deployment.md](docs/deployment.md) | Configuring machines and operating a group through the desktop service |
 | [docs/running.md](docs/running.md) | The single-host stack for development, every endpoint to try and every variable |
 | [checks/README.md](checks/README.md) | The functional API checks, the OpenAPI validation and the query equivalence |
-| [scripts/bench/README.md](scripts/bench/README.md) | The corpus, each experiment with its official run, and the campaign |
-| [scripts/chaos/README.md](scripts/chaos/README.md) | The node-loss scenarios on the lab: what each stops and how to run it |
+| [docs/benchmarks.md](docs/benchmarks.md) | Benchmark packs, the corpus and recorded runs |
+| [docs/faults.md](docs/faults.md) | Fault scenarios and the Java operations that run them |
 | [scripts/recovery/README.md](scripts/recovery/README.md) | The process-failure matrix that CI runs on one machine |
 | [benchmarks/README.md](benchmarks/README.md) | What the runs show, and [benchmarks/figures.csv](benchmarks/figures.csv), which maps every figure of the report to its runs |
 | [SPEC.md](SPEC.md) | Every contract: collections, messages, states, conditional writes, the HTTP API, the two index designs, discovery and routing, roles, failures and runs |
@@ -56,9 +58,9 @@ To build and test, on a member's own computer:
 | Java | 25 |
 | Maven | 3.9 or later |
 | Docker with Compose | For Testcontainers and the development stack |
-| Bash | 4 or later; macOS ships 3.2, so `brew install bash` |
+| Docker with Compose | For running the service containers |
 
-On the lab nothing is installed and nothing survives between sessions. Every lab computer has Bash, `curl`, SSH and Docker, and `cluster/session.sh` brings the rest. CI builds the images for `linux/amd64` and pushes them to Docker Hub as `querytarantino/<image>:<commit>`; each session pulls them once on the operator machine, a lab computer that is not a node, and loads them on the nodes ([docs/deployment.md](docs/deployment.md)).
+The operator workflow uses the Java desktop service and does not require Bash, SSH or GNU host utilities. The remaining shell entrypoints run inside their Docker images. CI builds the cluster images for `linux/amd64` and `linux/arm64` and publishes them to Docker Hub as `querytarantino/<image>:<commit>`.
 
 ## Tools and their configuration
 
@@ -69,7 +71,7 @@ On the lab nothing is installed and nothing survives between sessions. Every lab
 | Consul | Pinned in `cluster/compose.node.yml` | Discovery and readiness checks; servers on `n1` to `n3` | `cluster/consul/` |
 | consul-template | Pinned in `cluster/gateway/Dockerfile` | Renders the nginx upstreams from Consul | `cluster/gateway/upstreams.ctmpl` |
 | nginx | Pinned in `cluster/gateway/Dockerfile` | The gateways on `n1` and `n2`: port 80 public, port 8081 operations | `cluster/gateway/nginx.conf` |
-| Docker Compose | The lab's, or the one pinned in `cluster/session.sh` where the lab has none | One file for every node | `cluster/compose.node.yml`, `cluster/designs/`, `cluster/configurations/`, `cluster/timing.env`, `cluster/resources.env`, and `cluster/inventory.env`, written by each session |
+| Docker Compose | Installed with Docker Desktop or Docker Engine | The Java desktop service coordinates each node | `cluster/compose.node.yml`, `cluster/designs/`, `cluster/configurations/`, `cluster/timing.env` and `cluster/resources.env` |
 | Docker Hub | Public repositories of `querytarantino` | Brings the images of each commit to the lab | `.github/workflows/images.yml` and `corpus.yml` |
 
 ## Build and test
@@ -81,38 +83,24 @@ mvn -pl services/indexer -am verify           # one module with what it needs
 
 GitHub Actions runs on every push `mvn clean verify`; the functional checks on the single-host stack in both designs; the linters; and `bench figures`. The thirteen rows of the process-failure matrix run in each design on every pull request to `main`. On every push to `dev` and `main` it also pushes the images of that commit to Docker Hub. The workflows are in `.github/workflows/`.
 
-## Deploying each design on the lab machines
+## Deploying a group
 
-From the operator machine, a lab computer that is not a node:
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/Query-Tarantino/stage_3/<commit>/cluster/session.sh
-bash session.sh start <commit> <host of n1> <host of n2> <host of n3> <host of n4>
-cd ~/tarantino/stage_3
-cluster/deploy.sh local W4              # design local on four nodes
-cluster/status.sh                       # every node, its processes, its workers and their roles
-curl -i 'http://<address of n1>/documents/pride+prejudice'
-cluster/teardown.sh                     # stop everything and delete its data
-cluster/deploy.sh grid W4               # design grid on the same four nodes
-cluster/session.sh end                  # before leaving: push the session's runs, or they are lost
-```
-
-A design never starts over the data of the other: `teardown.sh` always goes first. [docs/deployment.md](docs/deployment.md) has the inventory, the ports and what to do when a node does not come up.
+Install and open the desktop package on each computer. The operator chooses **Crear un grupo**, then each computer joins it, selects an available seat and assigns application roles. The **Clúster y roles** page shows readiness and the **Benchmark** page starts Java operations against the selected group. See [docs/deployment.md](docs/deployment.md) for the setup sequence.
 
 ## Reproducing the experiments
 
 ```bash
-scripts/bench/all.sh --dry-run                      # the whole campaign, step by step, without running it
-scripts/bench/design-comparison.sh                  # ingestion, indexing, search and resources, both designs, W1 to W4
-scripts/bench/grid-backups.sh                       # design grid at W4 without backups, against the W4 trials
-scripts/bench/index-freshness.sh grid               # from a published update to correct answers
-scripts/bench/routing-trace.sh local                # an instance joining, leaving and recovering
-scripts/bench/role-rotation.sh local                # the node-by-task matrix
-scripts/bench/queue-take.sh transactional          # a lost message's way back, on the development stack
-scripts/chaos/F1-one-node.sh grid                   # one node stopped under load, with availability and integrity
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test campaign --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test design-comparison --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test grid-backups --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test index-freshness grid --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test routing-trace local --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test role-rotation local --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test queue-take transactional --dry-run
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar integration-test fault F1-one-node grid --dry-run
 ```
 
-Every script writes a run in `benchmarks/runs/<run_id>/` with its `manifest.json`, its raw data and its `summary.csv`. The corpus comes from `scripts/fill_cache.sh` and is checked against `workload/corpus.sha256`; the expected answers are in `workload/expected/`. The course load client is not in this repository: it is built from the source the professors handed out and runs unchanged except for its address, as `java -jar load-test.jar http://<address of n1>:80`, and `checks documents` then checks that its answers equal `/search`.
+Each Java operation writes runs under `benchmarks/runs/<run_id>/` with a manifest, raw data and summary CSV. The Java `builds.fill-cache` operation verifies all 2,800 books against `workload/corpus.sha256` and retrieves checksum-pinned canonical copies when Gutenberg's current mirror has changed a book. The expected answers are in `workload/expected/`. The course load client is not in this repository: it is built from the source the professors handed out and runs unchanged except for its address, as `java -jar load-test.jar http://<address of n1>:80`, and `checks documents` then checks that its answers equal `/search`.
 
 ## Repository
 
@@ -130,10 +118,8 @@ checks/                 functional API checks and query equivalence
 api/openapi.yaml        HTTP API
 cluster/                the deployment: one Compose file for a node, one configuration per design, Consul, gateway
 docker-compose.dev.yml  single-host stack for development and CI
-scripts/
-  bench/                one script per experiment, and all.sh for the campaign
-  chaos/                one script per node-loss scenario
-  recovery/             one script per row of the process-failure matrix
+devops/                  Java operations for builds, tests, delivery, deployment and monitoring
+scripts/recovery/        timing configuration used by the Java recovery operation
 benchmarks/
   README.md             what the runs show
   figures.csv           every figure of the report and the runs behind it

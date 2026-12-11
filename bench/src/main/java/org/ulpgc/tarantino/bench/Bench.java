@@ -107,7 +107,7 @@ public final class Bench {
         System.exit(run(List.of(args)));
     }
 
-    static int run(List<String> args) {
+    public static int run(List<String> args) {
         if (args.isEmpty() || !COMMANDS.containsKey(args.getFirst())) {
             LOGGER.error("Usage: bench <command> <arguments>, where the command is one of {}", COMMANDS.keySet());
             return WRONG_USAGE;

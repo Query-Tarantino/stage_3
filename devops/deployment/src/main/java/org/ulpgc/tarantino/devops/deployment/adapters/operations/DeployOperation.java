@@ -5,7 +5,7 @@ import org.ulpgc.tarantino.devops.core.ports.Operation;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
-import org.ulpgc.tarantino.devops.deployment.model.group.Group;
+import java.util.Optional;
 
 import java.util.List;
 
@@ -28,7 +28,7 @@ public final class DeployOperation implements Operation {
 
     @Override
     public String usage() {
-        return NAME + " <local|grid> <configuration>";
+        return NAME + " <local|grid> <configuration> [<variant>=<value>...]";
     }
 
     @Override
@@ -38,10 +38,11 @@ public final class DeployOperation implements Operation {
 
     @Override
     public int run(List<String> arguments, OperationOutput output) throws InterruptedException {
-        if (arguments.size() != 2 || !Group.DESIGNS.contains(arguments.getFirst())) {
+        Optional<DeploymentChoice> choice = DeploymentChoice.given(arguments);
+        if (choice.isEmpty()) {
             output.line("Usage: " + usage());
             return WRONG_USAGE;
         }
-        return deploy.deploy(new DeploymentChoice(arguments.get(0), arguments.get(1)), output);
+        return deploy.deploy(choice.get(), output);
     }
 }

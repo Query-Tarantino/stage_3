@@ -53,12 +53,27 @@
             </dependency>
             <dependency>
                 <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-builds</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-delivery</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
                 <artifactId>devops-deployment</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.ulpgc.tarantino</groupId>
                 <artifactId>devops-monitor</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-integration-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

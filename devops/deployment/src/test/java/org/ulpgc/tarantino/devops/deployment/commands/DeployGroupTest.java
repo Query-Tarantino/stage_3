@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileDeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -55,6 +57,18 @@ class DeployGroupTest {
     }
 
     @Test
+    void bringsEverySeatUpWithTheVariantsOfTheDeploymentAndKeepsThemForTheTools() throws Exception {
+        DeploymentChoice tranche = DeploymentChoice.given(List.of("local", "W4", "TARANTINO_CANDIDATES=tranche1_ids.txt")).orElseThrow();
+
+        int exit = deployGroup(groupOfFive(), Seat.values().length).deploy(tranche, output());
+
+        assertEquals(0, exit);
+        assertTrue(started.subList(4, 8).stream().allMatch(start -> start.endsWith("deployment.seat-up [local, W4, TARANTINO_CANDIDATES=tranche1_ids.txt]")),
+                started.toString());
+        assertEquals(Optional.of(tranche), new FileDeploymentRecord(home).last());
+    }
+
+    @Test
     void failsWhenANodeCannotComeUpAndNeverClaimsTheGroupIsDeployed() throws Exception {
         Enrollment operator = groupOfFive();
 
@@ -78,9 +92,14 @@ class DeployGroupTest {
                 log.accept("job " + jobId);
                 return jobId.startsWith("deployment.seat-up") && node.seat().ordinal() >= failingFromSeat ? 1 : 0;
             }
+
+            @Override
+            public void stop(Member node, String jobId) {
+                throw new AssertionError("Deploying stops no job");
+            }
         };
         List<ClusterWorker> alive = NODES.stream().map(seat -> new ClusterWorker(seat.id() + "-w1", seat.id(), "10.0.0.1", 7000, true, List.of(), List.of(), 1)).toList();
-        return new DeployGroup(operator, fleet, new FourByOneSource(), () -> alive, Duration.ofSeconds(2), Duration.ofMillis(10));
+        return new DeployGroup(operator, fleet, new FourByOneSource(), new FileDeploymentRecord(home), () -> alive, Duration.ofSeconds(2), Duration.ofMillis(10));
     }
 
     private Enrollment groupOfFive() {
@@ -100,9 +119,9 @@ class DeployGroupTest {
 
     private static final class FourByOneSource implements DeploymentSource {
         @Override
-        public DeploymentInputs inputs(String design, String configuration, List<NodeAddress> nodes) {
-            return new DeploymentInputs(design, configuration, Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
-                    List.of(), Map.of(), "tag", nodes);
+        public DeploymentInputs inputs(DeploymentChoice choice, List<NodeAddress> nodes) {
+            return new DeploymentInputs(choice.design(), choice.configuration(), Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
+                    List.of(), choice.variants(), "tag", nodes);
         }
 
         @Override
