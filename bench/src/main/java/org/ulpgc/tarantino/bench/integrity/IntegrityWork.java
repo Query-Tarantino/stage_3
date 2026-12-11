@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
- * {@code bench integrity <run dir> work} (SPEC §8.4, step 8, and §8.5): once {@code cluster/collect.sh} has brought back
+ * {@code bench integrity <run dir> work} (SPEC §8.4, step 8, and §8.5): once {@code monitor.collect} has brought back
  * the run's logs, adds the work checks to the {@code integrity.json} of step 7, from the transition lines,
  * {@code held.json}, {@code fault.json} and MongoDB, and recomputes its {@code data_loss}.
  */
@@ -49,7 +49,7 @@ final class IntegrityWork {
         }
         List<String> logLines = NodeLogs.lines(runDirectory);
         if (logLines.isEmpty()) {
-            LOGGER.error("{} has no process logs: run cluster/collect.sh {} first", runDirectory, runDirectory);
+            LOGGER.error("{} has no process logs: run monitor.collect {} first", runDirectory, runDirectory);
             return DATA_LOSS_OR_FAILURE;
         }
         ObjectMapper mapper = TarantinoJson.mapper();

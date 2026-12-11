@@ -20,7 +20,7 @@ import java.util.Optional;
  * {@code bench indexing <run dir> <trial>}: adds the indexing measures of one trial of block {@code comparison} to the
  * run's {@code summary.csv} (SPEC §9), under the trial's configuration, as {@code design=grid,config=W4}. The window runs
  * from the first claim to {@code INDEXING} to the last batch published, read from the transition lines that
- * {@code cluster/collect.sh} brought to {@code logs/<trial>/}. {@code index_throughput} counts the books published in it,
+ * {@code monitor.collect} brought to {@code logs/<trial>/}. {@code index_throughput} counts the books published in it,
  * and {@code index_postings_throughput} the {@code posting_count} of the published batches, read from the MongoDB of
  * {@link MongoUri}, only once the window is found, so it runs before the next trial tears the deployment down. The window
  * subtracts instants of two nodes; the manifest keeps their clock offsets.

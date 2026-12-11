@@ -37,7 +37,7 @@ public final class TransitionLogs {
     }
 
     /**
-     * The transition lines of every service log anywhere under {@code folder}, as {@code cluster/collect.sh} leaves them
+     * The transition lines of every service log anywhere under {@code folder}, as {@code monitor.collect} leaves them
      * in {@code logs/<trial>/<node>/<process>.log} on the lab.
      */
     public static List<TransitionLine> under(Path folder) {

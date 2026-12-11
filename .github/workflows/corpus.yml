@@ -78,11 +78,11 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: docker login --username "$REGISTRY_USER" --password-stdin <<< "$DOCKERHUB_TOKEN"
 
+      - name: Verify the checksummed Java mirror before publishing its image
+        run: java devops/builds/src/main/java/org/ulpgc/tarantino/devops/builds/CacheFill.java
+
       - name: Build and push tarantino-corpus for both architectures
         run: docker buildx build --platform linux/amd64,linux/arm64 --file cluster/corpus/Dockerfile --tag "$IMAGE" --push "$MIRROR"
-
-      - name: Check every book of the image against workload/corpus.sha256
-        run: docker run --rm --platform linux/amd64 --volume "$PWD:/repo:ro" "$IMAGE" sh /repo/cluster/corpus/check-mirror.sh /corpus "/repo/$CHECKSUMS"
 
       - name: Log out of Docker Hub
         if: ${{ always() }}
