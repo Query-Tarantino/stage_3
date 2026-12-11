@@ -112,7 +112,7 @@ query-tarantino integration-test queue-take transactional  # a lost message's wa
 scripts/chaos/F1-one-node.sh grid                   # one node stopped under load, with availability and integrity
 ```
 
-Every script writes a run in `benchmarks/runs/<run_id>/` with its `manifest.json`, its raw data and its `summary.csv`. The corpus comes from `scripts/fill_cache.sh` and is checked against `workload/corpus.sha256`; the expected answers are in `workload/expected/`. The course load client is not in this repository: it is built from the source the professors handed out and runs unchanged except for its address, as `java -jar load-test.jar http://<address of n1>:80`, and `checks documents` then checks that its answers equal `/search`.
+Every script writes a run in `benchmarks/runs/<run_id>/` with its `manifest.json`, its raw data and its `summary.csv`. The corpus comes from `builds.fill-cache` and is checked against `workload/corpus.sha256`; the expected answers are in `workload/expected/`. The course load client is not in this repository: it is built from the source the professors handed out and runs unchanged except for its address, as `java -jar load-test.jar http://<address of n1>:80`, and `checks documents` then checks that its answers equal `/search`.
 
 ## Repository
 

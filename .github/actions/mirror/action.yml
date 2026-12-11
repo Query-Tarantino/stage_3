@@ -28,18 +28,24 @@ runs:
         path: benchmarks/mirror
         key: mirror-${{ steps.count.outputs.books }}-${{ hashFiles(inputs.candidates) }}
 
+    - name: Set up Java for builds.fill-cache
+      if: steps.mirror.outputs.cache-hit != 'true'
+      uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+      with:
+        distribution: temurin
+        java-version: "25"
+
     - name: Download the books into the mirror
       if: steps.mirror.outputs.cache-hit != 'true'
       shell: bash
       env:
         CANDIDATES: ${{ inputs.candidates }}
-        TARANTINO_CACHE_BOOKS: ${{ steps.count.outputs.books }}
-        TARANTINO_CACHE_SOURCE: http
-        TARANTINO_WORKLOAD: ${{ runner.temp }}/mirror-workload
+        BOOKS: ${{ steps.count.outputs.books }}
+        TARANTINO_HOME: ${{ runner.temp }}/fill-cache-home
+        DESKTOP_JAR: services/front-end/target/front-end-1.0-SNAPSHOT.jar
       run: |
-        mkdir -p "$TARANTINO_WORKLOAD"
-        cp "$CANDIDATES" "$TARANTINO_WORKLOAD/book_ids.txt"
-        scripts/fill_cache.sh
+        [[ -f $DESKTOP_JAR ]] || mvn -B -ntp -q -DskipTests -pl services/front-end -am package
+        java -jar "$DESKTOP_JAR" builds fill-cache --candidates "$CANDIDATES" --books "$BOOKS"
 
     - name: Save the mirror
       if: steps.mirror.outputs.cache-hit != 'true'

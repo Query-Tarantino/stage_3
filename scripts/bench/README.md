@@ -4,11 +4,11 @@ Every command runs from the root of the clone, on the operator machine, in a ses
 
 ## Corpus and expected answers
 
-`scripts/fill_cache.sh` copies the benchmark corpus, the first 2,800 downloadable books of `workload/book_ids.txt`, into `benchmarks/cache/` and leaves it in `benchmarks/mirror/`, as in Stage 2. CI packs that mirror into the image `tarantino-corpus`, and `cluster/sync-mirror.sh` fills every node's mirror from it in each session.
+`builds.fill-cache` copies the benchmark corpus, the first 2,800 downloadable books of `workload/book_ids.txt`, into `benchmarks/cache/` and leaves it in `benchmarks/mirror/`, as in Stage 2. CI packs that mirror into the image `tarantino-corpus`, and every node fills its mirror from it when it takes its seat.
 
 ```bash
-scripts/fill_cache.sh                              # with rsync
-TARANTINO_CACHE_SOURCE=http scripts/fill_cache.sh  # one HTTP request per book, where port 873 is blocked
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar builds fill-cache
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar builds fill-cache --candidates workload/sample_ids.txt --books all
 ```
 
 `workload/tranche1_ids.txt` is the first 2,000 ids of `workload/corpus.sha256`, in its order, and `workload/tranche2_ids.txt` the other 800. The expected answers come from the corpus, not from a running system. They are generated once, reviewed by hand and committed, and only regenerated when `workload/corpus.sha256` changes:

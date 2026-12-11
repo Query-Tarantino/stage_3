@@ -183,7 +183,6 @@ stage_3/
 │   ├── consul/, mongo/, gateway/, corpus/
 │   └── images.sh, sync-mirror.sh, deploy.sh, status.sh, collect.sh, teardown.sh, bench.sh, checks.sh
 ├── scripts/
-│   ├── fill_cache.sh
 │   ├── bench/<experiment>.sh, comparison-block.sh, all.sh
 │   ├── chaos/<scenario>.sh, lib.sh, kill-node.sh, restore-node.sh, pause-node.sh, resume-node.sh,
 │   │   kill-process.sh, start-process.sh
@@ -605,7 +604,7 @@ The desktop service (§14) reads these, and nothing else does:
 | `TARANTINO_DISCOVERY_PORT` | 7072 | UDP discovery of the groups |
 | `TARANTINO_LAN_ADDRESS` | The first site-local IPv4 address of an interface that is up | The address the other computers of the group use |
 
-`scripts/fill_cache.sh`, which prepares the corpus once and starts nothing, keeps its Stage 2 variables: `TARANTINO_CACHE_SOURCE` (`rsync`, or `http` where port 873 is blocked), `TARANTINO_RSYNC_SOURCE`, `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`.
+`builds.fill-cache [--candidates <file>] [--books <n>|all] [--parallel <n>]`, which prepares the corpus once and starts nothing, takes as arguments what `scripts/fill_cache.sh` took as variables: the candidate list (`workload/book_ids.txt`), how many downloadable books to keep (2800) and how many requests run at once (16). It reads every book over HTTP from the mirror `fill_cache.sh` used with `TARANTINO_CACHE_SOURCE=http`, the source CI already used; `rsync` is gone, since a job starts no process but `docker` (§14.2) and the nodes take the corpus from the `tarantino-corpus` image (§2.4). A book that fails now is left for the next run, which then ends with an error.
 
 ### 4.8 Logs
 
@@ -1655,7 +1654,7 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | implemented |
 | `cluster/consul/start-consul.sh` | The `consul` service | None: it runs inside the `consul` container, with that image's own shell, and nothing on the host | `GatewayConsulDockerTest` | stays in the image |
 | `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
-| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
+| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache`, which `.github/actions/mirror` runs | `workload/corpus.sha256`, `FillCacheTest` | implemented |
 | `scripts/recovery/<nn>-<row>.sh`, `scripts/recovery/lib.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | retired |
 | `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--dry-run \| --run <n>]`, which fails and restores the stopped nodes at once through the node operations of §14.7 and records them through `monitor.node-samples` | `--dry-run` printing the same steps; a scenario on the lab | implemented |
 | `scripts/bench/design-comparison.sh`, `grid-backups.sh`, `doc-replicas.sh`, `index-batch.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment> [--dry-run] [--repetition <n>]`, each trial recorded through `monitor.node-samples` | `--dry-run` printing the same plan; a trial on the lab against one of the script | implemented |
