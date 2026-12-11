@@ -609,7 +609,7 @@ paths:
       operationId: listWorkers
       summary: Registered workers and their assigned and active roles
       description: |
-        Consumer: admin, `cluster/status.sh`, benchmarks. Process: `control` (7004). Gateway port: 8081.
+        Consumer: desktop administration, `monitor.status`, benchmarks. Process: `control` (7004). Gateway port: 8081.
         Synchronous: answers in milliseconds.
         Idempotency: safe and idempotent read.
       responses:
@@ -964,7 +964,7 @@ paths:
       operationId: getInternalPlacement
       summary: Documents, heap usage and local or grid index placement held by this worker
       description: |
-        Consumer: `bench`, `cluster/status.sh`. Process: `worker` (7000). Gateway port: none.
+        Consumer: `bench`, `monitor.status`. Process: `worker` (7000). Gateway port: none.
         Called only at quiet boundaries (`empty`, `loaded`, `baseline`, `recovered`), never inside timed search, indexing or fault-load windows (SPEC.md §6.8).
         In design `grid`, separates physical Hazelcast `LocalMapStats`/`PartitionService` counts from logical `published_*` counts evaluated against the worker's current `Snapshot`.
         Idempotency: safe read (`gc=true` requests a JVM GC before reading heap usage).
