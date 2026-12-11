@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileDeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -55,7 +57,7 @@ class DeployGroupTest {
     }
 
     @Test
-    void bringsEverySeatUpWithTheVariantsOfTheDeployment() throws Exception {
+    void bringsEverySeatUpWithTheVariantsOfTheDeploymentAndKeepsThemForTheTools() throws Exception {
         DeploymentChoice tranche = DeploymentChoice.given(List.of("local", "W4", "TARANTINO_CANDIDATES=tranche1_ids.txt")).orElseThrow();
 
         int exit = deployGroup(groupOfFive(), Seat.values().length).deploy(tranche, output());
@@ -63,6 +65,7 @@ class DeployGroupTest {
         assertEquals(0, exit);
         assertTrue(started.subList(4, 8).stream().allMatch(start -> start.endsWith("deployment.seat-up [local, W4, TARANTINO_CANDIDATES=tranche1_ids.txt]")),
                 started.toString());
+        assertEquals(Optional.of(tranche), new FileDeploymentRecord(home).last());
     }
 
     @Test
@@ -91,7 +94,7 @@ class DeployGroupTest {
             }
         };
         List<ClusterWorker> alive = NODES.stream().map(seat -> new ClusterWorker(seat.id() + "-w1", seat.id(), "10.0.0.1", 7000, true, List.of(), List.of(), 1)).toList();
-        return new DeployGroup(operator, fleet, new FourByOneSource(), () -> alive, Duration.ofSeconds(2), Duration.ofMillis(10));
+        return new DeployGroup(operator, fleet, new FourByOneSource(), new FileDeploymentRecord(home), () -> alive, Duration.ofSeconds(2), Duration.ofMillis(10));
     }
 
     private Enrollment groupOfFive() {

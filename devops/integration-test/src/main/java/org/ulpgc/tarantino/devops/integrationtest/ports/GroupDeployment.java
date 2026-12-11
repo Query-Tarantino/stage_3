@@ -17,5 +17,8 @@ public interface GroupDeployment {
     /** What {@code export_lab_defaults} exported for the tools: the deployment's files and the addresses of {@code n1} to {@code n3}. */
     Map<String, String> environment(DeploymentChoice choice);
 
+    /** The environment of the last deployment, or of the group's design at {@code W4} before any, as the scripts read {@code deployment.env}. */
+    Map<String, String> environment();
+
     int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException;
 }

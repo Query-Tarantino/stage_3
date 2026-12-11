@@ -8,6 +8,7 @@ import org.ulpgc.tarantino.devops.deployment.commands.PlanDeployment;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.Member;
+import org.ulpgc.tarantino.devops.deployment.ports.DeploymentRecord;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 
@@ -26,13 +27,16 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
 
     private final Enrollment enrollment;
     private final DeployGroup deploy;
+    private final DeploymentRecord record;
     private final CollectLogs logs;
     private final Path cluster;
     private final Map<String, String> processEnvironment;
 
-    public EnrolledGroupDeployment(Enrollment enrollment, DeployGroup deploy, CollectLogs logs, Path cluster, Map<String, String> processEnvironment) {
+    public EnrolledGroupDeployment(Enrollment enrollment, DeployGroup deploy, DeploymentRecord record, CollectLogs logs, Path cluster,
+                                   Map<String, String> processEnvironment) {
         this.enrollment = enrollment;
         this.deploy = deploy;
+        this.record = record;
         this.logs = logs;
         this.cluster = cluster;
         this.processEnvironment = Map.copyOf(processEnvironment);
@@ -63,6 +67,11 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
         environment.putIfAbsent("TARANTINO_CONSUL", "http://" + first + ":" + CONSUL_HTTP_PORT);
         environment.putIfAbsent("TARANTINO_MONGO_URI", PlanDeployment.mongoUri(servers));
         return environment;
+    }
+
+    @Override
+    public Map<String, String> environment() {
+        return environment(record.last().orElseGet(() -> new DeploymentChoice(group().design(), DeploymentChoice.FIRST_CONFIGURATION)));
     }
 
     @Override

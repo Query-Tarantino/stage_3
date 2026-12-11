@@ -8,6 +8,7 @@ import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.Member;
 import org.ulpgc.tarantino.devops.deployment.model.group.Seat;
 import org.ulpgc.tarantino.devops.deployment.model.roles.ClusterWorker;
+import org.ulpgc.tarantino.devops.deployment.ports.DeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.ports.DeploymentSource;
 import org.ulpgc.tarantino.devops.deployment.ports.NodeFleet;
 
@@ -34,14 +35,17 @@ public final class DeployGroup {
     private final Enrollment enrollment;
     private final NodeFleet fleet;
     private final DeploymentSource source;
+    private final DeploymentRecord record;
     private final Supplier<List<ClusterWorker>> workers;
     private final Duration wait;
     private final Duration poll;
 
-    public DeployGroup(Enrollment enrollment, NodeFleet fleet, DeploymentSource source, Supplier<List<ClusterWorker>> workers, Duration wait, Duration poll) {
+    public DeployGroup(Enrollment enrollment, NodeFleet fleet, DeploymentSource source, DeploymentRecord record,
+                       Supplier<List<ClusterWorker>> workers, Duration wait, Duration poll) {
         this.enrollment = enrollment;
         this.fleet = fleet;
         this.source = source;
+        this.record = record;
         this.workers = workers;
         this.wait = wait;
         this.poll = poll;
@@ -54,8 +58,11 @@ public final class DeployGroup {
         List<String> expected = expectedWorkers(nodes, configuration);
         enrollment.design(choice.design());
         output.line("Group " + group.name() + " runs " + choice.design() + " " + choice.configuration() + " on " + nodes.stream().map(node -> node.seat().id()).toList());
-        if (!onEveryNode(group, nodes, NODE_TEARDOWN, List.of(), output)
-                || !onEveryNode(group, nodes, SEAT_UP, choice.arguments(), output)) {
+        if (!onEveryNode(group, nodes, NODE_TEARDOWN, List.of(), output)) {
+            return FAILED;
+        }
+        record.keep(choice);
+        if (!onEveryNode(group, nodes, SEAT_UP, choice.arguments(), output)) {
             return FAILED;
         }
         if (!everyWorkerAlive(expected)) {

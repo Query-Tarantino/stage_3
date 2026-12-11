@@ -36,6 +36,7 @@ import org.ulpgc.tarantino.devops.deployment.adapters.DockerProcessCli;
 import org.ulpgc.tarantino.devops.deployment.adapters.NetworkQuorumProbe;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatDownOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.SeatUpOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.FileDeploymentRecord;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.HttpControlClient;
@@ -126,14 +127,15 @@ public final class DesktopFactory {
                 Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
-        DeployGroup deploy = new DeployGroup(enrollment, fleet, source, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
+        FileDeploymentRecord lastDeployment = new FileDeploymentRecord(settings.home());
+        DeployGroup deploy = new DeployGroup(enrollment, fleet, source, lastDeployment, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
         DevStackRowRecovery rows = new DevStackRowRecovery(processes, distribution);
         CollectLogs logs = new CollectLogs(fleet);
         this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution),
-                new EndToEndOperation(new EndToEnd(new EnrolledGroupDeployment(enrollment, deploy, logs, packaged.cluster(), System.getenv()),
+                new EndToEndOperation(new EndToEnd(new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, packaged.cluster(), System.getenv()),
                         new InProcessBench(), new BenchRunRecords(), distribution, clock))),
                 nodeOperations.stream()).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);

@@ -126,6 +126,11 @@ class EndToEndTest {
         }
 
         @Override
+        public Map<String, String> environment() {
+            throw new AssertionError("The end to end gives the tools its own deployment's environment");
+        }
+
+        @Override
         public int collect(Path runDirectory, Optional<String> trial, OperationOutput output) {
             steps.add("collect");
             return 0;
