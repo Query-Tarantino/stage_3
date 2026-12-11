@@ -1,6 +1,6 @@
 # Process-failure matrix
 
-Every command runs from the root of the repository, on one machine, with the single-host stack. From a clone, `query-tarantino` is `java -jar services/front-end/target/front-end-1.0-SNAPSHOT-shaded.jar` after `mvn -DskipTests package`.
+Every command runs from the root of the repository, on one machine, with the single-host stack. From a clone, `query-tarantino` is `java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar` after `mvn -DskipTests package`.
 
 Each row of the matrix (`SPEC.md` §8.2) stops a process at one transition and checks that every book still ends `PUBLISHED`, searchable exactly once and in a single published batch:
 
