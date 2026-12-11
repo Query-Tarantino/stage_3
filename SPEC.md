@@ -183,7 +183,6 @@ stage_3/
 │   ├── consul/, mongo/, gateway/, corpus/
 │   └── images.sh, sync-mirror.sh, deploy.sh, status.sh, collect.sh, teardown.sh, bench.sh, checks.sh
 ├── scripts/
-│   ├── fill_cache.sh
 │   ├── bench/<experiment>.sh, comparison-block.sh, all.sh
 │   ├── chaos/<scenario>.sh, lib.sh, kill-node.sh, restore-node.sh, pause-node.sh, resume-node.sh,
 │   │   kill-process.sh, start-process.sh
@@ -605,9 +604,7 @@ The desktop service (§14) reads these, and nothing else does:
 | `TARANTINO_DISCOVERY_PORT` | 7072 | UDP discovery of the groups |
 | `TARANTINO_LAN_ADDRESS` | The first site-local IPv4 address of an interface that is up | The address the other computers of the group use |
 
-`scripts/fill_cache.sh`, which prepares the corpus once and starts nothing, keeps its Stage 2 variables: `TARANTINO_CACHE_SOURCE` (`rsync`, or `http` where port 873 is blocked), `TARANTINO_RSYNC_SOURCE`, `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`.
-
-The portable Java operation `builds.fill-cache` accepts the same book count, parallelism and directory variables. It downloads with Java HTTP; if `TARANTINO_CACHE_SOURCE=rsync` is still set, it reports that it is using the HTTPS mirror instead. When `workload/corpus.sha256` is present, it checks every cached text against its listed SHA-256 before copying the cache into the mirror. `TARANTINO_RSYNC_SOURCE` applies only to the legacy script. The operation is considered retired only after a full corpus run and mirror check pass and the script is removed.
+The portable Java operation `builds.fill-cache` prepares the corpus without host Bash, `curl` or `rsync`. It accepts `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`; `TARANTINO_CACHE_SOURCE` is accepted for compatibility and both values use Java HTTP. When `workload/corpus.sha256` is present, it checks each cached text and restores upstream revisions from the checksum-pinned GitHub corpus release before copying the cache into the mirror.
 
 ### 4.8 Logs
 
@@ -1657,7 +1654,7 @@ Each script below is replaced by the operation of its row and then removed, with
 | `cluster/e2e.sh` | The operator | `integration-test.e2e <design>` | The steps of §2.4 | implemented |
 | `cluster/consul/start-consul.sh` | The `consul` service | None: it runs inside the `consul` container, with that image's own shell, and nothing on the host | `GatewayConsulDockerTest` | stays in the image |
 | `cluster/gateway/entrypoint.sh`, `cluster/gateway/reload.sh` | The gateway image | None: they run inside the image | — | stays in the image |
-| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | implemented |
+| `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | 2,800 downloaded books and the mirror checked against `workload/corpus.sha256` | retired |
 | `scripts/recovery/<nn>-<row>.sh`, `scripts/recovery/lib.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | retired |
 | `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--dry-run \| --run <n>]`, which fails and restores the stopped nodes at once through the node operations of §14.7 and records them through `monitor.node-samples` | `--dry-run` printing the same steps; a scenario on the lab | implemented |
 | `scripts/chaos/lib.sh`, `scripts/chaos/node.sh` | The source-checkout chaos and process scripts | `integration-test.fault` and `deployment.node-stop`, `node-restore`, `node-pause`, `node-resume`; the desktop path uses Java HTTP/process APIs | Compare dry-run steps and node-action outcomes; a fault scenario on the lab | implemented |

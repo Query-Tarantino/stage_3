@@ -1,19 +1,12 @@
 # Experiments
 
-Every command runs from the root of the clone, on the operator machine, in a session that `cluster/session.sh start` began at a clean commit of `dev`, which loaded the images and checked the mirror on every node ([docs/deployment.md](../../docs/deployment.md)). Each script deploys what it needs, measures and writes its own `benchmarks/runs/<run_id>/` (`SPEC.md` §9).
+Experiments are coordinated by the Java `integration-test.*` operations in the desktop service. Each run writes `benchmarks/runs/<run_id>/` with the manifest, raw data and summary CSV (`SPEC.md` §9).
 
 ## Corpus and expected answers
 
-`builds.fill-cache` prepares the benchmark corpus, the first 2,800 downloadable books of `workload/book_ids.txt`, in a cache and a mirror. CI calls the same Java implementation and packs the mirror into the `tarantino-corpus` image. A packaged desktop service keeps its cache under `TARANTINO_HOME/builds/benchmarks`; repository CI sets `TARANTINO_BENCHMARKS=benchmarks`. `cluster/sync-mirror.sh` still fills every node's mirror from the image during a session.
+`builds.fill-cache` prepares the 2,800 books listed in `workload/corpus.sha256` in a cache and mirror. It hashes each text and restores upstream revisions from the GitHub release pinned to the manifest. CI calls the same Java implementation and packs the verified mirror into the `tarantino-corpus` image. A packaged desktop service keeps its cache under `TARANTINO_HOME/builds/benchmarks`; repository CI sets `TARANTINO_BENCHMARKS=benchmarks`.
 
-The Java operation uses HTTP so it does not depend on host `rsync`. When the old `TARANTINO_CACHE_SOURCE=rsync` setting is present, it reports the HTTPS fallback. The `TARANTINO_RSYNC_SOURCE` setting is only used by the legacy script below.
-
-For a source checkout, the retained script can still be used while its Java replacement is checked against the corpus checksum:
-
-```bash
-scripts/fill_cache.sh                              # with rsync
-TARANTINO_CACHE_SOURCE=http scripts/fill_cache.sh  # one HTTP request per book, where port 873 is blocked
-```
+Downloads use Java HTTP and require no host `rsync`, `curl` or shell script.
 
 `workload/tranche1_ids.txt` is the first 2,000 ids of `workload/corpus.sha256`, in its order, and `workload/tranche2_ids.txt` the other 800. The expected answers come from the corpus, not from a running system. They are generated once, reviewed by hand and committed, and only regenerated when `workload/corpus.sha256` changes:
 

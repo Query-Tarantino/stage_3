@@ -29,6 +29,8 @@ import java.util.stream.Stream;
 public final class CacheFill {
 
     public static final String DEFAULT_MIRROR_URL_TEMPLATE = "https://mirror.cs.odu.edu/gutenberg-epub/%d/pg%d.txt";
+    public static final String DEFAULT_PINNED_CORPUS_URL_TEMPLATE =
+            "https://github.com/Query-Tarantino/stage_3/releases/download/%s/%s.txt";
     private static final Pattern START = Pattern.compile("\\*\\*\\* ?START OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
     private static final Pattern END = Pattern.compile("\\*\\*\\* ?END OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
@@ -50,7 +52,8 @@ public final class CacheFill {
         try {
             fill(candidates, benchmarks, books, parallel, env.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"),
                     env.getOrDefault("TARANTINO_CACHE_URL_TEMPLATE", DEFAULT_MIRROR_URL_TEMPLATE),
-                    Files.isRegularFile(checksums) ? checksums : null, System.out::println);
+                    Files.isRegularFile(checksums) ? checksums : null,
+                    env.getOrDefault("TARANTINO_CORPUS_PINNED_URL_TEMPLATE", DEFAULT_PINNED_CORPUS_URL_TEMPLATE), System.out::println);
         } catch (Exception failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
@@ -69,6 +72,12 @@ public final class CacheFill {
 
     public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source,
                             String mirrorUrlTemplate, Path checksumsFile, Consumer<String> output) throws IOException, InterruptedException {
+        fill(candidates, benchmarks, targetBooks, parallel, source, mirrorUrlTemplate, checksumsFile, null, output);
+    }
+
+    public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source,
+                            String mirrorUrlTemplate, Path checksumsFile, String pinnedUrlTemplate, Consumer<String> output)
+            throws IOException, InterruptedException {
         if (targetBooks < 1 || parallel < 1) throw new IllegalArgumentException("Book count and parallel downloads must be positive");
         if (!"http".equalsIgnoreCase(source) && !"rsync".equalsIgnoreCase(source)) {
             throw new IllegalArgumentException("Unknown TARANTINO_CACHE_SOURCE: " + source + " (expected rsync or http)");
@@ -124,12 +133,13 @@ public final class CacheFill {
                 output.accept("Cached " + cached(cache).size() + "/" + targetBooks + " books (" + readSkipped(skipped).size() + " skipped)");
             }
         }
-        if (checksumsFile != null) verifyChecksums(cache, checksumsFile);
+        if (checksumsFile != null) verifyChecksums(cache, checksumsFile, pinnedUrlTemplate, client, output);
         mirrorCache(cache, mirror, output);
         output.accept("Corpus ready: " + cached(cache).size() + " books in " + cache + " and " + mirror + " (" + readSkipped(skipped).size() + " skipped)");
     }
 
-    private static void verifyChecksums(Path cache, Path checksumsFile) throws IOException {
+    private static void verifyChecksums(Path cache, Path checksumsFile, String pinnedUrlTemplate, HttpClient client,
+                                        Consumer<String> output) throws IOException, InterruptedException {
         Map<String, String> expected = new java.util.HashMap<>();
         List<String> lines = Files.readAllLines(checksumsFile);
         for (int index = 0; index < lines.size(); index++) {
@@ -149,9 +159,38 @@ public final class CacheFill {
             String expectedHash = expected.get(id);
             if (expectedHash == null || !expectedHash.equals(sha256(cache.resolve(id + ".txt")))) differences.add(id);
         }
+        if (!differences.isEmpty() && pinnedUrlTemplate != null) {
+            String release = "corpus-" + sha256(checksumsFile).substring(0, 12);
+            List<String> repaired = new ArrayList<>();
+            for (String id : differences) {
+                String expectedHash = expected.get(id);
+                if (expectedHash != null) {
+                    repairFromPinnedRelease(cache, id, expectedHash, release, pinnedUrlTemplate, client);
+                    repaired.add(id);
+                }
+            }
+            if (!repaired.isEmpty()) output.accept("Restored " + repaired.size() + " canonical books from GitHub release " + release);
+            differences.removeIf(id -> expected.containsKey(id) && expected.get(id).equals(sha256Unchecked(cache.resolve(id + ".txt"))));
+        }
         if (!differences.isEmpty()) {
             throw new IOException("Cached books differ from " + checksumsFile + ": " + differences.stream().sorted().limit(20).toList());
         }
+    }
+
+    private static void repairFromPinnedRelease(Path cache, String id, String expectedHash, String release,
+                                                String urlTemplate, HttpClient client) throws IOException, InterruptedException {
+        URI uri = URI.create(urlTemplate.formatted(release, id));
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT).GET().build();
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != 200) {
+            throw new IOException("Book " + id + " differs from the corpus checksum and its pinned release returned HTTP " + response.statusCode());
+        }
+        byte[] content = response.body();
+        String text = new String(content, java.nio.charset.StandardCharsets.UTF_8);
+        if (!expectedHash.equals(sha256(content)) || !START.matcher(text).find() || !END.matcher(text).find()) {
+            throw new IOException("Book " + id + " from " + uri + " does not match its pinned corpus checksum");
+        }
+        Files.write(cache.resolve(id + ".txt"), content);
     }
 
     private static String sha256(Path file) throws IOException {
@@ -163,6 +202,22 @@ public final class CacheFill {
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is required by the Java runtime", impossible);
+        }
+    }
+
+    private static String sha256(byte[] content) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is required by the Java runtime", impossible);
+        }
+    }
+
+    private static String sha256Unchecked(Path file) {
+        try {
+            return sha256(file);
+        } catch (IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
         }
     }
 

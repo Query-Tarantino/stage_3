@@ -103,6 +103,42 @@ class CacheFillTest {
         assertFalse(Files.exists(temporary.resolve("benchmarks/mirror/1/pg1.txt")));
     }
 
+    @Test
+    void repairsChangedMirrorBooksFromTheManifestPinnedRelease() throws Exception {
+        String oldText = bookText("old");
+        String canonicalText = bookText("canonical");
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/mirror/", exchange -> {
+            byte[] body = oldText.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.createContext("/pinned/", exchange -> {
+            byte[] body = canonicalText.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            Path candidates = temporary.resolve("book_ids.txt");
+            Path checksums = temporary.resolve("corpus.sha256");
+            Path benchmarks = temporary.resolve("benchmarks");
+            Files.writeString(candidates, "1\n");
+            Files.writeString(checksums, "1 " + sha256(canonicalText) + "\n");
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+
+            CacheFill.fill(candidates, benchmarks, 1, 1, "http", base + "/mirror/%d/pg%d.txt", checksums,
+                    base + "/pinned/%s/%s.txt", ignored -> { });
+
+            assertEquals(canonicalText, Files.readString(benchmarks.resolve("cache/1.txt")));
+            assertEquals(canonicalText, Files.readString(benchmarks.resolve("mirror/1/pg1.txt")));
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static String bookText(String id) {
         return "*** START OF THE PROJECT GUTENBERG EBOOK BOOK " + id + " ***\nText " + id
                 + "\n*** END OF THE PROJECT GUTENBERG EBOOK BOOK " + id + " ***\n";

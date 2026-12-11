@@ -40,7 +40,8 @@ public final class FillCacheOperation implements Operation {
                     integer("TARANTINO_CACHE_BOOKS", 2800), integer("TARANTINO_CACHE_PARALLEL", 16),
                     environment.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"),
                     environment.getOrDefault("TARANTINO_CACHE_URL_TEMPLATE", CacheFill.DEFAULT_MIRROR_URL_TEMPLATE),
-                    java.nio.file.Files.isRegularFile(checksums) ? checksums : null, output::line);
+                    java.nio.file.Files.isRegularFile(checksums) ? checksums : null,
+                    environment.getOrDefault("TARANTINO_CORPUS_PINNED_URL_TEMPLATE", CacheFill.DEFAULT_PINNED_CORPUS_URL_TEMPLATE), output::line);
             return 0;
         } catch (Exception failure) {
             output.line(failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
