@@ -12,11 +12,14 @@ import org.ulpgc.tarantino.devops.core.ports.Operation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.ControlWorkerRoles;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DistributionCheckout;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.HttpIngestion;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBackgroundTools;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.SessionFile;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.CampaignOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ComparisonOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.FaultOperation;
@@ -25,6 +28,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeO
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.Campaign;
 import org.ulpgc.tarantino.devops.integrationtest.commands.ComparisonBlock;
 import org.ulpgc.tarantino.devops.integrationtest.commands.CourseClientLoad;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
@@ -175,7 +179,10 @@ public final class DesktopFactory {
                         new GroupExperimentOperation(RoutingTrace.NAME, List.of(),
                                 ignored -> new RoutingTrace(group, tools, background, new ControlWorkerRoles(roles), distribution, clock), oneDeployment),
                         new FaultOperation(new FaultRun(group, tools, background, new HttpIngestion(INGEST_RETRY), runs, distribution, clock)))).toList();
-        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, nodeOperations).flatMap(List::stream).toList());
+        Campaign campaign = new Campaign(name -> experiments.stream().filter(operation -> operation.name().toString().equals(name)).findFirst(),
+                tools, runs, new DistributionCheckout(packaged, processes), new SessionFile(settings.home()), group, courseClient, distribution, System.getenv());
+        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, List.<Operation>of(new CampaignOperation(campaign)), nodeOperations)
+                .flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
