@@ -17,6 +17,9 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOp
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
+import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
+import org.ulpgc.tarantino.devops.monitor.adapters.samples.ProcHostLoop;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
@@ -88,6 +91,7 @@ public final class DesktopFactory {
     private static final String PEER_TIMEOUT = "TARANTINO_PEER_TIMEOUT_SECONDS";
     private static final String PUBLIC_PORT = "TARANTINO_PUBLIC_PORT";
     private static final String DEFAULT_PUBLIC_PORT = "80";
+    private static final String PROC = "/proc";
 
     private final DesktopSettings settings;
     private final Path distribution = DistributionRoot.current();
@@ -124,7 +128,10 @@ public final class DesktopFactory {
                 distribution.resolve("workload").resolve("corpus.sha256"), source.corpusImage(), engine, processes);
         BringUpSeat bringUp = new BringUpSeat(new PlanDeployment(), source, engine, mirror, new NetworkQuorumProbe());
         this.roles = new GroupRoles(enrollment, new HttpControlClient());
-        List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine)),
+        DockerSampleStreams samples = new DockerSampleStreams(processes, settings.home(), engine,
+                new ProcHostLoop(Path.of(PROC), Runtime.getRuntime().availableProcessors()), host::lanAddress);
+        List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
+                new NodeSamplesOperation(samples, roles::node)),
                 Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
