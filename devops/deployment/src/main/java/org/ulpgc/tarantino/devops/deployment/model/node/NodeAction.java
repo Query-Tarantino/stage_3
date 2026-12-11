@@ -34,6 +34,11 @@ public record NodeAction(OperationName name, String verb, List<String> composeAr
         return new NodeAction(OperationName.parse(name), null, List.of(arguments), true, false, false);
     }
 
+    /** An operation that only reads the whole node, and says no line of its own. */
+    public static NodeAction readingNode(String name, String... arguments) {
+        return new NodeAction(OperationName.parse(name), null, List.of(arguments), false, false, false);
+    }
+
     private static NodeAction node(String name, String verb, String... arguments) {
         return new NodeAction(OperationName.parse(name), verb, List.of(arguments), false, true, false);
     }
