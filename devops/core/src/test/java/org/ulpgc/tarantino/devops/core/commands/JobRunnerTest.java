@@ -62,6 +62,19 @@ class JobRunnerTest {
     }
 
     @Test
+    void releasesTheGroupWhenTheJobCannotBeSaved() throws Exception {
+        FileJobStore store = new FileJobStore(home);
+        JobRunner runner = runner(store, operation(DEPLOY, true, 0));
+        Path blocked = java.nio.file.Files.createFile(home.resolve("jobs"));
+
+        assertThrows(java.io.UncheckedIOException.class, () -> runner.start(DEPLOY, List.of(), "A"));
+        java.nio.file.Files.delete(blocked);
+        release.countDown();
+
+        assertEquals(JobStatus.SUCCEEDED, awaitEnd(store, runner.start(DEPLOY, List.of(), "A").jobId()).status());
+    }
+
+    @Test
     void stopsARunningJobWhichEndsInterrupted() throws Exception {
         FileJobStore store = new FileJobStore(home);
         JobRunner runner = runner(store, operation(DEPLOY, true, 0));
