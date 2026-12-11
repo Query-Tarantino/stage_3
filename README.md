@@ -9,6 +9,7 @@ Distributed search engine over [Project Gutenberg](https://www.gutenberg.org/) b
 | Guide | What it covers |
 | --- | --- |
 | [docs/installation.md](docs/installation.md) | Downloading the desktop application, configuring a cluster and using its Benchmark and Library pages |
+| [docs/desktop-validation.md](docs/desktop-validation.md) | Automated package coverage and the physical-cluster checks required before a lab rollout |
 | [docs/deployment.md](docs/deployment.md) | The lab machines, the prerequisites of each one, and how to deploy, inspect and stop each design |
 | [docs/running.md](docs/running.md) | The single-host stack for development, every endpoint to try and every variable |
 | [checks/README.md](checks/README.md) | The functional API checks, the OpenAPI validation and the query equivalence |
@@ -59,7 +60,7 @@ To build and test, on a member's own computer:
 | Docker with Compose | For Testcontainers and the development stack |
 | Bash | 4 or later; macOS ships 3.2, so `brew install bash` |
 
-On the lab nothing is installed and nothing survives between sessions. Every lab computer has Bash, `curl`, SSH and Docker, and `cluster/session.sh` brings the rest. CI builds the images for `linux/amd64` and pushes them to Docker Hub as `querytarantino/<image>:<commit>`; each session pulls them once on the operator machine, a lab computer that is not a node, and loads them on the nodes ([docs/deployment.md](docs/deployment.md)).
+For source-checkout lab sessions, `cluster/session.sh` still uses the host's Bash, `curl`, SSH and Docker. The downloadable desktop application handles enrollment and deployment through its Java service without requiring those host tools. CI builds the cluster images for `linux/amd64` and `linux/arm64` and pushes them to Docker Hub as `querytarantino/<image>:<commit>`; the operator machine loads them on the nodes ([docs/deployment.md](docs/deployment.md)).
 
 ## Tools and their configuration
 
