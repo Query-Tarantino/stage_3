@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.network;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.manifest.CommandRunner;
@@ -45,7 +46,7 @@ public final class NetworkTool {
             return WRONG_USAGE;
         }
         try {
-            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE, System.getenv()).nodes();
+            List<SessionInventory.Node> nodes = SessionInventory.read(SessionInventory.FILE, ToolEnvironment.current()).nodes();
             int failed = new NetworkSurvey(computers(nodes), PORT).writeInto(Path.of(args.getFirst()));
             LOGGER.info("Measured the network of {} computers, {} pairs failed", nodes.size() + 1, failed);
             return failed == 0 ? DONE : FAILED;

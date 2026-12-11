@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.checks;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
@@ -34,7 +35,7 @@ public record ChecksConfig(
     }
 
     public static ChecksConfig fromEnvironment() {
-        return from(System.getenv());
+        return from(ToolEnvironment.current());
     }
 
     public static ChecksConfig from(Map<String, String> environment) {

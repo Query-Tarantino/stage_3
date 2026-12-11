@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.faultload;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,7 +42,7 @@ public final class FaultLoadTool {
     public static int run(List<String> args) {
         System.setProperty(DISABLE_RETRY_CONNECT, Boolean.TRUE.toString());
         CountDownLatch stopSignal = new CountDownLatch(1);
-        return run(args, System.getenv(), Clock.systemUTC(), null, RuntimeHookRegistrar.JVM, stopSignal);
+        return run(args, ToolEnvironment.current(), Clock.systemUTC(), null, RuntimeHookRegistrar.JVM, stopSignal);
     }
 
     static int run(

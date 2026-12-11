@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.manifest;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.run.RunContext;
@@ -43,7 +44,7 @@ public final class ManifestTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator(), System.getenv());
+        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator(), ToolEnvironment.current());
     }
 
     /**

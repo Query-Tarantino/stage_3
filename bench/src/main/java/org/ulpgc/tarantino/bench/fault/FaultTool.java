@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.fault;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +43,7 @@ public final class FaultTool {
 
     public static int run(List<String> args) {
         Clock clock = Clock.systemUTC();
-        ClusterRecovery cluster = new ClusterRecovery(System.getenv(), clock);
+        ClusterRecovery cluster = new ClusterRecovery(ToolEnvironment.current(), clock);
         return run(args, clock, cluster, cluster);
     }
 

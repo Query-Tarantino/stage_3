@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.explain;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import com.mongodb.ExplainVerbosity;
 import com.mongodb.client.FindIterable;
 import com.mongodb.client.MongoCollection;
@@ -97,7 +98,7 @@ public class ExplainPlanExporter {
     public static void main(String[] args) {
         try {
             Path explainDir = Paths.get(args.length > 0 ? args[0] : DEFAULT_EXPLAIN_DIRECTORY);
-            String mongoUri = args.length > 1 ? args[1] : MongoUri.of(System.getenv());
+            String mongoUri = args.length > 1 ? args[1] : MongoUri.of(ToolEnvironment.current());
             int generation = args.length > 2 ? Integer.parseInt(args[2]) : IndexState.FIRST_GENERATION;
             exportPlans(mongoUri, explainDir, generation);
         } catch (Exception exception) {
