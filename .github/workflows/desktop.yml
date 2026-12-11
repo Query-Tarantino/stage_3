@@ -165,6 +165,7 @@ jobs:
       - name: Create checksums and publish the prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: 3.${{ github.run_number }}.0
         run: |
           TAG="desktop-${GITHUB_SHA:0:7}"
