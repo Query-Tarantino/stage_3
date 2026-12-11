@@ -1492,11 +1492,12 @@ The cluster is also operated from a downloadable application, so that a lab comp
 
 | Artifact | Content |
 | --- | --- |
-| `tarantino-desktop-<version>-<os>-<arch>.<ext>` | `<os>` is `windows`, `linux` or `macos`, `<arch>` is `x64` or `arm64`, and `<ext>` is `zip` on Windows and macOS and `tar.gz` on Linux. A `jpackage` application image with its own Java 25 runtime, the `front-end` jar and its dependencies, `cluster/`, `workload/` and `distribution.json` |
-| `SHA256SUMS` | The SHA-256 of every artifact of the release |
+| `tarantino-desktop-<version>-<os>-<arch>.<ext>` | Portable `jpackage` application image for Windows, Linux and macOS, each on x64 and arm64; its own Java 25 runtime, `front-end` jar, `cluster/`, `workload/` and `distribution.json` |
+| `tarantino-desktop-<version>-<os>-<arch>.<native-ext>` | Native `jpackage` installer: macOS `.pkg`, Linux `.deb`, Windows x64 `.msi`. Windows arm64 uses its portable application image |
+| `SHA256SUMS` | The SHA-256 of every archive and native installer of the release |
 
 - `.github/workflows/desktop.yml` builds one artifact per system and architecture on a runner of that system, on every push to `dev` and `main` and on every pull request that touches `devops/`, `services/front-end/` or the workflow. On `dev` and `main` it publishes them, with `SHA256SUMS`, in the GitHub release `desktop-<short commit>`, a prerelease; on a pull request it keeps them as workflow artifacts only.
-- `distribution.json` holds `version`, `commit`, the full 40-character SHA it was built from, `built_at` and `files`, the SHA-256 of every file of the image outside the runtime. The images the package deploys are `querytarantino/<image>:<commit>` (§2.4).
+- `distribution.json` is in the application folder and holds `version`, `commit`, the full 40-character SHA it was built from, `built_at` and `files`, the SHA-256 of every application file outside the runtime. The images the package deploys are `querytarantino/<image>:<commit>` (§2.4).
 - Its version is `3.<run number>.0` of the workflow, because `jpackage` takes only numbers.
 - The launcher, `Query Tarantino` on Windows and macOS and `bin/query-tarantino` on Linux, starts the desktop service and opens `http://127.0.0.1:<TARANTINO_DESKTOP_PORT>/` in the default browser. A second launch on the same computer only opens the browser: the first one holds the port.
 - The page starts with the prerequisites, each `OK` or with the concrete action that fixes it and the button `Reintentar`: Docker installed, its daemon answering, Compose v2, the free ports of §14.4, the free disk and RAM of the `session.sh start` checks (§2.4) and an IPv4 address on the LAN. What needs permissions, such as installing Docker or opening the firewall, is shown and never done: the service runs without administrator rights. Once all of them pass, the page reaches `Configurar este equipo`.

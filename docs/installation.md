@@ -1,15 +1,15 @@
 # Install the desktop application
 
-Query Tarantino publishes a desktop package from GitHub Actions for Windows, Linux and macOS, with a separate artifact for each supported processor architecture. Each package includes its Java 25 runtime, the web service, the cluster files and the workload files; you do not need Maven, Java, Git, Bash, WSL or a terminal to launch it.
+The GitHub release contains a `jpackage` application image for Windows, Linux and macOS on x64 and arm64. It also contains native `.msi` (Windows x64), `.deb` (Linux) and `.pkg` (macOS) installers. Windows arm64 uses its application image. Every artifact includes the Java 25 runtime, web service, cluster files and workload files; launching it needs no Maven, Java, Git, Bash, WSL or terminal.
 
 ## Download and open
 
 1. Open the repository's [Releases](https://github.com/Query-Tarantino/stage_3/releases) and choose the `desktop-<commit>` prerelease for the build you want.
-2. Download `SHA256SUMS` and the `tarantino-desktop-<version>-<os>-<arch>` file matching this computer. Verify the archive against the checksum if your operating system provides a checksum utility.
-3. Extract the archive to a folder that can remain in place. The application locates `cluster/` and `workload/` beside its packaged application files, so keep the extracted folders together.
-4. Open **Query Tarantino** from the extracted folder. The service opens its local web page in the default browser. If the browser does not open, use `http://127.0.0.1:7070/`.
+2. Download `SHA256SUMS` and the installer matching this computer when available. Choose the `.pkg`, `.deb` or `.msi` installer for your operating system, or the matching `.zip` / `.tar.gz` application image. Verify the downloaded file against its checksum.
+3. Open the installer and follow the operating system's prompts. For an application image, extract it to a folder that can remain in place.
+4. Open **Query Tarantino** from the installed applications or extracted folder. It opens the local web page in the default browser. If the browser does not open, use `http://127.0.0.1:7070/`.
 
-The first launch may show the operating system's warning for an unsigned application. On macOS, use Finder's **Open** action from the context menu once. Windows SmartScreen may ask whether to run the downloaded application. The release's `SHA256SUMS` file lets you verify that the archive has not changed.
+The first launch may show the operating system's warning for an unsigned application or installer. On macOS, use Finder's **Open** action from the context menu once. Windows SmartScreen may ask whether to run the installer. `SHA256SUMS` covers the native installer and the portable archive.
 
 ## Configure the first computer
 

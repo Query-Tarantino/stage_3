@@ -52,15 +52,53 @@ jobs:
       - name: Prepare the package and write its manifest
         shell: bash
         run: |
-          mkdir -p target/desktop-input target/desktop-root
+          mkdir -p target/desktop-input target/desktop-root target/desktop-installer
           cp services/front-end/target/front-end-1.0-SNAPSHOT.jar target/desktop-input/
-          jpackage --type app-image --name 'Query Tarantino' --input target/desktop-input \
-            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
-            --dest target/desktop-root
-          cp -R cluster workload target/desktop-root/
+          cp -R cluster workload target/desktop-input/
           java -cp services/front-end/target/front-end-1.0-SNAPSHOT.jar \
             org.ulpgc.tarantino.devops.delivery.DistributionManifestWriter \
-            target/desktop-root "3.${GITHUB_RUN_NUMBER}.0" "$GITHUB_SHA"
+            target/desktop-input "3.${GITHUB_RUN_NUMBER}.0" "$GITHUB_SHA"
+          jpackage --type app-image --name 'Query Tarantino' --input target/desktop-input \
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
+            --app-version "3.${GITHUB_RUN_NUMBER}.0" \
+            --dest target/desktop-root
+
+      - name: Install WiX for the Windows x64 installer
+        if: runner.os == 'Windows' && matrix.arch == 'x64'
+        shell: pwsh
+        run: choco install wixtoolset --version=3.14.1.20250415 --yes --no-progress
+
+      - name: Build macOS and Linux native installers
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          VERSION: 3.${{ github.run_number }}.0
+          OS_NAME: ${{ matrix.os }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            jpackage --type pkg --name 'Query Tarantino' --input target/desktop-input \
+              --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
+              --app-version "$VERSION" --mac-package-identifier org.ulpgc.querytarantino \
+              --dest target/desktop-installer
+            mv target/desktop-installer/*.pkg "tarantino-desktop-$VERSION-$OS_NAME-$ARCH_NAME.pkg"
+          else
+            jpackage --type deb --name query-tarantino --input target/desktop-input \
+              --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain \
+              --app-version "$VERSION" --linux-package-name query-tarantino \
+              --linux-shortcut --dest target/desktop-installer
+            mv target/desktop-installer/*.deb "tarantino-desktop-$VERSION-$OS_NAME-$ARCH_NAME.deb"
+          fi
+
+      - name: Build the Windows x64 native installer
+        if: runner.os == 'Windows' && matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $version = "3.$env:GITHUB_RUN_NUMBER.0"
+          jpackage --type msi --name 'Query Tarantino' --input target/desktop-input `
+            --main-jar front-end-1.0-SNAPSHOT.jar --main-class org.ulpgc.tarantino.frontend.DesktopMain `
+            --app-version $version --win-menu --win-shortcut --dest target/desktop-installer
+          Get-ChildItem target/desktop-installer/*.msi | Move-Item -Destination "tarantino-desktop-$version-windows-x64.msi"
 
       - name: Smoke launch the package outside its root
         if: runner.os != 'Windows'
@@ -86,16 +124,16 @@ jobs:
           & 'desktop-root\Query Tarantino\Query Tarantino.exe' unknown-operation
           if ($LASTEXITCODE -ne 2) { throw "Packaged launcher exited with $LASTEXITCODE, expected CLI usage code 2" }
 
-      - name: Archive the Windows package
+      - name: Archive the Windows app image
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path "target/desktop-root/*" -DestinationPath "tarantino-desktop-3.${{ github.run_number }}.0-${{ matrix.os }}-${{ matrix.arch }}.zip"
 
-      - name: Archive the macOS package
+      - name: Archive the macOS app image
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent target/desktop-root "tarantino-desktop-3.${GITHUB_RUN_NUMBER}.0-${{ matrix.os }}-${{ matrix.arch }}.zip"
 
-      - name: Archive the Linux package
+      - name: Archive the Linux app image
         if: runner.os == 'Linux'
         run: tar -czf "tarantino-desktop-3.${GITHUB_RUN_NUMBER}.0-${{ matrix.os }}-${{ matrix.arch }}.tar.gz" -C target desktop-root
 
