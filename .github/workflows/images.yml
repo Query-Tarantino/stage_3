@@ -21,9 +21,17 @@ defaults:
 
 jobs:
   push:
-    name: Push the images of this commit
-    runs-on: ubuntu-latest
+    name: Push the ${{ matrix.arch }} images of this commit
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    env:
+      PLATFORM: linux/${{ matrix.arch }}
+      TAG: ${{ github.sha }}-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,28 +53,51 @@ jobs:
 
       - name: Push tarantino-bench
         env:
-          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-bench:${{ github.sha }}
+          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-bench:${{ env.TAG }}
         run: |
-          docker build --platform linux/amd64 --file bench/Dockerfile --tag "$IMAGE" .
+          docker build --platform "$PLATFORM" --file bench/Dockerfile --tag "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Push tarantino-worker and tarantino-control
         env:
           SERVICES: worker:worker/target/worker-1.0-SNAPSHOT.jar control:services/control/target/control-1.0-SNAPSHOT.jar
-          TAG: ${{ github.sha }}
         run: |
           for service in $SERVICES; do
             image="$REGISTRY_USER/tarantino-${service%%:*}:$TAG"
-            docker build --platform linux/amd64 --build-arg "JAR=${service#*:}" --tag "$image" .
+            docker build --platform "$PLATFORM" --build-arg "JAR=${service#*:}" --tag "$image" .
             docker push "$image"
           done
 
       - name: Push tarantino-gateway
         env:
-          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-gateway:${{ github.sha }}
+          IMAGE: ${{ env.REGISTRY_USER }}/tarantino-gateway:${{ env.TAG }}
         run: |
-          docker build --platform linux/amd64 --file cluster/gateway/Dockerfile --tag "$IMAGE" .
+          docker build --platform "$PLATFORM" --file cluster/gateway/Dockerfile --tag "$IMAGE" .
           docker push "$IMAGE"
+
+      - name: Log out of Docker Hub
+        if: ${{ always() }}
+        run: docker logout
+
+  manifest:
+    name: Join both architectures under the commit's tag
+    needs: push
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login --username "$REGISTRY_USER" --password-stdin <<< "$DOCKERHUB_TOKEN"
+
+      - name: Tag each image's amd64 and arm64 builds as <image>:<commit>
+        env:
+          IMAGES: tarantino-bench tarantino-worker tarantino-control tarantino-gateway
+        run: |
+          for image in $IMAGES; do
+            name="$REGISTRY_USER/$image:$GITHUB_SHA"
+            docker buildx imagetools create --tag "$name" "$name-amd64" "$name-arm64"
+          done
 
       - name: Log out of Docker Hub
         if: ${{ always() }}
