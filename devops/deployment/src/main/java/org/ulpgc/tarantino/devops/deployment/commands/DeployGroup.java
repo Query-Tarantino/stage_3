@@ -50,12 +50,12 @@ public final class DeployGroup {
     public int deploy(DeploymentChoice choice, OperationOutput output) throws InterruptedException {
         Group group = operatorsGroup();
         List<Member> nodes = group.nodes();
-        Map<String, String> configuration = source.inputs(choice.design(), choice.configuration(), addresses(nodes)).configurationValues();
+        Map<String, String> configuration = source.inputs(choice, addresses(nodes)).configurationValues();
         List<String> expected = expectedWorkers(nodes, configuration);
         enrollment.design(choice.design());
         output.line("Group " + group.name() + " runs " + choice.design() + " " + choice.configuration() + " on " + nodes.stream().map(node -> node.seat().id()).toList());
         if (!onEveryNode(group, nodes, NODE_TEARDOWN, List.of(), output)
-                || !onEveryNode(group, nodes, SEAT_UP, List.of(choice.design(), choice.configuration()), output)) {
+                || !onEveryNode(group, nodes, SEAT_UP, choice.arguments(), output)) {
             return FAILED;
         }
         if (!everyWorkerAlive(expected)) {

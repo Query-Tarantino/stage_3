@@ -55,6 +55,17 @@ class DeployGroupTest {
     }
 
     @Test
+    void bringsEverySeatUpWithTheVariantsOfTheDeployment() throws Exception {
+        DeploymentChoice tranche = DeploymentChoice.given(List.of("local", "W4", "TARANTINO_CANDIDATES=tranche1_ids.txt")).orElseThrow();
+
+        int exit = deployGroup(groupOfFive(), Seat.values().length).deploy(tranche, output());
+
+        assertEquals(0, exit);
+        assertTrue(started.subList(4, 8).stream().allMatch(start -> start.endsWith("deployment.seat-up [local, W4, TARANTINO_CANDIDATES=tranche1_ids.txt]")),
+                started.toString());
+    }
+
+    @Test
     void failsWhenANodeCannotComeUpAndNeverClaimsTheGroupIsDeployed() throws Exception {
         Enrollment operator = groupOfFive();
 
@@ -100,9 +111,9 @@ class DeployGroupTest {
 
     private static final class FourByOneSource implements DeploymentSource {
         @Override
-        public DeploymentInputs inputs(String design, String configuration, List<NodeAddress> nodes) {
-            return new DeploymentInputs(design, configuration, Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
-                    List.of(), Map.of(), "tag", nodes);
+        public DeploymentInputs inputs(DeploymentChoice choice, List<NodeAddress> nodes) {
+            return new DeploymentInputs(choice.design(), choice.configuration(), Map.of(PlanDeployment.WORKER_NODES, "4", PlanDeployment.WORKERS_PER_NODE, "1"),
+                    List.of(), choice.variants(), "tag", nodes);
         }
 
         @Override

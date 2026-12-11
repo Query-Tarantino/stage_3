@@ -1,6 +1,6 @@
 # Query Tarantino · Stage 3 · SPEC
 
-Version 2.4 · December 11, 2026
+Version 2.5 · December 11, 2026
 
 Stage 3 contracts. Everything shared by two or more modules has its literal name here and, in code, lives only in `common`. If something is not here, ask before inventing it.
 
@@ -1619,8 +1619,8 @@ The operator machine acts on the nodes of its group through their desktop servic
 
 | Operation | Replaces | What |
 | --- | --- | --- |
-| `deployment.seat-up [<design> <configuration>]` | — | Brings up this computer's seat (§14.3) in that design and configuration, or in the registry's design and `W4` without them: `node.env` from `PlanDeployment`, the images, the mirror, then `mongo`, the replica set from `n1`, `consul`, and once Consul has a leader and MongoDB a primary, `control`, the workers and the gateway, in the order of `cluster/deploy.sh`. It reports `PREPARING`, `WAITING_QUORUM`, `RUNNING` or `FAILED` to the registry; the desktop service starts it when a node seat is claimed, retried with `Reintentar` or completes its quorum |
-| `deployment.deploy <design> <configuration>`, `deployment.teardown` | `cluster/deploy.sh`, `cluster/teardown.sh` | On the operator machine. `deploy` writes the design to the registry with `PUT /peer/group/design`, runs `deployment.node-teardown` on every node seat and then `deployment.seat-up <design> <configuration>` on all of them at once, and ends when every job succeeded and every worker of the configuration is alive in `GET /control/workers`, as `deploy.sh` did. `teardown` runs `deployment.node-teardown` on every node seat. Each waits for the node's jobs with `GET /peer/jobs/{job_id}` and copies their logs into its own |
+| `deployment.seat-up [<design> <configuration> [<variant>=<value>…]]` | — | Brings up this computer's seat (§14.3) in that design, configuration and variants, or in the registry's design and `W4` without them. A variant is one of the variables `deploy.sh` took from its environment: `TARANTINO_CANDIDATES`, `TARANTINO_INDEX_BATCH`, `TARANTINO_GRID_BACKUPS`, `TARANTINO_DOCUMENT_REPLICAS`, `TARANTINO_ROUTING` and `TARANTINO_GATEWAY_RETRY`; it goes into every node's `node.env`. Then `node.env` from `PlanDeployment`, the images, the mirror, then `mongo`, the replica set from `n1`, `consul`, and once Consul has a leader and MongoDB a primary, `control`, the workers and the gateway, in the order of `cluster/deploy.sh`. It reports `PREPARING`, `WAITING_QUORUM`, `RUNNING` or `FAILED` to the registry; the desktop service starts it when a node seat is claimed, retried with `Reintentar` or completes its quorum |
+| `deployment.deploy <design> <configuration> [<variant>=<value>…]`, `deployment.teardown` | `cluster/deploy.sh`, `cluster/teardown.sh` | On the operator machine. `deploy` writes the design to the registry with `PUT /peer/group/design`, runs `deployment.node-teardown` on every node seat and then `deployment.seat-up` with the same arguments on all of them at once, and ends when every job succeeded and every worker of the configuration is alive in `GET /control/workers`, as `deploy.sh` did. `teardown` runs `deployment.node-teardown` on every node seat. Each waits for the node's jobs with `GET /peer/jobs/{job_id}` and copies their logs into its own |
 | `deployment.seat-down` | — | `Dejar el puesto` of a node seat: `docker compose down --volumes`, then the seat is given back. The mirror stays |
 | `deployment.node-facts` | `cluster/node-facts.sh` | CPU model, cores, RAM, free disk for Docker, OS, Docker version and mode, from Java and `docker info` |
 | `deployment.node-up <profiles> <environment>` | The `ssh` of `cluster/deploy.sh` | Writes `TARANTINO_HOME/node.env` and runs `docker compose … --profile <profile>… up -d` |

@@ -35,7 +35,7 @@ public final class SeatUpOperation implements Operation {
 
     @Override
     public String usage() {
-        return NAME + " [<local|grid> <configuration>]";
+        return NAME + " [<local|grid> <configuration> [<variant>=<value>...]]";
     }
 
     @Override
