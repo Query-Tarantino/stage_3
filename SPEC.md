@@ -1653,7 +1653,8 @@ Each script below is replaced by the operation of its row and then removed, with
 | `scripts/fill_cache.sh` | The CI mirror and the operator | `builds.fill-cache` | `workload/corpus.sha256` | pending |
 | `scripts/recovery/<nn>-<row>.sh`, `scripts/recovery/lib.sh` | `recovery.yml`, `queue-take` | `integration-test.recovery <row>` | The 13 rows of §8.2 in CI | retired |
 | `scripts/chaos/<scenario>.sh` and the node scripts | `all.sh`, the operator | `integration-test.fault <scenario> <design> [--run <n>]` and §14.7 | A scenario on the lab | pending |
-| `scripts/bench/<experiment>.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment>` | A trial on the lab against one of the script | pending |
+| `scripts/bench/design-comparison.sh`, `grid-backups.sh`, `doc-replicas.sh`, `index-batch.sh`, `comparison-block.sh` | `all.sh`, the operator | `integration-test.<experiment> [--dry-run] [--repetition <n>]`, each trial recorded through `monitor.node-samples` | `--dry-run` printing the same plan; a trial on the lab against one of the script | implemented |
+| The other `scripts/bench/<experiment>.sh` | `all.sh`, the operator | `integration-test.<experiment>` | A trial on the lab against one of the script | pending |
 | `scripts/bench/all.sh` | The operator | `integration-test.campaign` | `--dry-run` printing the same steps | pending |
 | `scripts/bench/queue-take.sh`, `recovery-delay.sh` | D | `integration-test.queue-take`, `integration-test.recovery-delay` | `--dry-run` printing the same plan; rows 05 and 06 through `integration-test.recovery` | retired |
 | `scripts/bench/local-comparison.sh` | Its owner | `integration-test.local-comparison` | A run on one computer | pending |
