@@ -28,6 +28,7 @@ public final class ScriptedGroup implements GroupDeployment {
 
     public final Map<String, List<String>> printed = new HashMap<>();
     public final Set<String> failing = new HashSet<>();
+    public int nodeSeats = 6;
     private final List<String> steps;
     private final int deployExit;
 
@@ -60,7 +61,7 @@ public final class ScriptedGroup implements GroupDeployment {
 
     @Override
     public Optional<String> nodeAddress(String seat) {
-        return Optional.of("10.0.0." + seat.substring(1));
+        return Integer.parseInt(seat.substring(1)) <= nodeSeats ? Optional.of("10.0.0." + seat.substring(1)) : Optional.empty();
     }
 
     @Override
