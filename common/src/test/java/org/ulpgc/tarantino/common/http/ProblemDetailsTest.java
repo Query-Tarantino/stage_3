@@ -1,6 +1,8 @@
 package org.ulpgc.tarantino.common.http;
 
 import com.hazelcast.client.HazelcastClientOfflineException;
+import com.hazelcast.core.MemberLeftException;
+import com.hazelcast.spi.exception.TargetDisconnectedException;
 import com.mongodb.MongoTimeoutException;
 import io.javalin.Javalin;
 import org.junit.jupiter.api.AfterEach;
@@ -85,6 +87,17 @@ class ProblemDetailsTest {
     }
 
     @Test
+    void answersAMemberThatLeftOrDisconnectedAsUnavailable() throws IOException, InterruptedException {
+        HttpResponse<String> disconnected = server.get("/hazelcast-disconnected");
+        HttpResponse<String> left = server.get("/hazelcast-member-left");
+
+        assertEquals(503, disconnected.statusCode());
+        assertEquals("{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,"
+                + "\"code\":\"DEPENDENCY_UNAVAILABLE\",\"detail\":\"Hazelcast does not answer\"}", disconnected.body());
+        assertEquals(503, left.statusCode());
+    }
+
+    @Test
     void answersAMissingGenerationPointerAsUnavailable() throws IOException, InterruptedException {
         HttpResponse<String> response = server.get("/no-pointer");
 
@@ -115,6 +128,12 @@ class ProblemDetailsTest {
         });
         app.get("/hazelcast-offline", context -> {
             throw new HazelcastClientOfflineException();
+        });
+        app.get("/hazelcast-disconnected", context -> {
+            throw new TargetDisconnectedException("Connection to the member closed");
+        });
+        app.get("/hazelcast-member-left", context -> {
+            throw new MemberLeftException("A member left the cluster");
         });
         app.get("/mongo", context -> {
             throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "MongoDB does not answer");
