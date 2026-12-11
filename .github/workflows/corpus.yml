@@ -49,6 +49,7 @@ jobs:
           echo "RELEASE=corpus-$tag" >> "$GITHUB_ENV"
 
       - name: Download the books of the release and list the rest
+        id: candidates
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -61,10 +62,13 @@ jobs:
           fi
           find "$RELEASE_BOOKS" -name '*.txt' -printf '%f\n' | sed 's/\.txt$//' > target/release-ids.txt
           cut -d ' ' -f 1 "$CHECKSUMS" | grep -vxF -f target/release-ids.txt > "$CANDIDATES"
+          candidate_books=$(wc -l < "$CANDIDATES" | tr -d '[:space:]')
+          echo "books=$candidate_books" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/mirror
         with:
           candidates: ${{ env.CANDIDATES }}
+          books: ${{ steps.candidates.outputs.books }}
 
       - name: Lay the books of the release over the mirror
         run: |
