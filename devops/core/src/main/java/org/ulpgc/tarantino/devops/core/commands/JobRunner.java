@@ -10,13 +10,14 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Starts jobs, one virtual thread each, keeps their state and log in the {@link JobStore} as they run, and lets one job
- * at a time change a group's deployment (SPEC §14.2).
+ * Starts jobs, one virtual thread each, keeps their state and log in the {@link JobStore} as they run, lets one job
+ * at a time change a group's deployment and stops a running job by interrupting its thread (SPEC §14.2, §14.4).
  */
 public final class JobRunner {
 
@@ -26,6 +27,8 @@ public final class JobRunner {
     private final JobStore store;
     private final Clock clock;
     private final Map<String, String> groupLocks = new ConcurrentHashMap<>();
+    private final Map<String, Thread> runningJobs = new ConcurrentHashMap<>();
+    private final Set<String> stopping = ConcurrentHashMap.newKeySet();
 
     public JobRunner(OperationCatalog catalog, JobStore store, Clock clock) {
         this.catalog = catalog;
@@ -47,8 +50,21 @@ public final class JobRunner {
             lock(group, job.jobId());
         }
         store.save(job);
-        Thread.ofVirtual().name("job-" + job.jobId()).start(() -> execute(operation, job));
+        Thread thread = Thread.ofVirtual().name("job-" + job.jobId()).unstarted(() -> execute(operation, job));
+        runningJobs.put(job.jobId(), thread);
+        thread.start();
         return job;
+    }
+
+    /** Stops a job of this service that is still running: it ends {@code FAILED} with {@link Job#INTERRUPTED}; false when none runs. */
+    public boolean stop(String jobId) {
+        Thread thread = runningJobs.get(jobId);
+        if (thread == null) {
+            return false;
+        }
+        stopping.add(jobId);
+        thread.interrupt();
+        return true;
     }
 
     private void lock(String group, String jobId) {
@@ -80,6 +96,11 @@ public final class JobRunner {
         } catch (Exception failure) {
             output.line("Failed: " + failure);
         } finally {
+            runningJobs.remove(started.jobId());
+            if (stopping.remove(started.jobId())) {
+                output.line("Stopped");
+                code = Job.INTERRUPTED;
+            }
             if (operation.changesDeployment()) {
                 groupLocks.remove(started.group(), started.jobId());
             }

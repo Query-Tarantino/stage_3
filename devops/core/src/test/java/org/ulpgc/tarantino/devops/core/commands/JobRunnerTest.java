@@ -62,6 +62,24 @@ class JobRunnerTest {
     }
 
     @Test
+    void stopsARunningJobWhichEndsInterrupted() throws Exception {
+        FileJobStore store = new FileJobStore(home);
+        JobRunner runner = runner(store, operation(DEPLOY, true, 0));
+
+        Job running = runner.start(DEPLOY, List.of(), "A");
+        boolean stopped = runner.stop(running.jobId());
+        Job ended = awaitEnd(store, running.jobId());
+        Job next = runner.start(DEPLOY, List.of(), "A");
+        release.countDown();
+
+        assertEquals(true, stopped);
+        assertEquals(JobStatus.FAILED, ended.status());
+        assertEquals(Job.INTERRUPTED, ended.exitCode());
+        assertEquals(false, runner.stop(running.jobId()));
+        assertEquals(JobStatus.SUCCEEDED, awaitEnd(store, next.jobId()).status());
+    }
+
+    @Test
     void marksAJobAStoppedServiceLeftRunningAsInterrupted() {
         FileJobStore store = new FileJobStore(home);
         store.save(Job.started("6f1c1a7e-0000-4000-8000-000000000001", DEPLOY, List.of(), "A", Instant.EPOCH));
