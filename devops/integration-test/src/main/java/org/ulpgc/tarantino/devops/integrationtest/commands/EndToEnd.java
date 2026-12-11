@@ -6,9 +6,6 @@ import org.ulpgc.tarantino.devops.integrationtest.ports.BenchTools;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.ports.RunRecords;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -74,14 +71,6 @@ public final class EndToEnd {
         return outcomes.stream().anyMatch(line -> line.startsWith(FAIL)) ? 1 : 0;
     }
 
-    private int tranche1Books() {
-        try (var lines = Files.lines(root.resolve("workload").resolve(CANDIDATES))) {
-            return (int) lines.filter(line -> line.chars().anyMatch(Character::isDigit)).count();
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        }
-    }
-
     /** The steps after a deployment: the first two stop the rest when they fail, as {@code end_to_end_steps} did. */
     private final class Steps {
 
@@ -97,7 +86,7 @@ public final class EndToEnd {
 
         void run() {
             String timeout = environment.getOrDefault(PHASE_TIMEOUT, DEFAULT_PHASE_TIMEOUT);
-            int books = tranche1Books();
+            int books = WorkloadFiles.books(root.resolve("workload").resolve(CANDIDATES));
             String operational = environment.getOrDefault("TARANTINO_OPERATIONAL_URL", "");
             boolean ready = bench("the " + books + " books of tranche 1 PUBLISHED", List.of("wait", "PUBLISHED", String.valueOf(books), timeout))
                     && bench("every instance ready on one index version, and a safe grid", List.of("ready", operational, timeout));

@@ -30,7 +30,7 @@ import java.util.stream.IntStream;
  */
 public final class ComparisonBlock {
 
-    static final String CORPUS_SHA = "workload/corpus.sha256";
+    static final String CORPUS_SHA = WorkloadFiles.CORPUS_SHA;
     static final String CORPUS_QUERIES = "workload/expected/corpus-queries.json";
     private static final String RUNS = "benchmarks/runs";
     private static final String CANDIDATES = "TARANTINO_CANDIDATES";
@@ -96,14 +96,6 @@ public final class ComparisonBlock {
         return settings.clients().stream().map(String::valueOf).collect(Collectors.joining(" "));
     }
 
-    private int corpusBooks() {
-        try (var lines = Files.lines(root.resolve(CORPUS_SHA))) {
-            return (int) lines.filter(line -> line.chars().anyMatch(Character::isDigit)).count();
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        }
-    }
-
     /** One trial, steps 1 to 6 of SPEC §9, its failures said as the script said them. */
     private final class TrialRun {
 
@@ -166,7 +158,7 @@ public final class ComparisonBlock {
         }
 
         private boolean measure() {
-            int books = corpusBooks();
+            int books = WorkloadFiles.books(root.resolve(CORPUS_SHA));
             log.line("Step 2 at " + now() + ": the leader seeds the corpus; waiting for its " + books + " books to be PUBLISHED");
             if (!required(List.of("wait", "PUBLISHED", String.valueOf(books), settings.phaseTimeoutSeconds()),
                     "the corpus was not published within " + settings.phaseTimeoutSeconds() + " s")) {
