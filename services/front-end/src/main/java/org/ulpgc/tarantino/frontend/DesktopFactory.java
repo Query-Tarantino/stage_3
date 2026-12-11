@@ -13,8 +13,10 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ComparisonOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.ComparisonBlock;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
@@ -142,13 +144,15 @@ public final class DesktopFactory {
         EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, fleet, clock,
                 packaged.cluster(), System.getenv());
         InProcessBench tools = new InProcessBench();
-        this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
+        BenchRunRecords runs = new BenchRunRecords();
+        List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution),
-                new EndToEndOperation(new EndToEnd(group, tools, new BenchRunRecords(), distribution, clock)),
-                ToolOperation.bench(tools, group), ToolOperation.checks(tools, group)),
-                nodeOperations.stream()).toList());
+                new EndToEndOperation(new EndToEnd(group, tools, runs, distribution, clock)),
+                ToolOperation.bench(tools, group), ToolOperation.checks(tools, group));
+        List<Operation> experiments = ComparisonOperation.all(new ComparisonBlock(group, tools, runs, distribution, clock), System.getenv());
+        this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, nodeOperations).flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
         MongoBookCatalog books = new MongoBookCatalog(roles::mongoUri);
