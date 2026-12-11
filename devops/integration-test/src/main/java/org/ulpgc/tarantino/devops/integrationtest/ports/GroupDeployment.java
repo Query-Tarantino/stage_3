@@ -4,6 +4,7 @@ import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -19,6 +20,9 @@ public interface GroupDeployment {
 
     /** The environment of the last deployment, or of the group's design at {@code W4} before any, as the scripts read {@code deployment.env}. */
     Map<String, String> environment();
+
+    /** The public URLs of the gateways of {@code n1} and {@code n2}, which the search phases load (SPEC §9). */
+    List<String> loadGateways();
 
     int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException;
 

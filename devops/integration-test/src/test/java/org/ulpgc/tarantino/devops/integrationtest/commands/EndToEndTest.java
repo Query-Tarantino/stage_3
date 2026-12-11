@@ -132,6 +132,11 @@ class EndToEndTest {
         }
 
         @Override
+        public List<String> loadGateways() {
+            throw new AssertionError("No search phase here");
+        }
+
+        @Override
         public Recording record(Path runDirectory) {
             throw new AssertionError("The end to end records nothing");
         }

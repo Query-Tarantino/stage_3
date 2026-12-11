@@ -27,6 +27,7 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     private static final String DEFAULT_PUBLIC_PORT = "80";
     private static final int OPERATIONS_PORT = 8081;
     private static final int CONSUL_HTTP_PORT = 8500;
+    private static final int LOAD_GATEWAYS = 2;
 
     private final Enrollment enrollment;
     private final DeployGroup deploy;
@@ -68,12 +69,20 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
         EnvFiles.read(cluster.resolve("timing.env")).forEach(environment::putIfAbsent);
         List<String> servers = group().nodes().stream().limit(PlanDeployment.SERVER_COUNT).map(Member::address).toList();
         String first = servers.getFirst();
-        String port = EnvFiles.read(cluster.resolve("resources.env")).getOrDefault("TARANTINO_PUBLIC_PORT", DEFAULT_PUBLIC_PORT);
-        environment.putIfAbsent("TARANTINO_PUBLIC_URL", "http://" + first + ":" + port);
+        environment.putIfAbsent("TARANTINO_PUBLIC_URL", publicUrl(first));
         environment.putIfAbsent("TARANTINO_OPERATIONAL_URL", "http://" + first + ":" + OPERATIONS_PORT);
         environment.putIfAbsent("TARANTINO_CONSUL", "http://" + first + ":" + CONSUL_HTTP_PORT);
         environment.putIfAbsent("TARANTINO_MONGO_URI", PlanDeployment.mongoUri(servers));
         return environment;
+    }
+
+    @Override
+    public List<String> loadGateways() {
+        return group().nodes().stream().limit(LOAD_GATEWAYS).map(Member::address).map(this::publicUrl).toList();
+    }
+
+    private String publicUrl(String address) {
+        return "http://" + address + ":" + EnvFiles.read(cluster.resolve("resources.env")).getOrDefault("TARANTINO_PUBLIC_PORT", DEFAULT_PUBLIC_PORT);
     }
 
     @Override

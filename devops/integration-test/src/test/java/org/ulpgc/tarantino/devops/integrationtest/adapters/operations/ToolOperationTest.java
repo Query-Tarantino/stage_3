@@ -98,6 +98,11 @@ class ToolOperationTest {
         }
 
         @Override
+        public List<String> loadGateways() {
+            throw new AssertionError("No search phase here");
+        }
+
+        @Override
         public Recording record(Path runDirectory) {
             throw new AssertionError("A tool records nothing");
         }
