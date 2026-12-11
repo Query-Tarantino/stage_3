@@ -13,6 +13,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.ControlWorkerRoles;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DistributionCheckout;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerLocalStack;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.GitSessionRuns;
@@ -26,6 +27,7 @@ import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.Comparison
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.FaultOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.GroupExperimentOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.LocalComparisonOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.NetworkEndOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
@@ -39,6 +41,7 @@ import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
 import org.ulpgc.tarantino.devops.integrationtest.commands.FaultRun;
 import org.ulpgc.tarantino.devops.integrationtest.commands.IndexFreshness;
 import org.ulpgc.tarantino.devops.integrationtest.commands.LabSessions;
+import org.ulpgc.tarantino.devops.integrationtest.commands.LocalComparison;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
@@ -188,7 +191,10 @@ public final class DesktopFactory {
                                 jar -> new CourseClientLoad(Path.of(jar.getFirst()), courseClient, group, tools, distribution), oneDeployment),
                         new GroupExperimentOperation(RoutingTrace.NAME, List.of(),
                                 ignored -> new RoutingTrace(group, tools, background, new ControlWorkerRoles(roles), distribution, clock), oneDeployment),
-                        new FaultOperation(new FaultRun(group, tools, background, new HttpIngestion(INGEST_RETRY), runs, distribution, clock)))).toList();
+                        new FaultOperation(new FaultRun(group, tools, background, new HttpIngestion(INGEST_RETRY), runs, distribution, clock)),
+                        new LocalComparisonOperation(new LocalComparison(new DockerLocalStack(processes, distribution),
+                                new DirectoryCorpusMirror(distribution.resolve("benchmarks").resolve("mirror"), distribution.resolve("workload").resolve("corpus.sha256"),
+                                        source.corpusImage(), engine, processes), tools, background, runs, distribution), System.getenv()))).toList();
         SessionFile sessionFile = new SessionFile(settings.home(), packaged.cluster());
         LabSessions sessions = new LabSessions(group, labNodes, tools, runs, sessionFile, new GitSessionRuns(packaged, processes, settings.home()),
                 requirements(), distribution, clock);
