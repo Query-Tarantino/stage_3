@@ -25,7 +25,7 @@ public record NodeHostSample(Instant at, double cpuPercent, long memoryUsedBytes
                 Long.parseLong(columns[RECEIVED]), Long.parseLong(columns[SENT]));
     }
 
-    String csvRow() {
+    public String csvRow() {
         return String.format(Locale.ROOT, "%s,%d,%d", new HostStats(at, cpuPercent, memoryUsedBytes).csvRow(), receivedBytes, sentBytes);
     }
 }

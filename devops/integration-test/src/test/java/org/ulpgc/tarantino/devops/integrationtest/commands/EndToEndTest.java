@@ -7,6 +7,7 @@ import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.integrationtest.ports.BenchTools;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 import org.ulpgc.tarantino.devops.integrationtest.ports.RunRecords;
 
 import java.io.IOException;
@@ -128,6 +129,11 @@ class EndToEndTest {
         @Override
         public Map<String, String> environment() {
             throw new AssertionError("The end to end gives the tools its own deployment's environment");
+        }
+
+        @Override
+        public Recording record(Path runDirectory) {
+            throw new AssertionError("The end to end records nothing");
         }
 
         @Override

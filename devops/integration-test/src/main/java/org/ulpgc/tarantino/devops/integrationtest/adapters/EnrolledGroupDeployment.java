@@ -9,10 +9,13 @@ import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.deployment.model.group.Group;
 import org.ulpgc.tarantino.devops.deployment.model.group.Member;
 import org.ulpgc.tarantino.devops.deployment.ports.DeploymentRecord;
+import org.ulpgc.tarantino.devops.deployment.ports.NodeFleet;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,15 +32,19 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     private final DeployGroup deploy;
     private final DeploymentRecord record;
     private final CollectLogs logs;
+    private final NodeFleet fleet;
+    private final Clock clock;
     private final Path cluster;
     private final Map<String, String> processEnvironment;
 
-    public EnrolledGroupDeployment(Enrollment enrollment, DeployGroup deploy, DeploymentRecord record, CollectLogs logs, Path cluster,
-                                   Map<String, String> processEnvironment) {
+    public EnrolledGroupDeployment(Enrollment enrollment, DeployGroup deploy, DeploymentRecord record, CollectLogs logs, NodeFleet fleet,
+                                   Clock clock, Path cluster, Map<String, String> processEnvironment) {
         this.enrollment = enrollment;
         this.deploy = deploy;
         this.record = record;
         this.logs = logs;
+        this.fleet = fleet;
+        this.clock = clock;
         this.cluster = cluster;
         this.processEnvironment = Map.copyOf(processEnvironment);
     }
@@ -77,6 +84,11 @@ public final class EnrolledGroupDeployment implements GroupDeployment {
     @Override
     public int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException {
         return logs.collect(group(), runDirectory, trial, output);
+    }
+
+    @Override
+    public Recording record(Path runDirectory) {
+        return FleetRecording.start(fleet, group(), runDirectory, clock);
     }
 
     private Group group() {

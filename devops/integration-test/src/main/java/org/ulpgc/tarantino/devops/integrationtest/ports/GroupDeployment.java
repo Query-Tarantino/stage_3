@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 
-/** The group this operator machine deploys: deploying, tearing down, its lab environment and its logs (SPEC §14.7). */
+/** The group this operator machine deploys: deploying, tearing down, its lab environment, its resources and its logs (SPEC §14.7). */
 public interface GroupDeployment {
 
     int deploy(DeploymentChoice choice, OperationOutput output) throws InterruptedException;
@@ -21,4 +21,7 @@ public interface GroupDeployment {
     Map<String, String> environment();
 
     int collect(Path runDirectory, Optional<String> trial, OperationOutput output) throws InterruptedException;
+
+    /** Starts recording every node's resources into that run, as {@code bench record <run dir>} did. */
+    Recording record(Path runDirectory);
 }

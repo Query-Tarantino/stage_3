@@ -5,6 +5,7 @@ import org.ulpgc.tarantino.devops.core.ports.OperationOutput;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentChoice;
 import org.ulpgc.tarantino.devops.integrationtest.ports.BenchTools;
 import org.ulpgc.tarantino.devops.integrationtest.ports.GroupDeployment;
+import org.ulpgc.tarantino.devops.integrationtest.ports.Recording;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -94,6 +95,11 @@ class ToolOperationTest {
         @Override
         public Map<String, String> environment() {
             return LAST_DEPLOYMENT;
+        }
+
+        @Override
+        public Recording record(Path runDirectory) {
+            throw new AssertionError("A tool records nothing");
         }
 
         @Override

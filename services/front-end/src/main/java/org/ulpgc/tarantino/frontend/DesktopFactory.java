@@ -139,7 +139,8 @@ public final class DesktopFactory {
         DeployGroup deploy = new DeployGroup(enrollment, fleet, source, lastDeployment, roles::workers, DEPLOY_WAIT, DEPLOY_POLL);
         DevStackRowRecovery rows = new DevStackRowRecovery(processes, distribution);
         CollectLogs logs = new CollectLogs(fleet);
-        EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, packaged.cluster(), System.getenv());
+        EnrolledGroupDeployment group = new EnrolledGroupDeployment(enrollment, deploy, lastDeployment, logs, fleet, clock,
+                packaged.cluster(), System.getenv());
         InProcessBench tools = new InProcessBench();
         this.catalog = new OperationCatalog(Stream.concat(Stream.of(new PrerequisitesOperation(prerequisites, peerPort),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
