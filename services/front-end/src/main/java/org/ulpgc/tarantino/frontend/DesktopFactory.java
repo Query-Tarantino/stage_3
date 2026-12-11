@@ -11,21 +11,27 @@ import org.ulpgc.tarantino.devops.core.model.OperationName;
 import org.ulpgc.tarantino.devops.core.ports.Operation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.BenchRunRecords;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.DevStackRowRecovery;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.DockerCourseClient;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.EnrolledGroupDeployment;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.InProcessBench;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ComparisonOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.EndToEndOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.GroupExperimentOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
+import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
 import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.ToolOperation;
 import org.ulpgc.tarantino.devops.integrationtest.commands.ComparisonBlock;
+import org.ulpgc.tarantino.devops.integrationtest.commands.CourseClientLoad;
 import org.ulpgc.tarantino.devops.integrationtest.commands.EndToEnd;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.CollectOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.operations.NodeSamplesOperation;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.DockerSampleStreams;
 import org.ulpgc.tarantino.devops.monitor.adapters.samples.ProcHostLoop;
 import org.ulpgc.tarantino.devops.monitor.commands.CollectLogs;
-import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.QueueTakeOperation;
-import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryDelayOperation;
-import org.ulpgc.tarantino.devops.integrationtest.adapters.operations.RecoveryOperation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.IndexFreshness;
+import org.ulpgc.tarantino.devops.integrationtest.commands.RoleRotation;
+import org.ulpgc.tarantino.devops.integrationtest.commands.SingleDeployment;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.TeardownOperation;
@@ -151,7 +157,13 @@ public final class DesktopFactory {
                 new CollectOperation(enrollment, logs, distribution),
                 new EndToEndOperation(new EndToEnd(group, tools, runs, distribution, clock)),
                 ToolOperation.bench(tools, group), ToolOperation.checks(tools, group));
-        List<Operation> experiments = ComparisonOperation.all(new ComparisonBlock(group, tools, runs, distribution, clock), System.getenv());
+        SingleDeployment oneDeployment = new SingleDeployment(group, runs, distribution);
+        DockerCourseClient courseClient = new DockerCourseClient(processes, packaged::commit, settings.home());
+        List<Operation> experiments = Stream.concat(ComparisonOperation.all(new ComparisonBlock(group, tools, runs, distribution, clock), System.getenv()).stream(),
+                Stream.of(new GroupExperimentOperation(IndexFreshness.NAME, List.of(), ignored -> new IndexFreshness(tools, distribution), oneDeployment),
+                        new GroupExperimentOperation(RoleRotation.NAME, List.of(), ignored -> new RoleRotation(tools, clock), oneDeployment),
+                        new GroupExperimentOperation(CourseClientLoad.NAME, List.of("path to load-test.jar"),
+                                jar -> new CourseClientLoad(Path.of(jar.getFirst()), courseClient, group, tools, distribution), oneDeployment))).toList();
         this.catalog = new OperationCatalog(Stream.of(operatorOperations, experiments, nodeOperations).flatMap(List::stream).toList());
         this.jobs = new JobRunner(catalog, jobStore, clock);
         BookFactsCache facts = new BookFactsCache();
