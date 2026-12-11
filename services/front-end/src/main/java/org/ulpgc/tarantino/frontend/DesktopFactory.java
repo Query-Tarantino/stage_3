@@ -44,6 +44,7 @@ import org.ulpgc.tarantino.devops.integrationtest.commands.RoutingTrace;
 import org.ulpgc.tarantino.devops.integrationtest.commands.SingleDeployment;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.DeployOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeComposeOperation;
+import org.ulpgc.tarantino.devops.deployment.adapters.operations.NodeFactsOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.TeardownOperation;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpNodeFleet;
 import org.ulpgc.tarantino.devops.deployment.commands.DeployGroup;
@@ -63,6 +64,7 @@ import org.ulpgc.tarantino.devops.deployment.adapters.FileMachineStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.FileRegistryStore;
 import org.ulpgc.tarantino.devops.deployment.adapters.HttpControlClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.JavaHostFacts;
+import org.ulpgc.tarantino.devops.deployment.adapters.LocalNodeFacts;
 import org.ulpgc.tarantino.devops.deployment.adapters.UdpDiscovery;
 import org.ulpgc.tarantino.devops.deployment.adapters.peer.HttpRegistryClient;
 import org.ulpgc.tarantino.devops.deployment.adapters.operations.PrerequisitesOperation;
@@ -150,7 +152,7 @@ public final class DesktopFactory {
         DockerSampleStreams samples = new DockerSampleStreams(processes, settings.home(), engine,
                 new ProcHostLoop(Path.of(PROC), Runtime.getRuntime().availableProcessors()), host::lanAddress);
         List<Operation> nodeOperations = Stream.concat(Stream.of(new SeatUpOperation(enrollment, bringUp), new SeatDownOperation(enrollment, engine),
-                new NodeSamplesOperation(samples, roles::node)),
+                new NodeSamplesOperation(samples, roles::node), new NodeFactsOperation(new LocalNodeFacts(processes, settings.home(), host::lanAddress))),
                 Stream.concat(NodeAction.DEPLOYMENT.stream(), Stream.of(NodeLogs.ACTION)).map(action -> new NodeComposeOperation(action, engine, roles::node, clock))).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
