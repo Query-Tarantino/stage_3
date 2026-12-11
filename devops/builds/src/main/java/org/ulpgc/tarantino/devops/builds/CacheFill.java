@@ -13,9 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -26,7 +24,7 @@ import java.util.stream.Stream;
 /** Java implementation of the benchmark corpus cache used by the desktop service and CI (SPEC §14.2). */
 public final class CacheFill {
 
-    private static final String MIRROR_URL = "https://mirror.cs.odu.edu/gutenberg-epub/%d/pg%d.txt";
+    public static final String DEFAULT_MIRROR_URL_TEMPLATE = "https://mirror.cs.odu.edu/gutenberg-epub/%d/pg%d.txt";
     private static final Pattern START = Pattern.compile("\\*\\*\\* ?START OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
     private static final Pattern END = Pattern.compile("\\*\\*\\* ?END OF (THE|THIS) PROJECT GUTENBERG EBOOK", Pattern.CASE_INSENSITIVE);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
@@ -45,7 +43,8 @@ public final class CacheFill {
         int books = integer(env, "TARANTINO_CACHE_BOOKS", 2800);
         int parallel = integer(env, "TARANTINO_CACHE_PARALLEL", 16);
         try {
-            fill(candidates, benchmarks, books, parallel, env.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"), System.out::println);
+            fill(candidates, benchmarks, books, parallel, env.getOrDefault("TARANTINO_CACHE_SOURCE", "rsync"),
+                    env.getOrDefault("TARANTINO_CACHE_URL_TEMPLATE", DEFAULT_MIRROR_URL_TEMPLATE), System.out::println);
         } catch (Exception failure) {
             System.err.println(failure.getMessage());
             System.exit(1);
@@ -54,6 +53,11 @@ public final class CacheFill {
 
     public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source, Consumer<String> output)
             throws IOException, InterruptedException {
+        fill(candidates, benchmarks, targetBooks, parallel, source, DEFAULT_MIRROR_URL_TEMPLATE, output);
+    }
+
+    public static void fill(Path candidates, Path benchmarks, int targetBooks, int parallel, String source,
+                            String mirrorUrlTemplate, Consumer<String> output) throws IOException, InterruptedException {
         if (targetBooks < 1 || parallel < 1) throw new IllegalArgumentException("Book count and parallel downloads must be positive");
         if (!"http".equalsIgnoreCase(source) && !"rsync".equalsIgnoreCase(source)) {
             throw new IllegalArgumentException("Unknown TARANTINO_CACHE_SOURCE: " + source + " (expected rsync or http)");
@@ -81,7 +85,7 @@ public final class CacheFill {
                 List<String> batch = all.stream().filter(id -> !known.contains(id)).limit(Math.max(needed, Math.min(needed * 2, parallel * 4))).toList();
                 if (batch.isEmpty()) throw new IllegalStateException(candidates + " has fewer than " + targetBooks + " downloadable books");
                 List<Future<Download>> futures = new ArrayList<>();
-                for (String id : batch) futures.add(pool.submit(() -> download(client, id, cache)));
+                for (String id : batch) futures.add(pool.submit(() -> download(client, id, cache, mirrorUrlTemplate)));
                 int before = known.size();
                 for (Future<Download> future : futures) {
                     Download result;
@@ -107,9 +111,9 @@ public final class CacheFill {
         output.accept("Corpus ready: " + cached(cache).size() + " books in " + cache + " and " + mirror + " (" + readSkipped(skipped).size() + " skipped)");
     }
 
-    private static Download download(HttpClient client, String id, Path cache) throws IOException, InterruptedException {
+    private static Download download(HttpClient client, String id, Path cache, String mirrorUrlTemplate) throws IOException, InterruptedException {
         Path temporary = cache.resolve(id + ".txt.tmp");
-        URI uri = URI.create(MIRROR_URL.formatted(Long.parseLong(id), Long.parseLong(id)));
+        URI uri = URI.create(mirrorUrlTemplate.formatted(Long.parseLong(id), Long.parseLong(id)));
         for (int attempt = 0; attempt < 3; attempt++) {
             HttpRequest request = HttpRequest.newBuilder(uri).timeout(REQUEST_TIMEOUT).GET().build();
             HttpResponse<Path> response;

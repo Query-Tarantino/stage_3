@@ -607,6 +607,8 @@ The desktop service (§14) reads these, and nothing else does:
 
 `scripts/fill_cache.sh`, which prepares the corpus once and starts nothing, keeps its Stage 2 variables: `TARANTINO_CACHE_SOURCE` (`rsync`, or `http` where port 873 is blocked), `TARANTINO_RSYNC_SOURCE`, `TARANTINO_CACHE_BOOKS` (2800), `TARANTINO_CACHE_PARALLEL` (16), `TARANTINO_WORKLOAD` and `TARANTINO_BENCHMARKS`.
 
+The portable Java operation `builds.fill-cache` accepts the same book count, parallelism and directory variables. It downloads with Java HTTP; if `TARANTINO_CACHE_SOURCE=rsync` is still set, it reports that it is using the HTTPS mirror instead. `TARANTINO_RSYNC_SOURCE` applies only to the legacy script. The operation is considered retired only after the cache and mirror match `workload/corpus.sha256` and the script is removed.
+
 ### 4.8 Logs
 
 Every line that proves work was done carries the worker that did it and the node it ran on, because the report must say which node performed each task (PDF §2.2). They are written at INFO level by classes of `common`, with these keys in this order; `-` marks what does not apply. `bench` reads them searching from the first word, because `slf4j-simple` puts its prefix in front.

@@ -4,7 +4,11 @@ Every command runs from the root of the clone, on the operator machine, in a ses
 
 ## Corpus and expected answers
 
-`scripts/fill_cache.sh` copies the benchmark corpus, the first 2,800 downloadable books of `workload/book_ids.txt`, into `benchmarks/cache/` and leaves it in `benchmarks/mirror/`, as in Stage 2. CI packs that mirror into the image `tarantino-corpus`, and `cluster/sync-mirror.sh` fills every node's mirror from it in each session.
+`builds.fill-cache` prepares the benchmark corpus, the first 2,800 downloadable books of `workload/book_ids.txt`, in a cache and a mirror. CI calls the same Java implementation and packs the mirror into the `tarantino-corpus` image. A packaged desktop service keeps its cache under `TARANTINO_HOME/builds/benchmarks`; repository CI sets `TARANTINO_BENCHMARKS=benchmarks`. `cluster/sync-mirror.sh` still fills every node's mirror from the image during a session.
+
+The Java operation uses HTTP so it does not depend on host `rsync`. When the old `TARANTINO_CACHE_SOURCE=rsync` setting is present, it reports the HTTPS fallback. The `TARANTINO_RSYNC_SOURCE` setting is only used by the legacy script below.
+
+For a source checkout, the retained script can still be used while its Java replacement is checked against the corpus checksum:
 
 ```bash
 scripts/fill_cache.sh                              # with rsync

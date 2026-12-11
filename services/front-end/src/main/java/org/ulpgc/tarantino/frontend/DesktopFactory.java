@@ -184,7 +184,7 @@ public final class DesktopFactory {
         InProcessBench tools = new InProcessBench(labNodes);
         BenchRunRecords runs = new BenchRunRecords(labNodes);
         List<Operation> operatorOperations = List.of(new PrerequisitesOperation(prerequisites, peerPort),
-                new FillCacheOperation(distribution, System.getenv()),
+                new FillCacheOperation(distribution, settings.home().resolve("builds/benchmarks"), System.getenv()),
                 new DeployOperation(deploy), new TeardownOperation(deploy), new RecoveryOperation(rows, System.getenv()),
                 new QueueTakeOperation(rows), new RecoveryDelayOperation(distribution),
                 new CollectOperation(enrollment, logs, distribution), new StatusOperation(enrollment, new ClusterStatus(fleet)),
