@@ -25,4 +25,9 @@ public interface GroupExperiment {
     default boolean afterCollect(ExperimentRun run) throws InterruptedException {
         return true;
     }
+
+    /** What needs the closed manifest, with the clock offsets at the run's end; {@code false} when it failed. */
+    default boolean afterClose(ExperimentRun run) throws InterruptedException {
+        return true;
+    }
 }

@@ -12,7 +12,7 @@ import java.util.Optional;
 
 /**
  * Runs a {@link GroupExperiment} as its script did: a fresh deployment, then one run with its plan, its steps, the
- * collected logs, what needs them and its manifest closed, whatever failed in between.
+ * collected logs, what needs them, its manifest closed whatever failed in between, and what needs it closed.
  */
 public final class SingleDeployment {
 
@@ -41,9 +41,14 @@ public final class SingleDeployment {
         ExperimentRun run = new ExperimentRun(design, root.resolve(RUNS).resolve(runId), environment, log);
         experiment.plan(design).forEach(log::line);
         try {
-            return measureAndCollect(experiment, run) ? 0 : 1;
+            boolean measured;
+            try {
+                measured = measureAndCollect(experiment, run);
+            } finally {
+                records.close(run.directory(), environment);
+            }
+            return experiment.afterClose(run) && measured ? 0 : 1;
         } finally {
-            records.close(run.directory(), environment);
             log.keepIn(run.directory().resolve("log.txt"));
         }
     }

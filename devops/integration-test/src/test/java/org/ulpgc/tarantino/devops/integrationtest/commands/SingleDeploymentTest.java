@@ -27,7 +27,7 @@ class SingleDeploymentTest {
         int exit = runner(0).run(new Experiment(true), "grid", List.of("integration-test.sample", "grid"), output);
 
         assertEquals(0, exit);
-        assertEquals(List.of("teardown", "deploy grid W4 {TARANTINO_CANDIDATES=none}", "open sample-grid", "measure", "collect", "after collect", "close"), steps);
+        assertEquals(List.of("teardown", "deploy grid W4 {TARANTINO_CANDIDATES=none}", "open sample-grid", "measure", "collect", "after collect", "close", "after close"), steps);
         assertTrue(Files.readAllLines(root.resolve("benchmarks/runs").resolve(ScriptedRuns.RUN_ID).resolve("log.txt")).contains("H1: a hypothesis"));
     }
 
@@ -42,7 +42,7 @@ class SingleDeploymentTest {
     @Test
     void stillCollectsAndClosesTheRunWhenAStepFailsOrThrows() throws Exception {
         assertEquals(1, runner(0).run(new Experiment(false), "grid", List.of(), output));
-        assertTrue(steps.containsAll(List.of("collect", "after collect", "close")), steps.toString());
+        assertTrue(steps.containsAll(List.of("collect", "after collect", "close", "after close")), steps.toString());
 
         steps.clear();
         assertThrows(IllegalStateException.class, () -> runner(0).run(new Throwing(), "grid", List.of(), output));
@@ -85,6 +85,12 @@ class SingleDeploymentTest {
         @Override
         public boolean afterCollect(ExperimentRun run) {
             steps.add("after collect");
+            return true;
+        }
+
+        @Override
+        public boolean afterClose(ExperimentRun run) {
+            steps.add("after close");
             return true;
         }
     }
