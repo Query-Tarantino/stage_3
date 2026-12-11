@@ -2,7 +2,7 @@ package org.ulpgc.tarantino.devops.core.adapters;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.ulpgc.tarantino.devops.core.model.DistributionManifest;
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,7 +26,7 @@ class DistributionTest {
         Path deploy = Files.writeString(Files.createDirectories(root.resolve("cluster")).resolve("timing.env"), "TARANTINO_LEASE_SECONDS=15\n");
         Path workload = Files.writeString(root.resolve("queries.json"), "[]");
         AtomicFiles.writeJson(root.resolve(Distribution.MANIFEST), new DistributionManifest("1.0", COMMIT, Instant.parse("2026-12-10T12:00:00Z"),
-                Map.of("cluster/timing.env", Distribution.sha256(deploy), "queries.json", Distribution.sha256(workload), "gone.txt", "00")));
+                Map.of("cluster/timing.env", DistributionManifest.sha256(deploy), "queries.json", DistributionManifest.sha256(workload), "gone.txt", "00")));
         Files.writeString(deploy, "TARANTINO_LEASE_SECONDS=30\n");
         Distribution distribution = new Distribution(root, new SystemProcessRunner());
 

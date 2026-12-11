@@ -1,20 +1,13 @@
 package org.ulpgc.tarantino.devops.core.adapters;
 
-import org.ulpgc.tarantino.devops.core.model.DistributionManifest;
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 import org.ulpgc.tarantino.devops.core.ports.ProcessRunner;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -23,7 +16,7 @@ import java.util.Optional;
  */
 public final class Distribution {
 
-    public static final String MANIFEST = "distribution.json";
+    public static final String MANIFEST = DistributionManifest.FILE;
     private static final Duration GIT_TIMEOUT = Duration.ofSeconds(10);
 
     private final Path root;
@@ -43,7 +36,7 @@ public final class Distribution {
     }
 
     public Optional<DistributionManifest> manifest() {
-        return AtomicFiles.readJson(root.resolve(MANIFEST), DistributionManifest.class);
+        return DistributionManifest.in(root);
     }
 
     /** The commit of the images to deploy: the package's, or the clone's {@code HEAD}. */
@@ -53,26 +46,7 @@ public final class Distribution {
 
     /** A package is clean when every file it lists still has its SHA-256 (SPEC §9 and §14.1). */
     public List<String> changedFiles(DistributionManifest manifest) {
-        return manifest.files().entrySet().stream().filter(file -> !file.getValue().equals(sha256(root.resolve(file.getKey()))))
-                .map(Map.Entry::getKey).sorted().toList();
-    }
-
-    public static String sha256(Path file) {
-        if (!Files.isRegularFile(file)) {
-            return "";
-        }
-        try (InputStream input = Files.newInputStream(file)) {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] buffer = new byte[64 * 1024];
-            for (int read = input.read(buffer); read >= 0; read = input.read(buffer)) {
-                digest.update(buffer, 0, read);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        } catch (NoSuchAlgorithmException noSha256) {
-            throw new IllegalStateException(noSha256);
-        }
+        return manifest.changedFiles(root);
     }
 
     private String gitHead() {

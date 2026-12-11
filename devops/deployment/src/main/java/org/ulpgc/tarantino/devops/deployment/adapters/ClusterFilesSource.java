@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.devops.deployment.adapters;
 
+import org.ulpgc.tarantino.common.distribution.DistributionManifest;
 import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
 import org.ulpgc.tarantino.devops.deployment.model.deploy.DeploymentInputs;
@@ -35,7 +36,7 @@ public final class ClusterFilesSource implements DeploymentSource {
 
     @Override
     public String corpusImage() {
-        return CORPUS_IMAGE + Distribution.sha256(distribution.root().resolve("workload").resolve("corpus.sha256")).substring(0, CORPUS_TAG_LENGTH);
+        return CORPUS_IMAGE + DistributionManifest.sha256(distribution.root().resolve("workload").resolve("corpus.sha256")).substring(0, CORPUS_TAG_LENGTH);
     }
 
     private static Map<String, String> existing(Path file) {
