@@ -3,3 +3,12 @@
 !services/control/target/control-1.0-SNAPSHOT.jar
 !bench/target/bench-1.0-SNAPSHOT.jar
 !checks/target/checks-1.0-SNAPSHOT.jar
+!cluster
+cluster/*
+!cluster/gateway
+cluster/gateway/*
+!cluster/gateway/nginx.conf
+!cluster/gateway/upstreams.ctmpl
+!cluster/gateway/consul-template.hcl
+!cluster/gateway/reload.sh
+!cluster/gateway/entrypoint.sh
