@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.query.adapters.local;
 
+import org.ulpgc.tarantino.common.http.ProblemException;
+import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.query.model.BookDetails;
 import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.QueryNotReadyException;
@@ -7,6 +9,7 @@ import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -25,12 +28,17 @@ public class LocalMetadataReader implements MetadataReader {
         return new LocalMetadataReader(() -> Optional.of(loaded));
     }
 
+    /** A book of the page without metadata is a {@code 503}, as in design {@code grid}: never part of a page (SPEC §11.3). */
     @Override
     public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
         if (bookIds.isEmpty()) {
             return List.of();
         }
-        return copy(generation).results(bookIds);
+        List<SearchResult> results = copy(generation).results(bookIds);
+        if (results.size() < new HashSet<>(bookIds).size()) {
+            throw new ProblemException(ProblemCode.DEPENDENCY_UNAVAILABLE, "Incomplete local metadata for search page");
+        }
+        return results;
     }
 
     @Override

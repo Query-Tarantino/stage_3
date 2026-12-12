@@ -1,6 +1,8 @@
 package org.ulpgc.tarantino.query.adapters.local;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.http.ProblemException;
+import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.operations.TaskLog;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -44,6 +47,10 @@ class LocalIndexAdaptersTest {
 
     private static final WorkerIdentity WORKER = new WorkerIdentity("n1-w1", "n1");
     private static final MetadataReader NO_METADATA = (generation, bookIds) -> List.of();
+    private static final BookDetails PRIDE_AND_PREJUDICE = new BookDetails(1342, "Pride and Prejudice", "Jane Austen", "en",
+            List.of("en"), 1998, 1813);
+    private static final BookDetails FRANKENSTEIN = new BookDetails(84, "Frankenstein", "Mary Shelley", "en", List.of("en", "fr"),
+            1993, 1818);
 
     @Test
     void aReaderPinnedToACopyKeepsReadingItWhenTheNextGenerationIsSwappedIn() {
@@ -62,6 +69,37 @@ class LocalIndexAdaptersTest {
         assertEquals(List.of(1342), pinnedPostings.postings(1, List.of("pride"), List.of("batch-1")).getFirst().bookIds());
         assertEquals(List.of(1342), pinnedMetadata.results(1, List.of(1342)).stream().map(SearchResult::bookId).toList());
         assertThrows(QueryNotReadyException.class, () -> metadata.results(1, List.of(1342)));
+    }
+
+    @Test
+    void aBatchWithoutTheMetadataOfOneOfItsBooksIsNotShownUntilItIsWhole() {
+        FakeBatches batches = new FakeBatches();
+        batches.publish(1, "batch-1", List.of(1342, 84));
+        AtomicBoolean frankensteinWritten = new AtomicBoolean();
+        BatchLoader loader = (generation, batchId, bookIds) -> new BatchSegment(
+                Map.of("pride", new CompactPostings(new int[] {84, 1342}, new int[] {2, 55})),
+                frankensteinWritten.get() ? Map.of(1342, PRIDE_AND_PREJUDICE, 84, FRANKENSTEIN) : Map.of(1342, PRIDE_AND_PREJUDICE),
+                Map.of());
+        SnapshotRefresher refresher = new SnapshotRefresher(
+                batches, NO_METADATA, loader, GridHealth.NONE, new SnapshotLog(WORKER), Clock.systemUTC());
+
+        refresher.refreshOrKeep();
+        assertTrue(refresher.current().isEmpty());
+
+        frankensteinWritten.set(true);
+        refresher.refreshOrKeep();
+        assertEquals(Set.of(1342, 84), refresher.current().orElseThrow().bookIds());
+    }
+
+    @Test
+    void aPageWithABookWithoutMetadataIsUnavailableAsInDesignGrid() {
+        LocalIndexCopy copy = LocalIndexCopy.empty(1).withBatches(Map.of("batch-1", new BatchSegment(
+                Map.of(), Map.of(1342, PRIDE_AND_PREJUDICE), Map.of())));
+        LocalMetadataReader metadata = new LocalMetadataReader(() -> Optional.of(copy));
+
+        ProblemException unavailable = assertThrows(ProblemException.class, () -> metadata.results(1, List.of(1342, 84)));
+
+        assertEquals(ProblemCode.DEPENDENCY_UNAVAILABLE, unavailable.code());
     }
 
     @Test
