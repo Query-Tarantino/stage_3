@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
  * {@code 400}, and the next node of the order is tried. A holder that cannot serve a copy is not asked again in the same
  * pass, so a worker that heartbeats but hangs costs one timeout per pass, not one per book. A pass stops starting copies
  * once {@code budget} has gone by, so the steps before it run again within {@code TARANTINO_RECONCILE_SECONDS} plus one
- * book, and the next pass goes on.
+ * book, and the next pass goes on after the last book this one reached, starting over from the lowest {@code book_id}
+ * once none is left above it, so books past the first 200 are repaired too.
  */
 public class RepairDocumentsCommand {
 
@@ -41,7 +42,9 @@ public class RepairDocumentsCommand {
     private final int documentReplicas;
     private final Clock clock;
     private final Duration budget;
-    private int lastBook;
+    private static final int BEFORE_EVERY_BOOK = 0;
+
+    private int lastBook = BEFORE_EVERY_BOOK;
 
     public RepairDocumentsCommand(DocumentCopies copies, NodeWorkers workers, DocumentReplicator replicator,
                                   PlacementOrder placement, int documentReplicas, Clock clock, Duration budget) {
@@ -63,17 +66,22 @@ public class RepairDocumentsCommand {
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
         Set<WorkerAddress> silentHolders = new HashSet<>();
-        int needed = CopiesAsked.on(documentReplicas, nodes);
-        List<UnderReplicatedBook> page = copies.underReplicatedAfter(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
-        if (page.isEmpty() && lastBook != 0) {
-            lastBook = 0;
-            page = copies.underReplicatedAfter(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
-        }
-        for (UnderReplicatedBook book : page) {
-            if (!clock.instant().isBefore(deadline)) break;
+        for (UnderReplicatedBook book : nextPage(nodes, CopiesAsked.on(documentReplicas, nodes))) {
+            if (!clock.instant().isBefore(deadline)) {
+                return;
+            }
             lastBook = book.bookId();
             repair(book, nodes, aliveByNode, silentHolders);
         }
+    }
+
+    private List<UnderReplicatedBook> nextPage(List<String> nodes, int needed) {
+        List<UnderReplicatedBook> page = copies.underReplicated(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
+        if (!page.isEmpty() || lastBook == BEFORE_EVERY_BOOK) {
+            return page;
+        }
+        lastBook = BEFORE_EVERY_BOOK;
+        return copies.underReplicated(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
     }
 
     private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode,

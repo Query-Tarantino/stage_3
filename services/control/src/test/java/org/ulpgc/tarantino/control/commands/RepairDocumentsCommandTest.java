@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -117,7 +118,7 @@ class RepairDocumentsCommandTest {
     void asksForNoMoreCopiesThanThereAreNodesNotGone() {
         repair(List.of("n1"), worker("n1"));
 
-        assertEquals(List.of("1 of [n1], at most 200"), copies.searches);
+        assertEquals(List.of("1 of [n1], at most 200 after 0"), copies.searches);
     }
 
     @Test
@@ -127,7 +128,28 @@ class RepairDocumentsCommandTest {
         assertEquals(List.of(), copies.searches);
     }
 
+    @Test
+    void theNextPassGoesOnAfterTheLastBookAndStartsOverOnceNoneIsLeft() {
+        copies.books = IntStream.rangeClosed(1, RepairDocumentsCommand.MOST_BOOKS_PER_PASS + 1)
+                .mapToObj(bookId -> new UnderReplicatedBook(bookId, DIGEST, List.of("n1")))
+                .toList();
+        RepairDocumentsCommand repair = command(List.of("n1", "n2"), worker("n1"), worker("n2"));
+
+        repair.execute();
+        repair.execute();
+        repair.execute();
+
+        assertEquals(List.of("2 of [n1, n2], at most 200 after 0", "2 of [n1, n2], at most 200 after 200",
+                "2 of [n1, n2], at most 200 after 201", "2 of [n1, n2], at most 200 after 0"), copies.searches);
+        assertEquals(RepairDocumentsCommand.MOST_BOOKS_PER_PASS + 1 + RepairDocumentsCommand.MOST_BOOKS_PER_PASS, copies.added.size());
+        assertEquals("201 " + DIGEST + " n2", copies.added.get(RepairDocumentsCommand.MOST_BOOKS_PER_PASS));
+    }
+
     private void repair(List<String> nodesNotGone, WorkerAddress... alive) {
+        command(nodesNotGone, alive).execute();
+    }
+
+    private RepairDocumentsCommand command(List<String> nodesNotGone, WorkerAddress... alive) {
         NodeWorkers workers = new NodeWorkers() {
             @Override
             public List<String> nodesNotGone() {
@@ -144,8 +166,8 @@ class RepairDocumentsCommandTest {
                 return List.of(alive);
             }
         };
-        new RepairDocumentsCommand(copies, workers, replicator, (bookId, nodes) -> ORDER.stream().filter(nodes::contains).toList(),
-                TWO_COPIES, clock, RECONCILE).execute();
+        return new RepairDocumentsCommand(copies, workers, replicator, (bookId, nodes) -> ORDER.stream().filter(nodes::contains).toList(),
+                TWO_COPIES, clock, RECONCILE);
     }
 
     private static WorkerAddress worker(String node) {
@@ -163,9 +185,9 @@ class RepairDocumentsCommandTest {
         }
 
         @Override
-        public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit) {
-            searches.add(needed + " of " + nodes + ", at most " + limit);
-            return books;
+        public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit, int afterBookId) {
+            searches.add(needed + " of " + nodes + ", at most " + limit + " after " + afterBookId);
+            return books.stream().filter(book -> book.bookId() > afterBookId).limit(limit).toList();
         }
 
         @Override

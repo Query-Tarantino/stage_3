@@ -29,7 +29,7 @@ class CountUnderReplicatedCommandTest {
     private long count(List<String> aliveNodes) {
         DocumentCopies copies = new DocumentCopies() {
             @Override
-            public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit) {
+            public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit, int afterBookId) {
                 throw new UnsupportedOperationException();
             }
 

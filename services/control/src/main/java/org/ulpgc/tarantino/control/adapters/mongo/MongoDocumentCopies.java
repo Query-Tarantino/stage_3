@@ -40,17 +40,12 @@ public class MongoDocumentCopies implements DocumentCopies {
     }
 
     @Override
-    public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit) {
-        return underReplicatedAfter(nodes, needed, limit, 0);
-    }
-
-    @Override
-    public List<UnderReplicatedBook> underReplicatedAfter(List<String> nodes, int needed, int limit, int after) {
+    public List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit, int afterBookId) {
         Document heldOnNodes = heldOn(nodes);
         Bson someButFewCopies = Filters.expr(new Document("$and", List.of(
                 new Document("$gte", List.of(heldOnNodes, AT_LEAST_ONE)),
                 new Document("$lt", List.of(heldOnNodes, needed)))));
-        return states.find(Filters.and(Filters.in(STATUS, WITH_DOCUMENTS), someButFewCopies, Filters.gt(ID, after)))
+        return states.find(Filters.and(Filters.in(STATUS, WITH_DOCUMENTS), someButFewCopies, Filters.gt(ID, afterBookId)))
                 .projection(Projections.include(ID, SHA256, LOCATIONS))
                 .sort(Sorts.ascending(ID))
                 .limit(limit)
