@@ -10,6 +10,13 @@ node, the raw data and \code{summary.csv}. A run is official only when it comes 
 the lab cluster, in a session started at that commit, and reached \code{dev} through its session's pull request; the
 two exceptions are \code{bench comparison}, which only reads official runs, and \code{queue-take} (\spec{9}).
 
+The official runs of 2026-12-11, whose \code{run_id} ends in \code{4be0547}, were operated with the shell scripts of
+commit \code{4be05470}: \code{cluster/session.sh}, \code{cluster/deploy.sh}, \code{scripts/bench/} and
+\code{scripts/chaos/}, the command each \code{manifest.json} records. They are at
+\url{https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd}. On \code{dev} the
+desktop service's Java operations replace those scripts; they pass continuous integration and the development stack,
+but have not run on the lab.
+
 Table~\ref{tab:figures} is \code{benchmarks/figures.csv}: every table and figure of this report, the runs it comes from,
 the file it reads and the command that produced it. \code{bench figures} fails if a run or a file it names is not in
 \code{benchmarks/runs/}, and continuous integration runs it on every pull request.
