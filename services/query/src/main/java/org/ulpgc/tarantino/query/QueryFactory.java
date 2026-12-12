@@ -3,7 +3,6 @@ package org.ulpgc.tarantino.query;
 import io.javalin.Javalin;
 import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
-import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.operations.TaskLog;
 import org.ulpgc.tarantino.common.startup.Connections;
@@ -14,6 +13,7 @@ import org.ulpgc.tarantino.query.adapters.grid.GridMetadataReader;
 import org.ulpgc.tarantino.query.adapters.grid.GridPostingsReader;
 import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridHealth;
 import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridPlacementReader;
+import org.ulpgc.tarantino.query.adapters.grid.HazelcastPartitionLosses;
 import org.ulpgc.tarantino.query.adapters.http.SearchRoutes;
 import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
@@ -107,7 +107,7 @@ public final class QueryFactory {
         if (config.indexDesign() != IndexDesign.GRID) {
             return Optional.empty();
         }
-        ReportPartitionLossCommand report = new ReportPartitionLossCommand(() -> GridPartitionLosses.of(connections.hazelcast().get()),
+        ReportPartitionLossCommand report = new ReportPartitionLossCommand(new HazelcastPartitionLosses(connections.hazelcast()),
                 new MongoPublishedBatches(connections.database()));
         return Optional.of(report::execute);
     }

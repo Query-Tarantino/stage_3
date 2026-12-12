@@ -1,13 +1,15 @@
 package org.ulpgc.tarantino.query.commands;
 
 import org.junit.jupiter.api.Test;
-import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
+import org.ulpgc.tarantino.query.ports.PartitionLosses;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReportPartitionLossCommandTest {
 
-    private final GridPartitionLosses losses = new GridPartitionLosses();
+    private final Losses losses = new Losses();
     private final Pointer pointer = new Pointer();
-    private final ReportPartitionLossCommand report = new ReportPartitionLossCommand(() -> losses, pointer);
+    private final ReportPartitionLossCommand report = new ReportPartitionLossCommand(losses, pointer);
 
     @Test
     void marksTheCurrentGenerationDegradedOnceItsMemberLostAPartitionOfIt() {
@@ -72,6 +74,30 @@ class ReportPartitionLossCommandTest {
 
         assertTrue(losses.lost(2));
         assertEquals(List.of(2), pointer.marked);
+    }
+
+    private static final class Losses implements PartitionLosses {
+
+        private final Set<Integer> generations = new HashSet<>();
+
+        void record(int generation) {
+            generations.add(generation);
+        }
+
+        @Override
+        public boolean any() {
+            return !generations.isEmpty();
+        }
+
+        @Override
+        public boolean lost(int generation) {
+            return generations.contains(generation);
+        }
+
+        @Override
+        public void forgetBefore(int currentGeneration) {
+            generations.removeIf(generation -> generation < currentGeneration);
+        }
     }
 
     private static final class Pointer implements PublishedBatches {
