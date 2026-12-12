@@ -99,7 +99,7 @@ class SearchRoutesTest {
     };
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA, null, GridHealth.NONE,
+    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA, GridHealth.NONE,
             new SnapshotLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC());
     private Javalin app;
     private QueryRole role;

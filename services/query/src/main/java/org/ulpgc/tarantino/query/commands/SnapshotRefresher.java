@@ -49,7 +49,17 @@ public class SnapshotRefresher {
     private volatile Integer degradedGeneration;
     private volatile Integer degradedReportedGeneration;
 
-    public SnapshotRefresher(
+    /** Design {@code local}: each new batch is loaded whole by {@code batchLoader} into the copy in memory (SPEC §11.2). */
+    public SnapshotRefresher(PublishedBatches batches, BatchLoader batchLoader, SnapshotLog log, Clock clock) {
+        this(batches, null, batchLoader, GridHealth.NONE, log, clock);
+    }
+
+    /** Design {@code grid}: the filter fields of each new batch's books are read through {@code metadata} (SPEC §11.3). */
+    public SnapshotRefresher(PublishedBatches batches, MetadataReader metadata, GridHealth gridHealth, SnapshotLog log, Clock clock) {
+        this(batches, metadata, null, gridHealth, log, clock);
+    }
+
+    private SnapshotRefresher(
             PublishedBatches batches,
             MetadataReader metadata,
             BatchLoader batchLoader,

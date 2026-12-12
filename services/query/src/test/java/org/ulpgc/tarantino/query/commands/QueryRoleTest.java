@@ -57,7 +57,7 @@ class QueryRoleTest {
                         1342, "Pride and Prejudice", "Jane Austen", "en", List.of("en"), 1998, 1813)),
                 Map.of(1342, new BookFilter(List.of("jane", "austen"), List.of("en"), 1998)));
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, loader, GridHealth.NONE, SNAPSHOT_LOG, Clock.systemUTC());
+                batches, loader, SNAPSHOT_LOG, Clock.systemUTC());
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
         AtomicInteger subscriptions = new AtomicInteger();
         QueryRole role = new QueryRole(
@@ -96,7 +96,7 @@ class QueryRoleTest {
     @Test
     void retriesWhenTheInitialSubscriptionFails() throws InterruptedException {
         FakeBatches batches = new FakeBatches();
-        SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, null, GridHealth.NONE, SNAPSHOT_LOG, Clock.systemUTC());
+        SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, GridHealth.NONE, SNAPSHOT_LOG, Clock.systemUTC());
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
         AtomicInteger attempts = new AtomicInteger();
         QueryRole role = new QueryRole(WORKER, IndexDesign.LOCAL, Duration.ofMillis(40), Duration.ofSeconds(10),
@@ -122,7 +122,7 @@ class QueryRoleTest {
         batches.publish(1, "batch-1", List.of(1342));
         MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, null, GridHealth.NONE, SNAPSHOT_LOG, clock);
+                batches, NO_METADATA, GridHealth.NONE, SNAPSHOT_LOG, clock);
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
         AtomicReference<Consumer<BatchPublished>> topicListener = new AtomicReference<>();
         QueryRole role = new QueryRole(
@@ -172,7 +172,7 @@ class QueryRoleTest {
             }
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, metadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+                batches, metadata, health, SNAPSHOT_LOG, Clock.systemUTC());
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), metadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.GRID, Duration.ofHours(1), Duration.ofSeconds(10),
@@ -229,7 +229,7 @@ class QueryRoleTest {
             }
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, incompleteMetadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+                batches, incompleteMetadata, health, SNAPSHOT_LOG, Clock.systemUTC());
 
         refresher.refresh();
 
@@ -244,7 +244,7 @@ class QueryRoleTest {
         batches.publish(1, "batch-1", List.of(1342));
         MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, null, GridHealth.NONE, SNAPSHOT_LOG, clock);
+                batches, NO_METADATA, GridHealth.NONE, SNAPSHOT_LOG, clock);
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
         AtomicReference<Consumer<BatchPublished>> topicListener = new AtomicReference<>();
         QueryRole role = new QueryRole(
@@ -291,7 +291,7 @@ class QueryRoleTest {
             }
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, closableMetadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+                batches, closableMetadata, health, SNAPSHOT_LOG, Clock.systemUTC());
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), closableMetadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.GRID, Duration.ofHours(1), Duration.ofSeconds(10),

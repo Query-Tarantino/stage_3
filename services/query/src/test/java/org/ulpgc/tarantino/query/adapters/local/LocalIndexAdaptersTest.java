@@ -21,7 +21,6 @@ import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.ports.BatchLoader;
-import org.ulpgc.tarantino.query.ports.GridHealth;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 import org.ulpgc.tarantino.query.ports.PostingsReader;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
@@ -46,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LocalIndexAdaptersTest {
 
     private static final WorkerIdentity WORKER = new WorkerIdentity("n1-w1", "n1");
-    private static final MetadataReader NO_METADATA = (generation, bookIds) -> List.of();
     private static final BookDetails PRIDE_AND_PREJUDICE = new BookDetails(1342, "Pride and Prejudice", "Jane Austen", "en",
             List.of("en"), 1998, 1813);
     private static final BookDetails FRANKENSTEIN = new BookDetails(84, "Frankenstein", "Mary Shelley", "en", List.of("en", "fr"),
@@ -81,7 +79,7 @@ class LocalIndexAdaptersTest {
                 frankensteinWritten.get() ? Map.of(1342, PRIDE_AND_PREJUDICE, 84, FRANKENSTEIN) : Map.of(1342, PRIDE_AND_PREJUDICE),
                 Map.of());
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, loader, GridHealth.NONE, new SnapshotLog(WORKER), Clock.systemUTC());
+                batches, loader, new SnapshotLog(WORKER), Clock.systemUTC());
 
         refresher.refreshOrKeep();
         assertTrue(refresher.current().isEmpty());
@@ -134,7 +132,7 @@ class LocalIndexAdaptersTest {
             }
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, loader, GridHealth.NONE, new SnapshotLog(WORKER), Clock.systemUTC());
+                batches, loader, new SnapshotLog(WORKER), Clock.systemUTC());
         refresher.refresh();
 
         LocalPostingsReader postingsReader = new LocalPostingsReader(refresher::localCopy, WORKER, taskLog);
@@ -185,7 +183,7 @@ class LocalIndexAdaptersTest {
                         Map.of(84, new BookDetails(84, "Fresh", "B", "fr", List.of("fr"), 2001, null)),
                         Map.of(84, new BookFilter(List.of("b"), List.of("fr"), 2001)));
         SnapshotRefresher refresher = new SnapshotRefresher(
-                batches, NO_METADATA, loader, GridHealth.NONE, new SnapshotLog(WORKER), Clock.systemUTC());
+                batches, loader, new SnapshotLog(WORKER), Clock.systemUTC());
 
         refresher.refresh();
         batches.publish(2, "b2", List.of(84));
