@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -102,7 +103,7 @@ class QueryPlacementTest {
         SearchCommand search = new SearchCommand(postings, metadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.LOCAL, Duration.ofMillis(20), Duration.ofSeconds(10),
-                refresher, search, metadata, listener -> { });
+                refresher, search, metadata, listener -> { }, UnaryOperator.identity());
 
         assertEquals(QueryPlacement.EMPTY, role.placement());
         assertEquals(Optional.empty(), role.termPlacement("pride"));

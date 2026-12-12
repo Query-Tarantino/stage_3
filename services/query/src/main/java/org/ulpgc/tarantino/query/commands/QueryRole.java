@@ -64,19 +64,6 @@ public class QueryRole implements Role {
             SnapshotRefresher snapshots,
             SearchCommand search,
             MetadataReader metadata,
-            Consumer<Consumer<BatchPublished>> subscribeAnnouncements) {
-        this(identity, design, snapshotInterval, readyMaxLag, snapshots, search, metadata,
-                subscribeAnnouncements, UnaryOperator.identity(), GridPlacementReader.NONE);
-    }
-
-    public QueryRole(
-            WorkerIdentity identity,
-            IndexDesign design,
-            Duration snapshotInterval,
-            Duration readyMaxLag,
-            SnapshotRefresher snapshots,
-            SearchCommand search,
-            MetadataReader metadata,
             Consumer<Consumer<BatchPublished>> subscribeAnnouncements,
             UnaryOperator<Runnable> wrapTask) {
         this(identity, design, snapshotInterval, readyMaxLag, snapshots, search, metadata,
