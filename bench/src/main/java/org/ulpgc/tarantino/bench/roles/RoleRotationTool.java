@@ -8,6 +8,7 @@ import org.ulpgc.tarantino.bench.recovery.HttpStack;
 import org.ulpgc.tarantino.bench.recovery.Pause;
 import org.ulpgc.tarantino.bench.recovery.WaitCommand;
 import org.ulpgc.tarantino.common.model.BookStatus;
+import org.ulpgc.tarantino.common.roles.RoleNames;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -29,7 +30,8 @@ import java.util.stream.IntStream;
  * {@code bench role-rotation clear} gives every alive worker an empty list of roles, and
  * {@code bench role-rotation <round>} runs round 0 to 3 of SPEC §13.4: it assigns the roles of the round, waits until
  * every worker reports them in {@code roles_active}, ingests the round's 100 books, waits until they are
- * {@code PUBLISHED} and sends the 100 traced searches through the gateway. Each wait gives up after
+ * {@code PUBLISHED} and until the gateway answers an untraced search from the round's {@code query} worker on the
+ * published index version, and then sends the 100 traced searches, so each one counts for that worker. Each wait gives up after
  * {@code TARANTINO_PHASE_TIMEOUT_SECONDS}.
  */
 public final class RoleRotationTool {
@@ -100,7 +102,25 @@ public final class RoleRotationTool {
                 LOGGER.error("Round {}: its books were not {} within {} s", round, BookStatus.PUBLISHED, phaseTimeout.toSeconds());
                 return FAILED;
             }
-            return searched(round) ? DONE : FAILED;
+            return servedByTheSearcher(round, assignment) && searched(round) ? DONE : FAILED;
+        }
+
+        /**
+         * Waits until the gateway routes to the round's {@code query} worker and that worker serves the published batches:
+         * a search sent earlier goes to the previous round's instance or reads an index without them, and leaves no
+         * evidence for the worker the round assigned it to.
+         */
+        private boolean servedByTheSearcher(int round, Map<String, List<String>> assignment) {
+            String searcher = assignment.entrySet().stream().filter(worker -> worker.getValue().contains(RoleNames.QUERY))
+                    .map(Map.Entry::getKey).findFirst().orElseThrow();
+            String published = roles.publishedIndexVersion();
+            String probe = queries(workload.resolve(QUERIES)).getFirst();
+            boolean served = awaitUntil(() -> roles.servedBy(probe, searcher, published));
+            if (!served) {
+                LOGGER.error("Round {}: the gateway did not answer from {} on index {} within {} s", round, searcher, published,
+                        phaseTimeout.toSeconds());
+            }
+            return served;
         }
 
         private boolean assignAndWait(Map<String, List<String>> assignment) {

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.common.http.SearchHeaders;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
 import java.io.IOException;
@@ -24,18 +25,21 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RoleRotationToolTest {
 
     private static final Instant START = Instant.parse("2026-12-09T10:00:00Z");
     private static final int PUBLISHED_BY_ROUND_0 = 100;
+    private static final String INDEX_VERSION = "g1-b2-0a1b2c3d";
+    private static final String ROUND_1_SEARCHER = "n2-w1";
+    private static final String TRACED = "1 ";
 
     @TempDir
     Path workload;
@@ -46,6 +50,8 @@ class RoleRotationToolTest {
     private final List<Integer> ingested = new CopyOnWriteArrayList<>();
     private final List<String> searches = new CopyOnWriteArrayList<>();
     private final AtomicReference<Instant> now = new AtomicReference<>(START);
+    private final AtomicReference<String> serving = new AtomicReference<>(ROUND_1_SEARCHER);
+    private final AtomicInteger probesUntilTheSearcher = new AtomicInteger();
 
     @BeforeEach
     void start() throws IOException {
@@ -60,8 +66,14 @@ class RoleRotationToolTest {
             answer(exchange, 202, "{}");
         });
         cluster.createContext("/control/status", exchange -> answer(exchange, 200, "{\"books\":{\"PUBLISHED\":" + (PUBLISHED_BY_ROUND_0 + ingested.size()) + "}}"));
+        cluster.createContext("/index/status", exchange -> answer(exchange, 200, "{\"index_version\":\"" + INDEX_VERSION + "\"}"));
         cluster.createContext("/documents/", exchange -> {
             searches.add(exchange.getRequestHeaders().getFirst(ClusterRoles.TRACE_HEADER) + " " + exchange.getRequestURI().getRawPath());
+            if (probesUntilTheSearcher.getAndDecrement() == 0) {
+                serving.set(ROUND_1_SEARCHER);
+            }
+            exchange.getResponseHeaders().add(SearchHeaders.WORKER, serving.get());
+            exchange.getResponseHeaders().add(SearchHeaders.INDEX_VERSION, INDEX_VERSION);
             answer(exchange, 200, "{}");
         });
         cluster.start();
@@ -89,10 +101,29 @@ class RoleRotationToolTest {
         assertEquals(Map.of("n1-w1", List.of("indexer"), "n2-w1", List.of("query"), "n3-w1", List.of(), "n4-w1", List.of("crawler")),
                 new TreeMap<>(rolesActive));
         assertEquals(IntStream.rangeClosed(1101, 1200).boxed().toList(), ingested);
-        assertEquals(100, searches.size());
-        assertTrue(searches.stream().allMatch(search -> search.startsWith("1 /documents/")), searches.toString());
+        assertEquals(100, traced().size());
         assertEquals(List.of("1 /documents/love", "1 /documents/old+man+sea", "1 /documents/c%C3%A6sar", "1 /documents/love"),
-                searches.subList(0, 4));
+                traced().subList(0, 4));
+    }
+
+    @Test
+    void countsNoSearchUntilTheGatewayAnswersFromTheRoundsSearcherOnThePublishedIndex() {
+        serving.set("n1-w1");
+        probesUntilTheSearcher.set(2);
+
+        assertEquals(RoleRotationTool.DONE, rotate("1"));
+
+        assertEquals(List.of("null /documents/love", "null /documents/love", "null /documents/love"), searches.subList(0, 3));
+        assertEquals(100, traced().size());
+    }
+
+    @Test
+    void failsARoundWhoseSearcherTheGatewayNeverReaches() {
+        serving.set("n1-w1");
+        probesUntilTheSearcher.set(Integer.MAX_VALUE);
+
+        assertEquals(RoleRotationTool.FAILED, rotate("1"));
+        assertEquals(List.of(), traced());
     }
 
     @Test
@@ -113,6 +144,10 @@ class RoleRotationToolTest {
     @Test
     void refusesARoundOutsideTheFour() {
         assertEquals(RoleRotationTool.WRONG_USAGE, rotate("4"));
+    }
+
+    private List<String> traced() {
+        return searches.stream().filter(search -> search.startsWith(TRACED)).toList();
     }
 
     private int rotate(String round) {
