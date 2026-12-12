@@ -37,6 +37,7 @@ services:
     <<: *bridge
     environment:
       CONSUL_BIND_HOST: 0.0.0.0
+      CONSUL_CLIENT_HOST: 0.0.0.0
     ports:
       - ${TARANTINO_ADVERTISE_HOST}:8300:8300
       - ${TARANTINO_ADVERTISE_HOST}:8301:8301/tcp

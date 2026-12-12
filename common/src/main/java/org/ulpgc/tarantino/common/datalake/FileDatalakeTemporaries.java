@@ -1,6 +1,4 @@
-package org.ulpgc.tarantino.control.adapters.datalake;
-
-import org.ulpgc.tarantino.control.ports.DatalakeTemporaries;
+package org.ulpgc.tarantino.common.datalake;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,7 +8,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 
-/** The {@code .tmp} files of the datalake older than {@code TARANTINO_TMP_MAX_AGE_SECONDS}, which only {@code control} deletes (SPEC §4.6). */
+/**
+ * The {@code .tmp} files of this node's datalake older than {@code TARANTINO_TMP_MAX_AGE_SECONDS}, which each worker deletes
+ * from its own node (SPEC §4.6).
+ */
 public class FileDatalakeTemporaries implements DatalakeTemporaries {
 
     private final Path datalake;

@@ -50,7 +50,8 @@ public final class HostedGroupRegistry {
         if (group.member(joining.machineId()).isPresent()) {
             authenticate(hosted, joining.machineId(), key);
             Member known = group.member(joining.machineId()).orElseThrow();
-            return save(hosted, group.changing(joining.machineId(), member -> member.reported(known.seatState(), known.roles(), joining.address())), Map.of());
+            return save(hosted, group.changing(joining.machineId(), member -> member.reported(known.seatState(), known.roles(), joining.address())
+                    .atPeerPort(joining.peerPortOr(known.peerPort()))), Map.of());
         }
         if (group.full()) {
             throw new EnrollmentException(Reason.GROUP_FULL, "Group " + group.name() + " has its " + Group.CAPACITY + " computers", group);
@@ -80,7 +81,13 @@ public final class HostedGroupRegistry {
     }
 
     public synchronized Group report(String groupId, String machineId, String key, SeatState state, List<String> roles, String address) {
-        return change(groupId, machineId, key, member -> member.reported(state, roles, address));
+        return report(groupId, machineId, key, state, roles, address, 0);
+    }
+
+    public synchronized Group report(String groupId, String machineId, String key, SeatState state, List<String> roles,
+                                     String address, int peerPort) {
+        return change(groupId, machineId, key, member -> member.reported(state, roles, address)
+                .atPeerPort(peerPort == 0 ? member.peerPort() : peerPort));
     }
 
     /** The design the group runs, written only by the member that holds {@code OPERATOR} (SPEC §14.4). */

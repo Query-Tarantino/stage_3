@@ -3,12 +3,11 @@ package org.ulpgc.tarantino.control.commands;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.Clock;
+import org.ulpgc.tarantino.control.ports.LeaderLease;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 
 /**
  * The reconciliation of SPEC §5.3: its steps in their order, each idempotent, so any pass can resume from Mongo. Before
@@ -19,14 +18,11 @@ public class ReconcileCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReconcileCommand.class);
 
     private final List<Runnable> steps;
-    private final BooleanSupplier leading;
-    private final Clock clock;
-    private final AtomicReference<Instant> lastReconciliation = new AtomicReference<>();
+    private final LeaderLease lease;
 
-    public ReconcileCommand(List<Runnable> steps, BooleanSupplier leading, Clock clock) {
+    public ReconcileCommand(List<Runnable> steps, LeaderLease lease) {
         this.steps = List.copyOf(steps);
-        this.leading = leading;
-        this.clock = clock;
+        this.lease = lease;
     }
 
     /**
@@ -35,8 +31,8 @@ public class ReconcileCommand {
      */
     public void execute() {
         try {
-            if (runEveryStepWhileLeading()) {
-                lastReconciliation.set(clock.instant());
+            if (runEveryStepWhileLeading() && !lease.recordReconciliation()) {
+                LOGGER.info("Reconciliation not recorded: this instance no longer holds the leader lease");
             }
         } catch (RuntimeException e) {
             LOGGER.warn("Reconciliation stopped, the next pass starts over: {}", e.getMessage());
@@ -45,7 +41,7 @@ public class ReconcileCommand {
 
     private boolean runEveryStepWhileLeading() {
         for (Runnable step : steps) {
-            if (!leading.getAsBoolean()) {
+            if (!lease.held()) {
                 LOGGER.info("Reconciliation stopped: this instance no longer holds the leader lease");
                 return false;
             }
@@ -56,6 +52,6 @@ public class ReconcileCommand {
 
     /** When the last whole pass finished, as {@code GET /control/status} returns it (SPEC §6.5). */
     public Optional<Instant> lastReconciliation() {
-        return Optional.ofNullable(lastReconciliation.get());
+        return lease.lastReconciliation();
     }
 }

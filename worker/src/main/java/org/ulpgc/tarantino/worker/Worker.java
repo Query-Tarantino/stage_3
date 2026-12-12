@@ -4,6 +4,8 @@ import io.javalin.Javalin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.common.datalake.CleanDatalakeCommand;
+import org.ulpgc.tarantino.common.datalake.FileDatalakeTemporaries;
 import org.ulpgc.tarantino.common.hazelcast.EmbeddedMember;
 import org.ulpgc.tarantino.common.hazelcast.HazelcastMembers;
 import org.ulpgc.tarantino.common.model.WorkerRegistration;
@@ -21,6 +23,7 @@ import org.ulpgc.tarantino.indexer.IndexerFactory;
 import org.ulpgc.tarantino.query.QueryFactory;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,7 @@ public final class Worker implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Worker.class);
     private static final String ASSIGNMENT_THREAD = "assignment";
+    private static final String MAINTENANCE_THREAD = "worker-maintenance";
     private static final String UNKNOWN_COMMIT = "-";
     private static final int JAVALIN_MAX_THREADS = 250;
     private static final int BATCH_LOOPS = 1;
@@ -50,9 +54,11 @@ public final class Worker implements AutoCloseable {
     private final AssignmentLoop assignment;
     private final ScheduledExecutorService assignmentThread;
     private final Duration stopWithin;
+    private final ScheduledExecutorService maintenance;
 
     private Worker(EmbeddedMember member, Javalin app, Optional<ConsulRegistration> consul, Map<String, Role> roles,
-                   AssignmentLoop assignment, ScheduledExecutorService assignmentThread, Duration stopWithin) {
+                   AssignmentLoop assignment, ScheduledExecutorService assignmentThread, Duration stopWithin,
+                   ScheduledExecutorService maintenance) {
         this.member = member;
         this.app = app;
         this.consul = consul;
@@ -60,6 +66,7 @@ public final class Worker implements AutoCloseable {
         this.assignment = assignment;
         this.assignmentThread = assignmentThread;
         this.stopWithin = stopWithin;
+        this.maintenance = maintenance;
     }
 
     /**
@@ -91,17 +98,19 @@ public final class Worker implements AutoCloseable {
         Optional<ConsulRegistration> consul = ConsulRegistration.of(config);
         consul.ifPresent(ConsulRegistration::register);
         AssignmentLoop assignment = new AssignmentLoop(registry, registration, roles, new RoleLog(config.identity()));
-        return new Worker(member, app, consul, roles, assignment, beating(config, assignment), config.lease());
+        return new Worker(member, app, consul, roles, assignment, beating(config, assignment), config.lease(),
+                maintaining(config, connections, consul));
     }
 
     /**
-     * Deregisters its services from Consul, so the gateways stop sending it requests (SPEC §12.1), stops assigning, so no
-     * beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS} for them. A last beat
-     * on the thread {@code assignment} reports them stopped and writes their lines, and that thread ends; then the port
-     * closes and the member leaves the cluster.
+     * Ends its maintenance thread, deregisters its services from Consul, so the gateways stop sending it requests
+     * (SPEC §12.1), stops assigning, so no beat starts a role again, and stops the roles, waiting at most
+     * {@code TARANTINO_LEASE_SECONDS} for them. A last beat on the thread {@code assignment} reports them stopped and
+     * writes their lines, and that thread ends; then the port closes and the member leaves the cluster.
      */
     @Override
     public void close() {
+        maintenance.shutdownNow();
         consul.ifPresent(ConsulRegistration::deregister);
         assignment.stopAssigning();
         RoleStops.stopAll(roles.values(), stopWithin);
@@ -138,6 +147,26 @@ public final class Worker implements AutoCloseable {
                 WorkerRegistration.DOWNLOAD_THREADS, config.parallelDownloads(), WorkerRegistration.INDEX_THREADS, BATCH_LOOPS);
         return new WorkerRegistration(config.identity(), config.advertisedHost(), config.port(), config.indexDesign().variableValue(),
                 threads, UNKNOWN_COMMIT, config.roles());
+    }
+
+    /**
+     * The work of the process whatever its roles, on one thread: the cleanup of this node's orphan temporaries every
+     * {@code TARANTINO_CLEANUP_SECONDS} (SPEC §4.6), its own Consul services registered again every
+     * {@code TARANTINO_CHECK_SECONDS} if the agent dropped them (SPEC §12.1), and in design {@code grid} the report of a
+     * partition loss every {@code TARANTINO_WORKER_HEARTBEAT_SECONDS} (SPEC §11.3).
+     */
+    private static ScheduledExecutorService maintaining(TarantinoConfig config, Connections connections,
+                                                        Optional<ConsulRegistration> consul) {
+        ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().name(MAINTENANCE_THREAD).daemon(true).factory());
+        CleanDatalakeCommand cleanup = new CleanDatalakeCommand(
+                new FileDatalakeTemporaries(config.datalake(), config.tmpMaxAge(), Clock.systemUTC()));
+        thread.scheduleWithFixedDelay(cleanup::execute, 0, config.cleanup().toMillis(), TimeUnit.MILLISECONDS);
+        consul.ifPresent(registration -> thread.scheduleWithFixedDelay(registration::restoreMissing, 0,
+                config.check().toMillis(), TimeUnit.MILLISECONDS));
+        QueryFactory.partitionLossReport(config, connections).ifPresent(report -> thread.scheduleWithFixedDelay(report, 0,
+                config.workerHeartbeat().toMillis(), TimeUnit.MILLISECONDS));
+        return thread;
     }
 
     /** A beat of the assignment loop at once and then every {@code TARANTINO_WORKER_HEARTBEAT_SECONDS}, on its own thread. */

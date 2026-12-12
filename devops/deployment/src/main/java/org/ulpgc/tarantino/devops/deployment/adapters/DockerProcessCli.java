@@ -27,7 +27,7 @@ public final class DockerProcessCli implements DockerCli {
 
     @Override
     public Optional<String> clientVersion() {
-        return firstLine(List.of(DOCKER, "version", "--format", "{{.Client.Version}}"));
+        return firstLine(List.of(DOCKER, "--version"));
     }
 
     @Override

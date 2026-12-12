@@ -16,6 +16,7 @@ import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
 import java.time.Duration;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -162,6 +163,42 @@ class MongoLeaderLeaseTest {
 
         held(N1, 1, EXPIRED);
         assertFalse(lease(N1).held());
+    }
+
+    @Test
+    void aPassRecordedByTheLeaderIsReadByEveryOtherInstance() {
+        lease(N1).create();
+        lease(N1).takeOrRenew();
+
+        assertTrue(lease(N1).recordReconciliation());
+
+        assertEquals(leader().getDate(MongoFields.LAST_RECONCILIATION).toInstant(), lease(N2).lastReconciliation().orElseThrow());
+    }
+
+    @Test
+    void nothingIsRecordedBeforeTheFirstWholePass() {
+        lease(N1).create();
+
+        assertEquals(Optional.empty(), lease(N2).lastReconciliation());
+    }
+
+    @Test
+    void aFormerLeaderWhoseLeaseExpiredRecordsNothing() {
+        held(N1, 1, EXPIRED);
+
+        assertFalse(lease(N1).recordReconciliation());
+
+        assertFalse(leader().containsKey(MongoFields.LAST_RECONCILIATION));
+    }
+
+    @Test
+    void ofTwoInstancesRecordingAtOnceOnlyTheHolderRecords() throws Exception {
+        lease(N1).create();
+        lease(N1).takeOrRenew();
+
+        List<Boolean> outcomes = TwoAtOnce.call(() -> lease(N1).recordReconciliation(), () -> lease(N2).recordReconciliation());
+
+        assertEquals(List.of(true, false), outcomes);
     }
 
     private void held(String holder, int term, Duration leaseLeft) {

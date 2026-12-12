@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.control.adapters.http;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.WorkerAddress;
 import org.ulpgc.tarantino.control.model.ReplicationOutcome;
@@ -36,9 +38,17 @@ public class HttpDocumentReplicator implements DocumentReplicator {
     }
 
     @Override
-    public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode) {
+    public ReplicationOutcome replicate(WorkerAddress holder, int bookId, String targetNode, String sha256) {
         try {
-            return outcome(client.send(request(holder, bookId, targetNode), HttpResponse.BodyHandlers.discarding()).statusCode());
+            HttpResponse<String> reply = client.send(request(holder, bookId, targetNode), HttpResponse.BodyHandlers.ofString());
+            if (reply.statusCode() != COPIED) return outcome(reply.statusCode());
+            try {
+                var copy = TarantinoJson.read(reply.body(), JsonNode.class);
+                return sha256 != null && sha256.equals(copy.path("sha256").asText())
+                        ? ReplicationOutcome.COPIED : ReplicationOutcome.UNAVAILABLE;
+            } catch (RuntimeException invalidAcknowledgement) {
+                return ReplicationOutcome.UNAVAILABLE;
+            }
         } catch (IOException e) {
             return ReplicationOutcome.NO_ANSWER;
         } catch (InterruptedException e) {
@@ -59,7 +69,6 @@ public class HttpDocumentReplicator implements DocumentReplicator {
 
     private static ReplicationOutcome outcome(int status) {
         return switch (status) {
-            case COPIED -> ReplicationOutcome.COPIED;
             case TARGET_WITHOUT_WORKER -> ReplicationOutcome.TARGET_WITHOUT_WORKER;
             case NOT_HELD -> ReplicationOutcome.NOT_HELD;
             default -> ReplicationOutcome.UNAVAILABLE;

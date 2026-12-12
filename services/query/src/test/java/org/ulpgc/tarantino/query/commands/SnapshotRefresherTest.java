@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.query.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.model.BatchPublished;
 import org.ulpgc.tarantino.common.model.IndexVersion;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
@@ -12,6 +13,8 @@ import org.ulpgc.tarantino.query.ports.MetadataReader;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -36,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SnapshotRefresherTest {
 
     private static final MetadataReader NO_METADATA = (generation, bookIds) -> List.of();
+    private static final Duration A_MINUTE = Duration.ofMinutes(1);
 
     private final FakeBatches batches = new FakeBatches();
     private static final SnapshotLog SNAPSHOT_LOG = new SnapshotLog(new WorkerIdentity("n1-w1", "n1"));
@@ -136,6 +140,29 @@ class SnapshotRefresherTest {
         refresher.refreshOrKeep();
 
         assertEquals(snapshot(1, Map.of("a", List.of(1342))), refresher.current().orElseThrow());
+    }
+
+    @Test
+    void aNoticedBatchCountsAsLagUntilARefreshLoadsIt() {
+        batches.publish(1, "a", List.of(1342));
+        refresher.refresh();
+        refresher.noticePublished(new BatchPublished("b", 1, 1, Instant.now().minus(A_MINUTE)));
+        assertTrue(refresher.lagSeconds() >= A_MINUTE.toSeconds() - 1);
+
+        batches.publish(1, "b", List.of(84));
+        refresher.refresh();
+
+        assertEquals(0, refresher.lagSeconds());
+    }
+
+    @Test
+    void aLateNoticeOfABatchAlreadyLoadedAddsNoLag() {
+        batches.publish(1, "a", List.of(1342));
+        refresher.refresh();
+
+        refresher.noticePublished(new BatchPublished("a", 1, 1, Instant.now().minus(A_MINUTE)));
+
+        assertEquals(0, refresher.lagSeconds());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.frontend;
 
+import org.ulpgc.tarantino.devops.deployment.model.group.SeatState;
 import org.ulpgc.tarantino.devops.core.adapters.Distribution;
 import org.ulpgc.tarantino.devops.core.adapters.DistributionRoot;
 import org.ulpgc.tarantino.devops.core.adapters.EnvFiles;
@@ -172,7 +173,8 @@ public final class DesktopFactory {
                         new NodeGetOperation(engine, roles::node)),
                 NetworkEndOperation.both().stream(),
                 Stream.of(NodeAction.DEPLOYMENT, List.of(NodeLogs.ACTION), NodeStatus.ACTIONS).flatMap(List::stream)
-                        .map(action -> new NodeComposeOperation(action, engine, roles::node, clock)))
+                        .map(action -> new NodeComposeOperation(action, engine, roles::node, clock,
+                                () -> enrollment.report(SeatState.STOPPED, List.of()))))
                 .<Operation>flatMap(operations -> operations).toList();
         this.nodeOperationNames = nodeOperations.stream().map(Operation::name).collect(Collectors.toUnmodifiableSet());
         HttpNodeFleet fleet = new HttpNodeFleet(settings.peerPort(), NODE_JOB_POLL);
@@ -265,6 +267,10 @@ public final class DesktopFactory {
         return registry;
     }
 
+    public String localGroup() {
+        return enrollment.membership().map(membership -> membership.copy().name()).orElse(null);
+    }
+
     public Enrollment enrollment() {
         return enrollment;
     }
@@ -291,7 +297,7 @@ public final class DesktopFactory {
     }
 
     private Optional<Announcement> announcement() {
-        return enrollment.refresh().flatMap(group -> enrollment.membership().map(membership -> Announcement.of(membership.registry(), group)));
+        return enrollment.membership().map(membership -> Announcement.of(membership.registry(), membership.copy()));
     }
 
     public BooleanSupplier peerPort() {

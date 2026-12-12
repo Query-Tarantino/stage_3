@@ -46,7 +46,7 @@ class AdminApiTest {
         }
         FileJobStore store = new FileJobStore(home);
         OperationCatalog catalog = new OperationCatalog(List.of(deploy()));
-        server = WebServer.start(port, List.of(new AdminApi(catalog, new JobRunner(catalog, store, Clock.systemUTC()), store)::register));
+        server = WebServer.start(port, List.of(new AdminApi(catalog, new JobRunner(catalog, store, Clock.systemUTC()), store, () -> "A")::register));
         base = URI.create("http://127.0.0.1:" + port);
     }
 
@@ -58,8 +58,8 @@ class AdminApiTest {
 
     @Test
     void startsAJobAndRefusesASecondDeploymentChangeOfTheSameGroup() throws Exception {
-        HttpResponse<String> started = post("/api/operations/deployment.deploy", "{\"arguments\": [\"local\", \"W4\"], \"group\": \"A\"}", null);
-        HttpResponse<String> busy = post("/api/operations/deployment.deploy", "{\"group\": \"A\"}", null);
+        HttpResponse<String> started = post("/api/operations/deployment.deploy", "{\"arguments\": [\"local\", \"W4\"]}", null);
+        HttpResponse<String> busy = post("/api/operations/deployment.deploy", "{\"group\": \"B\"}", null);
 
         assertEquals(202, started.statusCode());
         assertTrue(started.body().contains("\"status\":\"RUNNING\""));

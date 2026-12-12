@@ -31,6 +31,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DeployGroupTest {
 
@@ -77,6 +78,19 @@ class DeployGroupTest {
         assertEquals(1, exit);
         assertTrue(lines.contains("deployment.seat-up on n3 exited with 1"), lines.toString());
         assertTrue(lines.stream().noneMatch(line -> line.contains("is deployed")));
+    }
+
+    @Test
+    void refusesToDeployWithoutN3AndStillLetsTheOperatorTearDown() throws Exception {
+        Enrollment operator = groupOfFive();
+        String groupId = operator.membership().orElseThrow().groupId();
+        new HostedGroupRegistry(new FileRegistryStore(home)).release(groupId, "pc-2", "key-2");
+        DeployGroup deploy = deployGroup(operator, Seat.values().length);
+
+        assertThrows(IllegalStateException.class, () -> deploy.deploy(new DeploymentChoice("grid", "W2"), output()));
+        assertTrue(started.isEmpty());
+        assertEquals(0, deploy.teardown(output()));
+        assertEquals(3, started.size());
     }
 
     private DeployGroup deployGroup(Enrollment operator, int failingFromSeat) {

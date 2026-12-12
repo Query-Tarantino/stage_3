@@ -94,6 +94,29 @@ class QueryRoleTest {
     }
 
     @Test
+    void retriesWhenTheInitialSubscriptionFails() throws InterruptedException {
+        FakeBatches batches = new FakeBatches();
+        SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, SNAPSHOT_LOG);
+        SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
+        AtomicInteger attempts = new AtomicInteger();
+        QueryRole role = new QueryRole(WORKER, IndexDesign.LOCAL, Duration.ofMillis(40), Duration.ofSeconds(10),
+                refresher, search, NO_METADATA, listener -> {
+                    if (attempts.incrementAndGet() == 1) throw new IllegalStateException("temporary broker failure");
+                });
+
+        assertThrows(IllegalStateException.class, role::start);
+        assertEquals(RoleState.STOPPED, role.state());
+        try {
+            role.start();
+            await(() -> role.state() == RoleState.ACTIVE);
+            assertEquals(2, attempts.get());
+        } finally {
+            role.stop();
+            await(() -> role.state() == RoleState.STOPPED);
+        }
+    }
+
+    @Test
     void reportsLaggingWhenNotifiedBatchHasNotEnteredSnapshotWithinMaxLag() throws InterruptedException {
         FakeBatches batches = new FakeBatches();
         batches.publish(1, "batch-1", List.of(1342));

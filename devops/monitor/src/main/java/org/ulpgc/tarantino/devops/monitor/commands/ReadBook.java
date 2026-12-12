@@ -35,22 +35,24 @@ public final class ReadBook {
     public OpenedBook read(int bookId) {
         BookRecord book = catalog.find(bookId).filter(found -> BookRecord.READABLE.contains(found.status()))
                 .orElseThrow(() -> new NoSuchElementException("Book " + bookId + " is not downloaded"));
-        Map<String, String> alive = peers.aliveWorkers();
+        Map<String, List<String>> alive = peers.aliveWorkers();
         List<String> tried = new ArrayList<>();
         boolean everyNodeAnswered = true;
         for (String node : book.locations()) {
-            String worker = alive.get(node);
-            if (worker == null) {
+            List<String> workers = alive.getOrDefault(node, List.of());
+            if (workers.isEmpty()) {
                 tried.add(node + ": no alive worker");
                 everyNodeAnswered = false;
                 continue;
             }
-            CopyAnswer answer = peers.copy(worker, bookId);
-            Optional<OpenedBook> opened = opened(book, node, answer, tried);
-            if (opened.isPresent()) {
-                return opened.get();
+            boolean nodeAnswered = false;
+            for (String worker : workers) {
+                CopyAnswer answer = peers.copy(worker, bookId);
+                Optional<OpenedBook> opened = opened(book, node, answer, tried);
+                if (opened.isPresent()) return opened.get();
+                nodeAnswered |= !(answer instanceof CopyAnswer.Silent);
             }
-            everyNodeAnswered &= !(answer instanceof CopyAnswer.Silent);
+            everyNodeAnswered &= nodeAnswered;
         }
         String lost = everyNodeAnswered && !book.locations().isEmpty() ? "; every node answered without a right copy: NOT_IN_DATALAKE" : "";
         throw new UnreadableBookException("No copy of book " + bookId + " could be read: " + String.join(", ", tried) + lost);

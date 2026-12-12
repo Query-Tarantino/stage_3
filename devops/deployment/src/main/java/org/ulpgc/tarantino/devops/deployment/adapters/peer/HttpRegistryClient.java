@@ -44,7 +44,7 @@ public final class HttpRegistryClient implements RegistryClient {
 
     @Override
     public Group join(RegistryAddress registry, String groupId, LocalMachine machine) {
-        JoinRequest request = new JoinRequest(groupId, machine.machineId(), machine.key(), machine.hostname(), machine.address());
+        JoinRequest request = new JoinRequest(groupId, machine.machineId(), machine.key(), machine.hostname(), machine.address(), machine.peerPort());
         return send(registry, HttpRequest.newBuilder(uri(registry, PeerMessages.MEMBERS)).POST(json(request)));
     }
 
@@ -61,7 +61,7 @@ public final class HttpRegistryClient implements RegistryClient {
 
     @Override
     public Group report(RegistryAddress registry, String groupId, LocalMachine machine, SeatState state, List<String> roles) {
-        StateRequest request = new StateRequest(groupId, state, roles, machine.address());
+        StateRequest request = new StateRequest(groupId, state, roles, machine.address(), machine.peerPort());
         return send(registry, authenticated(registry, PeerMessages.state(machine.machineId()), machine).PUT(json(request)));
     }
 

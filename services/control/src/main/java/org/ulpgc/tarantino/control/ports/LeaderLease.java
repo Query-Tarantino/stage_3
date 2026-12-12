@@ -1,5 +1,7 @@
 package org.ulpgc.tarantino.control.ports;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /** The lease that makes one {@code control} instance the leader (SPEC §4.3 and §5.3). */
@@ -16,4 +18,10 @@ public interface LeaderLease {
 
     /** Whether this instance holds the lease and it has not expired by the server's clock. */
     boolean held();
+
+    /** “Record a reconciliation”: whether this instance still held a live lease, so the whole pass is recorded (SPEC §5.1). */
+    boolean recordReconciliation();
+
+    /** {@code last_reconciliation} of {@code control-leader}, whichever instance recorded it (SPEC §6.5). */
+    Optional<Instant> lastReconciliation();
 }

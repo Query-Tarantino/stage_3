@@ -25,6 +25,7 @@ class MongoDocumentCopiesTest {
     private static final List<String> NOT_GONE = List.of("n1", "n2", "n4");
     private static final int TWO_COPIES = 2;
     private static final int ANY_NUMBER = 200;
+    private static final int BEFORE_EVERY_BOOK = 0;
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -38,7 +39,7 @@ class MongoDocumentCopiesTest {
         book(15, BookStatus.QUEUED, List.of("n1"));
 
         assertEquals(List.of(new UnderReplicatedBook(11, DIGEST, List.of("n3", "n1")), new UnderReplicatedBook(13, DIGEST, List.of("n4"))),
-                copies().underReplicated(NOT_GONE, TWO_COPIES, ANY_NUMBER));
+                copies().underReplicated(NOT_GONE, TWO_COPIES, ANY_NUMBER, BEFORE_EVERY_BOOK));
     }
 
     @Test
@@ -57,7 +58,16 @@ class MongoDocumentCopiesTest {
         book(22, BookStatus.PUBLISHED, List.of("n1"));
         book(21, BookStatus.PUBLISHED, List.of("n2"));
 
-        assertEquals(List.of(21), copies().underReplicated(NOT_GONE, TWO_COPIES, 1).stream().map(UnderReplicatedBook::bookId).toList());
+        assertEquals(List.of(21), copies().underReplicated(NOT_GONE, TWO_COPIES, 1, BEFORE_EVERY_BOOK).stream().map(UnderReplicatedBook::bookId).toList());
+    }
+
+    @Test
+    void startsAfterTheGivenBook() {
+        book(21, BookStatus.PUBLISHED, List.of("n2"));
+        book(22, BookStatus.PUBLISHED, List.of("n1"));
+        book(23, BookStatus.PUBLISHED, List.of("n1"));
+
+        assertEquals(List.of(22, 23), copies().underReplicated(NOT_GONE, TWO_COPIES, ANY_NUMBER, 21).stream().map(UnderReplicatedBook::bookId).toList());
     }
 
     @Test

@@ -8,11 +8,11 @@ import java.util.List;
 public interface DocumentCopies {
 
     /**
-     * Up to {@code limit} books in {@code DOWNLOADED}, {@code INDEXING} or {@code PUBLISHED}, by ascending {@code book_id},
-     * held by at least one of {@code nodes} and by fewer than {@code needed} of them. A book none of them holds is left
-     * out: there is no copy to send.
+     * Up to {@code limit} books in {@code DOWNLOADED}, {@code INDEXING} or {@code PUBLISHED} with a {@code book_id} above
+     * {@code afterBookId}, by ascending {@code book_id}, held by at least one of {@code nodes} and by fewer than
+     * {@code needed} of them. A book none of them holds is left out: there is no copy to send.
      */
-    List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit);
+    List<UnderReplicatedBook> underReplicated(List<String> nodes, int needed, int limit, int afterBookId);
 
     /**
      * How many books in {@code DOWNLOADED}, {@code INDEXING} or {@code PUBLISHED} are held by fewer than {@code needed}

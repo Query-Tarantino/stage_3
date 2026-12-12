@@ -62,6 +62,10 @@ set -- agent \
     "-bind=${BIND_HOST}" \
     "-advertise=${ADVERTISE_HOST}"
 
+if [ -n "${CONSUL_CLIENT_HOST:-}" ]; then
+    set -- "$@" "-client=${CONSUL_CLIENT_HOST}"
+fi
+
 if [ -n "${BOOTSTRAP_EXPECT}" ]; then
     set -- "$@" "-bootstrap-expect=${BOOTSTRAP_EXPECT}"
 fi

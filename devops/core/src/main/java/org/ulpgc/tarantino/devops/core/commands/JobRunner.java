@@ -49,10 +49,18 @@ public final class JobRunner {
         if (operation.changesDeployment()) {
             lock(group, job.jobId());
         }
-        store.save(job);
-        Thread thread = Thread.ofVirtual().name("job-" + job.jobId()).unstarted(() -> execute(operation, job));
-        runningJobs.put(job.jobId(), thread);
-        thread.start();
+        try {
+            store.save(job);
+            Thread thread = Thread.ofVirtual().name("job-" + job.jobId()).unstarted(() -> execute(operation, job));
+            runningJobs.put(job.jobId(), thread);
+            thread.start();
+        } catch (RuntimeException | Error failed) {
+            runningJobs.remove(job.jobId());
+            if (operation.changesDeployment()) {
+                groupLocks.remove(group, job.jobId());
+            }
+            throw failed;
+        }
         return job;
     }
 
@@ -97,14 +105,18 @@ public final class JobRunner {
             output.line("Failed: " + failure);
         } finally {
             runningJobs.remove(started.jobId());
-            if (stopping.remove(started.jobId())) {
-                output.line("Stopped");
+            boolean interrupted = stopping.remove(started.jobId());
+            if (interrupted) {
                 code = Job.INTERRUPTED;
             }
             if (operation.changesDeployment()) {
                 groupLocks.remove(started.group(), started.jobId());
             }
-            store.save(current.get().ended(code, clock.instant()));
+            try {
+                if (interrupted) output.line("Stopped");
+            } finally {
+                store.save(current.get().ended(code, clock.instant()));
+            }
         }
     }
 }

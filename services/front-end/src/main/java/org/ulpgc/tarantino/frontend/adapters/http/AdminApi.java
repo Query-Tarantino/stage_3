@@ -6,6 +6,7 @@ import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.devops.core.commands.OperationCatalog;
 import org.ulpgc.tarantino.devops.core.ports.JobStore;
 
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Map;
 
@@ -15,8 +16,14 @@ public final class AdminApi {
     private final OperationCatalog catalog;
     private final JobStore store;
     private final JobRoutes routes;
+    private final Supplier<String> localGroup;
 
     public AdminApi(OperationCatalog catalog, JobRunner jobs, JobStore store) {
+        this(catalog, jobs, store, () -> null);
+    }
+
+    public AdminApi(OperationCatalog catalog, JobRunner jobs, JobStore store, Supplier<String> localGroup) {
+        this.localGroup = localGroup;
         this.catalog = catalog;
         this.store = store;
         this.routes = new JobRoutes(jobs, store);
@@ -39,7 +46,12 @@ public final class AdminApi {
 
     private void start(Context context) {
         StartRequest request = context.bodyAsClass(StartRequest.class);
-        routes.start(context, JobRoutes.operation(context), request.arguments() == null ? List.of() : request.arguments(), request.group());
+        routes.start(context, JobRoutes.operation(context), request.arguments() == null ? List.of() : request.arguments(), resolveGroup(request.group()));
+    }
+
+    private String resolveGroup(String requested) {
+        String group = localGroup.get();
+        return group == null ? requested : group;
     }
 
     record StartRequest(List<String> arguments, String group) {

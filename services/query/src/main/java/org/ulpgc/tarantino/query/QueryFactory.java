@@ -13,6 +13,7 @@ import org.ulpgc.tarantino.query.adapters.grid.GridMetadataReader;
 import org.ulpgc.tarantino.query.adapters.grid.GridPostingsReader;
 import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridHealth;
 import org.ulpgc.tarantino.query.adapters.grid.HazelcastGridPlacementReader;
+import org.ulpgc.tarantino.query.adapters.grid.HazelcastPartitionLosses;
 import org.ulpgc.tarantino.query.adapters.http.SearchRoutes;
 import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
@@ -21,6 +22,7 @@ import org.ulpgc.tarantino.query.adapters.mongo.MongoMetadataReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPublishedBatches;
 import org.ulpgc.tarantino.query.commands.QueryRole;
+import org.ulpgc.tarantino.query.commands.ReportPartitionLossCommand;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
 import org.ulpgc.tarantino.query.model.QueryPlacement;
@@ -95,6 +97,19 @@ public final class QueryFactory {
         }
         HazelcastGridPlacementReader reader = new HazelcastGridPlacementReader(connections.hazelcast());
         return reader::termPlacement;
+    }
+
+    /**
+     * “Mark the index degraded” for a worker of design {@code grid}, with or without the role {@code query}, to run on
+     * every beat (SPEC §5.1 and §11.3); nothing in design {@code local}.
+     */
+    public static Optional<Runnable> partitionLossReport(TarantinoConfig config, Connections connections) {
+        if (config.indexDesign() != IndexDesign.GRID) {
+            return Optional.empty();
+        }
+        ReportPartitionLossCommand report = new ReportPartitionLossCommand(new HazelcastPartitionLosses(connections.hazelcast()),
+                new MongoPublishedBatches(connections.database()));
+        return Optional.of(report::execute);
     }
 
     public static SnapshotRefresher snapshotRefresher(TarantinoConfig config, Connections connections) {

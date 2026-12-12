@@ -21,6 +21,11 @@ public class LocalMetadataReader implements MetadataReader {
     }
 
     @Override
+    public MetadataReader pinned(LocalIndexCopy loaded) {
+        return new LocalMetadataReader(() -> Optional.of(loaded));
+    }
+
+    @Override
     public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
         if (bookIds.isEmpty()) {
             return List.of();

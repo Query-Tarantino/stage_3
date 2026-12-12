@@ -28,7 +28,7 @@ class ReadBookTest {
 
     @Test
     void readsTheFirstNodeWithTheRightDigestSkippingADeadNodeAndAnotherDigest() {
-        ReadBook reader = reader("DOWNLOADED", List.of("n1", "n2", "n3"), Map.of("n2", "10.0.0.12:7000", "n3", "10.0.0.13:7000"),
+        ReadBook reader = reader("DOWNLOADED", List.of("n1", "n2", "n3"), Map.of("n2", List.of("10.0.0.12:7000"), "n3", List.of("10.0.0.13:7000")),
                 Map.of("10.0.0.12:7000", new CopyAnswer.Found(HEADER, BODY + "changed"), "10.0.0.13:7000", new CopyAnswer.Found(HEADER, BODY)));
 
         OpenedBook book = reader.read(1342);
@@ -42,9 +42,9 @@ class ReadBookTest {
 
     @Test
     void callsTheBookNotInDatalakeOnlyWhenEveryNodeAnswered() {
-        ReadBook answered = reader("PUBLISHED", List.of("n1", "n2"), Map.of("n1", "a:7000", "n2", "b:7000"),
+        ReadBook answered = reader("PUBLISHED", List.of("n1", "n2"), Map.of("n1", List.of("a:7000"), "n2", List.of("b:7000")),
                 Map.of("a:7000", new CopyAnswer.Missing(), "b:7000", new CopyAnswer.Found(HEADER, "other")));
-        ReadBook silent = reader("PUBLISHED", List.of("n1", "n2"), Map.of("n1", "a:7000", "n2", "b:7000"),
+        ReadBook silent = reader("PUBLISHED", List.of("n1", "n2"), Map.of("n1", List.of("a:7000"), "n2", List.of("b:7000")),
                 Map.of("a:7000", new CopyAnswer.Missing(), "b:7000", new CopyAnswer.Silent("no answer within 5 s")));
 
         String lost = assertThrows(UnreadableBookException.class, () -> answered.read(1342)).getMessage();
@@ -55,13 +55,21 @@ class ReadBookTest {
     }
 
     @Test
+    void triesAnotherWorkerOnTheSameNode() {
+        ReadBook reader = reader("DOWNLOADED", List.of("n1"), Map.of("n1", List.of("first", "second")),
+                Map.of("first", new CopyAnswer.Silent("no answer"), "second", new CopyAnswer.Found(HEADER, BODY)));
+
+        assertEquals(BODY, reader.read(1342).body());
+    }
+
+    @Test
     void refusesABookThatIsNotDownloaded() {
         ReadBook reader = reader("QUEUED", List.of(), Map.of(), Map.of());
 
         assertThrows(NoSuchElementException.class, () -> reader.read(1342));
     }
 
-    private static ReadBook reader(String status, List<String> locations, Map<String, String> alive, Map<String, CopyAnswer> answers) {
+    private static ReadBook reader(String status, List<String> locations, Map<String, List<String>> alive, Map<String, CopyAnswer> answers) {
         BookRecord record = new BookRecord(1342, status, DIGEST, locations);
         BookCatalog catalog = new BookCatalog() {
             @Override
@@ -81,7 +89,7 @@ class ReadBookTest {
         };
         DocumentPeers peers = new DocumentPeers() {
             @Override
-            public Map<String, String> aliveWorkers() {
+            public Map<String, List<String>> aliveWorkers() {
                 return alive;
             }
 

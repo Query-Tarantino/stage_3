@@ -1,4 +1,4 @@
-package org.ulpgc.tarantino.control.adapters.datalake;
+package org.ulpgc.tarantino.common.datalake;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

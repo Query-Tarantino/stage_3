@@ -26,13 +26,15 @@ import java.util.stream.Collectors;
  * {@code 400}, and the next node of the order is tried. A holder that cannot serve a copy is not asked again in the same
  * pass, so a worker that heartbeats but hangs costs one timeout per pass, not one per book. A pass stops starting copies
  * once {@code budget} has gone by, so the steps before it run again within {@code TARANTINO_RECONCILE_SECONDS} plus one
- * book, and the next pass goes on.
+ * book, and the next pass goes on after the last book this one reached, starting over from the lowest {@code book_id}
+ * once none is left above it, so books past the first 200 are repaired too.
  */
 public class RepairDocumentsCommand {
 
     static final int MOST_BOOKS_PER_PASS = 200;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RepairDocumentsCommand.class);
+    private static final int BEFORE_EVERY_BOOK = 0;
 
     private final DocumentCopies copies;
     private final NodeWorkers workers;
@@ -41,6 +43,7 @@ public class RepairDocumentsCommand {
     private final int documentReplicas;
     private final Clock clock;
     private final Duration budget;
+    private int lastBook = BEFORE_EVERY_BOOK;
 
     public RepairDocumentsCommand(DocumentCopies copies, NodeWorkers workers, DocumentReplicator replicator,
                                   PlacementOrder placement, int documentReplicas, Clock clock, Duration budget) {
@@ -62,10 +65,22 @@ public class RepairDocumentsCommand {
         Map<String, List<WorkerAddress>> aliveByNode = workers.aliveWorkers().stream()
                 .collect(Collectors.groupingBy(WorkerAddress::node));
         Set<WorkerAddress> silentHolders = new HashSet<>();
-        copies.underReplicated(nodes, CopiesAsked.on(documentReplicas, nodes), MOST_BOOKS_PER_PASS)
-                .stream()
-                .takeWhile(book -> clock.instant().isBefore(deadline))
-                .forEach(book -> repair(book, nodes, aliveByNode, silentHolders));
+        for (UnderReplicatedBook book : nextPage(nodes, CopiesAsked.on(documentReplicas, nodes))) {
+            if (!clock.instant().isBefore(deadline)) {
+                return;
+            }
+            lastBook = book.bookId();
+            repair(book, nodes, aliveByNode, silentHolders);
+        }
+    }
+
+    private List<UnderReplicatedBook> nextPage(List<String> nodes, int needed) {
+        List<UnderReplicatedBook> page = copies.underReplicated(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
+        if (!page.isEmpty() || lastBook == BEFORE_EVERY_BOOK) {
+            return page;
+        }
+        lastBook = BEFORE_EVERY_BOOK;
+        return copies.underReplicated(nodes, needed, MOST_BOOKS_PER_PASS, lastBook);
     }
 
     private void repair(UnderReplicatedBook book, List<String> nodes, Map<String, List<WorkerAddress>> aliveByNode,
@@ -79,7 +94,7 @@ public class RepairDocumentsCommand {
                 .filter(node -> !book.locations().contains(node))
                 .toList();
         for (String target : targets) {
-            ReplicationOutcome outcome = copyFromAHolder(holders, book.bookId(), target, silentHolders);
+            ReplicationOutcome outcome = copyFromAHolder(holders, book, target, silentHolders);
             if (outcome == ReplicationOutcome.COPIED) {
                 record(book, target);
                 return;
@@ -90,10 +105,10 @@ public class RepairDocumentsCommand {
         }
     }
 
-    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, int bookId, String target,
+    private ReplicationOutcome copyFromAHolder(List<WorkerAddress> holders, UnderReplicatedBook book, String target,
                                                Set<WorkerAddress> silentHolders) {
         for (WorkerAddress holder : holders) {
-            ReplicationOutcome outcome = replicator.replicate(holder, bookId, target);
+            ReplicationOutcome outcome = replicator.replicate(holder, book.bookId(), target, book.sha256());
             if (outcome == ReplicationOutcome.COPIED || outcome == ReplicationOutcome.TARGET_WITHOUT_WORKER) {
                 return outcome;
             }

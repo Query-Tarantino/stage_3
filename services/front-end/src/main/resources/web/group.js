@@ -17,6 +17,7 @@ const ROLE_LABELS = {crawler: "Explorador", indexer: "Archivista", query: "Bibli
 const LOG_LINES = 14;
 const SEAT_STATES = {
     PREPARING: "Preparando el puesto: imágenes, corpus y procesos…",
+    STOPPED: "Puesto guardado · servicios detenidos",
     RUNNING: "En marcha",
     FAILED: "No se pudo arrancar el puesto. Revisa el registro y pulsa Reintentar."
 };

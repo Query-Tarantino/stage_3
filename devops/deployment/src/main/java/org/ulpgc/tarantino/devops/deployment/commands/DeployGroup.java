@@ -53,6 +53,9 @@ public final class DeployGroup {
 
     public int deploy(DeploymentChoice choice, OperationOutput output) throws InterruptedException {
         Group group = operatorsGroup();
+        if (!group.missingQuorum().isEmpty()) {
+            throw new IllegalStateException("Missing quorum seats: " + group.missingQuorum());
+        }
         List<Member> nodes = group.nodes();
         Map<String, String> configuration = source.inputs(choice, addresses(nodes)).configurationValues();
         List<String> expected = expectedWorkers(nodes, configuration);
@@ -82,9 +85,6 @@ public final class DeployGroup {
         Group group = enrollment.refresh().orElseThrow(() -> new IllegalStateException("This computer has no group"));
         if (!group.holder(Seat.OPERATOR).map(Member::machineId).filter(enrollment.machine().machineId()::equals).isPresent()) {
             throw new IllegalStateException("Only the operator machine of group " + group.name() + " deploys it");
-        }
-        if (group.nodes().size() < PlanDeployment.SERVER_COUNT) {
-            throw new IllegalStateException("Group " + group.name() + " needs n1, n2 and n3 to deploy");
         }
         return group;
     }

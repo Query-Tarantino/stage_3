@@ -6,6 +6,7 @@ import com.hazelcast.spi.exception.TargetDisconnectedException;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.grid.GridBookMetadata;
 import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.common.grid.PostingKey;
 import org.ulpgc.tarantino.common.grid.PostingSegment;
 import org.ulpgc.tarantino.common.hazelcast.TwoMembers;
@@ -261,6 +262,21 @@ class GridAdaptersTest {
             assertEquals(2, health.activeListenerCount());
             metadataReader.close();
             health.close();
+        }
+    }
+
+    @Test
+    void aLossTheMemberRecordedIsStillSeenWhenTheRoleStartsAgain() throws IOException {
+        try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
+            HazelcastGridHealth firstStart = new HazelcastGridHealth(members::first);
+            GridPartitionLosses.of(members.first()).record(1);
+            firstStart.close();
+
+            HazelcastGridHealth secondStart = new HazelcastGridHealth(members::first);
+
+            assertTrue(secondStart.partitionLost(1));
+            assertFalse(secondStart.partitionLost(2));
+            secondStart.close();
         }
     }
 

@@ -33,7 +33,7 @@ public final class DatalakePaths {
         return target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + TEMPORARY_SUFFIX);
     }
 
-    /** Whether the file is one of those temporaries, the only files {@code control} may delete (SPEC §4.6). */
+    /** Whether the file is one of those temporaries, the only files a worker may delete, and only from its own node (SPEC §4.6). */
     public static boolean isTemporary(Path file) {
         return file.getFileName().toString().endsWith(TEMPORARY_SUFFIX);
     }

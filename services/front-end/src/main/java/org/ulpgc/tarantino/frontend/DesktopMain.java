@@ -4,6 +4,7 @@ import io.javalin.Javalin;
 import org.ulpgc.tarantino.devops.core.adapters.DesktopHome;
 import org.ulpgc.tarantino.devops.core.commands.JobRunner;
 import org.ulpgc.tarantino.frontend.adapters.BrowserOpener;
+import org.ulpgc.tarantino.frontend.adapters.PeerListener;
 import org.ulpgc.tarantino.frontend.adapters.SeatKeeper;
 import org.ulpgc.tarantino.frontend.adapters.cli.CommandLine;
 import org.ulpgc.tarantino.frontend.adapters.jobs.AdminJobService;
@@ -41,6 +42,7 @@ public final class DesktopMain {
 
     private static final String NO_BROWSER = "--no-browser";
     private static final Duration COMMAND_LINE_POLL = Duration.ofMillis(500);
+    private static final Duration PEER_LISTENER_RETRY = Duration.ofSeconds(2);
     private static final int OK = 200;
     private static final String RETRY_EVERY_METHOD = "jdk.httpclient.enableAllMethodRetry";
     private static final String NO_RETRY_ON_CONNECT = "jdk.httpclient.disableRetryConnect";
@@ -55,7 +57,7 @@ public final class DesktopMain {
         List<String> arguments = List.of(args);
         URI page = URI.create("http://127.0.0.1:" + factory.settings().desktopPort() + "/");
         if (!arguments.isEmpty() && !arguments.equals(List.of(NO_BROWSER))) {
-            JobService jobs = alreadyRunning(page) ? new AdminJobService(page) : new LocalJobService(factory.jobRunner(), factory.jobStore());
+            JobService jobs = alreadyRunning(page) ? new AdminJobService(page) : new LocalJobService(factory.jobRunner(), factory.jobStore(), factory::localGroup);
             System.exit(new CommandLine(factory.catalog(), jobs, System.out, COMMAND_LINE_POLL).run(arguments));
         }
         boolean browse = !arguments.contains(NO_BROWSER);
@@ -90,13 +92,14 @@ public final class DesktopMain {
     static Javalin start(DesktopFactory factory) {
         JobRunner jobs = factory.jobRunner();
         jobs.closeInterruptedJobs();
-        PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
+        new PeerListener(() -> PeerServer.start(factory.settings().peerPort(), List.of(new PeerApi(factory.registry(), factory.clock())::register,
                 new PeerJobsApi(factory.enrollment(), factory.nodeOperations(), jobs, factory.jobStore())::register,
-                new PeerBenchmarksApi(factory.enrollment(), factory.catalog(), jobs, factory.jobStore(), new RunFiles(factory.distribution()))::register));
+                new PeerBenchmarksApi(factory.enrollment(), factory.catalog(), jobs, factory.jobStore(), new RunFiles(factory.distribution()))::register))
+                .isPresent(), PEER_LISTENER_RETRY).start();
         startDiscovery(factory);
         new SeatKeeper(factory.enrollment(), jobs, factory.roles()).start();
         return WebServer.start(factory.settings().desktopPort(), List.of(
-                new AdminApi(factory.catalog(), jobs, factory.jobStore())::register,
+                new AdminApi(factory.catalog(), jobs, factory.jobStore(), factory::localGroup)::register,
                 new PrerequisitesApi(factory.prerequisites(), factory.peerPort())::register,
                 new GroupApi(factory.enrollment(), factory.directory(), jobs, factory.jobStore())::register,
                 new RolesApi(factory.roles())::register,

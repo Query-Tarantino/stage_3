@@ -30,7 +30,7 @@ public final class PeerMessages {
         return STATE.replace("{" + MACHINE_ID + "}", machineId);
     }
 
-    public record JoinRequest(String groupId, String machineId, String machineKey, String hostname, String address) {
+    public record JoinRequest(String groupId, String machineId, String machineKey, String hostname, String address, int peerPort) {
     }
 
     /** A seat to claim, or null to give this computer's back. */
@@ -40,6 +40,6 @@ public final class PeerMessages {
     public record SeatRequest(String groupId, Seat seat) {
     }
 
-    public record StateRequest(String groupId, SeatState seatState, List<String> roles, String address) {
+    public record StateRequest(String groupId, SeatState seatState, List<String> roles, String address, int peerPort) {
     }
 }

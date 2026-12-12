@@ -37,6 +37,11 @@ public class LocalPostingsReader implements PostingsReader {
     }
 
     @Override
+    public LocalPostingsReader pinned(LocalIndexCopy loaded) {
+        return new LocalPostingsReader(() -> Optional.of(loaded), identity, taskLog);
+    }
+
+    @Override
     public List<TermPostings> postings(int generation, Collection<String> terms, Collection<String> batchIds) {
         return fetch(generation, terms, batchIds, SearchContext.untraced("-")).postings();
     }
