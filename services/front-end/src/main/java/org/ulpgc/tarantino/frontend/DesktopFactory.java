@@ -115,6 +115,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /** Wires the desktop service by its constructors (SPEC §3 and §14.2). */
 public final class DesktopFactory {
@@ -137,7 +138,7 @@ public final class DesktopFactory {
     private final CheckPrerequisites prerequisites;
     private final OperationCatalog catalog;
     private final Set<OperationName> nodeOperationNames;
-    private final PeerPortProbe peerPort;
+    private final BooleanSupplier peerPort;
     private final Clock clock = Clock.systemUTC();
     private final HostedGroupRegistry registry;
     private final Enrollment enrollment;
@@ -299,7 +300,7 @@ public final class DesktopFactory {
         return enrollment.membership().map(membership -> Announcement.of(membership.registry(), membership.copy()));
     }
 
-    public PeerPortProbe peerPort() {
+    public BooleanSupplier peerPort() {
         return peerPort;
     }
 
