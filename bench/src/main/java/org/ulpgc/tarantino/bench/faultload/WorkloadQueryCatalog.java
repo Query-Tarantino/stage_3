@@ -143,9 +143,4 @@ public final class WorkloadQueryCatalog {
     public WorkloadSelector toSelector(ProbeCatalog probeCatalog) {
         return WorkloadSelector.queriesAndProbes(paths, probeCatalog);
     }
-
-    /** Builds a normal-queries-only {@link WorkloadSelector} from this catalog. */
-    public WorkloadSelector toQueriesOnlySelector() {
-        return WorkloadSelector.queriesOnly(paths);
-    }
 }

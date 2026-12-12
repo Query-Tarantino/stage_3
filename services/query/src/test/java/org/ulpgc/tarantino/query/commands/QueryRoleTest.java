@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,7 +63,7 @@ class QueryRoleTest {
         AtomicInteger subscriptions = new AtomicInteger();
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.LOCAL, Duration.ofMillis(40), Duration.ofSeconds(10),
-                refresher, search, NO_METADATA, listener -> subscriptions.incrementAndGet());
+                refresher, search, NO_METADATA, listener -> subscriptions.incrementAndGet(), UnaryOperator.identity());
 
         assertEquals(RoleState.STOPPED, role.state());
         ReadinessStatus beforeStart = role.readiness();
@@ -102,7 +103,7 @@ class QueryRoleTest {
         QueryRole role = new QueryRole(WORKER, IndexDesign.LOCAL, Duration.ofMillis(40), Duration.ofSeconds(10),
                 refresher, search, NO_METADATA, listener -> {
                     if (attempts.incrementAndGet() == 1) throw new IllegalStateException("temporary broker failure");
-                });
+                }, UnaryOperator.identity());
 
         assertThrows(IllegalStateException.class, role::start);
         assertEquals(RoleState.STOPPED, role.state());
@@ -127,7 +128,7 @@ class QueryRoleTest {
         AtomicReference<Consumer<BatchPublished>> topicListener = new AtomicReference<>();
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.LOCAL, Duration.ofHours(1), Duration.ofSeconds(10),
-                refresher, search, NO_METADATA, topicListener::set);
+                refresher, search, NO_METADATA, topicListener::set, UnaryOperator.identity());
 
         role.start();
         await(() -> role.state() == RoleState.ACTIVE);
@@ -176,7 +177,7 @@ class QueryRoleTest {
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), metadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.GRID, Duration.ofHours(1), Duration.ofSeconds(10),
-                refresher, search, metadata, listener -> { });
+                refresher, search, metadata, listener -> { }, UnaryOperator.identity());
 
         role.start();
         await(() -> role.state() == RoleState.ACTIVE);
@@ -249,7 +250,7 @@ class QueryRoleTest {
         AtomicReference<Consumer<BatchPublished>> topicListener = new AtomicReference<>();
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.LOCAL, Duration.ofHours(1), Duration.ofSeconds(10),
-                refresher, search, NO_METADATA, topicListener::set);
+                refresher, search, NO_METADATA, topicListener::set, UnaryOperator.identity());
 
         role.start();
         await(() -> role.state() == RoleState.ACTIVE);
@@ -295,7 +296,7 @@ class QueryRoleTest {
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), closableMetadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.GRID, Duration.ofHours(1), Duration.ofSeconds(10),
-                refresher, search, closableMetadata, listener -> { });
+                refresher, search, closableMetadata, listener -> { }, UnaryOperator.identity());
 
         role.start();
         await(() -> role.state() == RoleState.ACTIVE);

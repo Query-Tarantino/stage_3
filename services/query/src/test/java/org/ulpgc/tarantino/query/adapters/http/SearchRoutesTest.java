@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -398,7 +399,7 @@ class SearchRoutesTest {
                 snapshots,
                 search,
                 FAKE_METADATA,
-                listener -> { });
+                listener -> { }, UnaryOperator.identity());
         TarantinoConfig config = TarantinoConfig.from(Map.of(
                 "TARANTINO_PORT", String.valueOf(freePort()),
                 "TARANTINO_CORS_ORIGIN", "*"), TarantinoService.QUERY);
