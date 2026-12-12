@@ -1,0 +1,2 @@
+step	exit_code	runs
+scripts/bench/index-freshness.sh grid	0	20261211-151804-index-freshness-grid-4be0547

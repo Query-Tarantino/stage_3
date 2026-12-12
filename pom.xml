@@ -15,8 +15,11 @@
         <module>services/indexer</module>
         <module>services/query</module>
         <module>services/control</module>
+        <module>worker</module>
         <module>bench</module>
         <module>checks</module>
+        <module>devops</module>
+        <module>services/front-end</module>
     </modules>
 
     <properties>
@@ -25,7 +28,6 @@
 
         <mongodb-driver.version>5.13.0</mongodb-driver.version>
         <hazelcast.version>5.7.0</hazelcast.version>
-        <activemq.version>6.1.8</activemq.version>
         <javalin.version>6.7.0</javalin.version>
         <jackson.version>2.22.3</jackson.version>
         <junit.version>5.11.4</junit.version>
@@ -46,6 +48,36 @@
             </dependency>
             <dependency>
                 <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-builds</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-delivery</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-deployment</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-monitor</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
+                <artifactId>devops-integration-test</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ulpgc.tarantino</groupId>
                 <artifactId>common</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
@@ -59,16 +91,6 @@
                 <groupId>com.hazelcast</groupId>
                 <artifactId>hazelcast</artifactId>
                 <version>${hazelcast.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.activemq</groupId>
-                <artifactId>activemq-client</artifactId>
-                <version>${activemq.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.activemq</groupId>
-                <artifactId>activemq-broker</artifactId>
-                <version>${activemq.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.javalin</groupId>

@@ -42,6 +42,14 @@ class ControlFactoryTest {
         assertEquals(List.of(84, 1342), ControlFactory.candidates(config(Map.of("TARANTINO_CANDIDATES", "mirror"))));
     }
 
+    @Test
+    void seedsNothingWithNone() throws IOException {
+        write("workload/sample_ids.txt", "1342\n84\n");
+        write("mirror/11/pg11.txt", "text");
+
+        assertEquals(List.of(),ControlFactory.candidates(config(Map.of("TARANTINO_CANDIDATES", ControlFactory.NO_CANDIDATES))));
+    }
+
     private TarantinoConfig config(Map<String, String> variables) {
         Map<String, String> environment = new HashMap<>(variables);
         environment.put("TARANTINO_WORKLOAD", root.resolve("workload").toString());

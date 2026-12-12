@@ -2,7 +2,7 @@ package org.ulpgc.tarantino.control.ports;
 
 import java.util.OptionalInt;
 
-/** The running rebuild, “Switch generation” and “Finish the rebuild” (SPEC §5.1 and §5.4). */
+/** The running rebuild, “Open a rebuild”, “Switch generation” and “Finish the rebuild” (SPEC §5.1 and §5.4). */
 public interface Rebuilds {
 
     /** The {@code target_generation} of the {@code RUNNING} rebuild, or empty when none runs. */
@@ -10,6 +10,12 @@ public interface Rebuilds {
 
     /** {@code current.generation}, the one {@code query} serves. */
     int currentGeneration();
+
+    /** Whether {@code current.degraded_at} is set: a member of design {@code grid} lost part of its index (SPEC §11.3). */
+    boolean currentDegraded();
+
+    /** “Open a rebuild” (SPEC §5.1): the target of the rebuild left {@code RUNNING}, opened now or already running. */
+    int open();
 
     /**
      * The condition of step 4 of SPEC §5.4: no book below the target except {@code FAILED} ones, and none of the target

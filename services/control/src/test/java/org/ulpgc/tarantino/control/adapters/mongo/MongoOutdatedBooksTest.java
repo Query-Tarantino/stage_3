@@ -8,6 +8,7 @@ import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
@@ -69,7 +70,7 @@ class MongoOutdatedBooksTest {
 
     @Test
     void writesIntoTheTargetOfARunningRebuild() {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         assertEquals(1, books().writeGeneration());
 
         indexState().updateOne(Filters.eq(MongoFields.ID, MongoCollections.REBUILD), set(new Document(MongoFields.TARGET_GENERATION, 2)

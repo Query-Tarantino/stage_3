@@ -1,0 +1,5 @@
+step	exit_code	runs
+scripts/bench/index-freshness.sh grid	130	20261211-142330-index-freshness-grid-4be0547
+scripts/bench/routing-trace.sh grid	0	20261211-142501-routing-trace-grid-4be0547
+scripts/bench/role-rotation.sh grid	0	20261211-142905-role-rotation-grid-4be0547
+scripts/bench/course-client.sh grid /users/entrar/load-test.jar	1	20261211-143321-course-client-grid-4be0547

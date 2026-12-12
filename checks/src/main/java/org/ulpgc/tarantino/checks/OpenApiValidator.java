@@ -113,8 +113,12 @@ public class OpenApiValidator {
                     String headerName = headerEntry.getKey();
                     JsonNode headerDef = resolveRef(headerEntry.getValue());
                     List<String> values = findHeader(headers, headerName);
+                    boolean required = !headerDef.has("required") || headerDef.get("required").asBoolean();
                     if (values == null || values.isEmpty()) {
-                        throw new AssertionError("Missing required header " + headerName + " on " + method + " " + template);
+                        if (required) {
+                            throw new AssertionError("Missing required header " + headerName + " on " + method + " " + template);
+                        }
+                        return;
                     }
                     if (headerDef.has("schema")) {
                         JsonNode schemaNode = resolveRef(headerDef.get("schema"));

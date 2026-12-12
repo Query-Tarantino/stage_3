@@ -5,6 +5,7 @@ import com.hazelcast.client.config.ClientConfig;
 import com.hazelcast.client.config.ClientConnectionStrategyConfig;
 import com.hazelcast.client.config.ClientConnectionStrategyConfig.ReconnectMode;
 import com.hazelcast.config.ListenerConfig;
+import org.ulpgc.tarantino.common.grid.GridSerialization;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -37,12 +38,13 @@ public final class HazelcastClients {
     }
 
     static ClientConfig config(List<String> members, String cluster) {
-        ClientConfig config = new ClientConfig().setClusterName(cluster).setProperty("hazelcast.logging.type", "slf4j");
+        ClientConfig config = new ClientConfig().setClusterName(cluster).setProperty(HazelcastContracts.LOGGING_TYPE, HazelcastContracts.SLF4J);
         config.getNetworkConfig().setAddresses(new ArrayList<>(members));
         ClientConnectionStrategyConfig connection = config.getConnectionStrategyConfig()
                 .setAsyncStart(true)
                 .setReconnectMode(ReconnectMode.ASYNC);
         connection.getConnectionRetryConfig().setClusterConnectTimeoutMillis(RETRY_FOR_TEN_YEARS);
+        GridSerialization.register(config.getSerializationConfig());
         return config;
     }
 }

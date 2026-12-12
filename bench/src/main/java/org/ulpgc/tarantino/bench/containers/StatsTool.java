@@ -15,6 +15,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 /**
  * Records {@code stats.csv} on the host, where {@code docker} is, from {@code docker stats} streaming one sample per
@@ -40,6 +42,23 @@ public final class StatsTool {
     }
 
     public static int run(List<String> args) {
+        return run(args, dockerStats -> Runtime.getRuntime().addShutdownHook(new Thread(dockerStats::destroy)));
+    }
+
+    /** The same in a JVM that keeps running, the desktop service's: it records until {@code stop} is counted down. */
+    public static int runUntil(List<String> args, CountDownLatch stop) {
+        return run(args, dockerStats -> Thread.ofVirtual().start(() -> {
+            try {
+                stop.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                dockerStats.destroy();
+            }
+        }));
+    }
+
+    private static int run(List<String> args, Consumer<Process> endWhenAsked) {
         if (args.size() != 1) {
             LOGGER.error(USAGE);
             return WRONG_USAGE;
@@ -48,7 +67,7 @@ public final class StatsTool {
         Path csv = runDirectory.resolve(FILE_NAME);
         Clock clock = Clock.systemUTC();
         Process dockerStats = start();
-        Runtime.getRuntime().addShutdownHook(new Thread(dockerStats::destroy));
+        endWhenAsked.accept(dockerStats);
         try (HostRecorder host = HostRecorder.start(runDirectory.resolve(HostStats.FILE_NAME), HOST_PERIOD, () -> hostNow(clock));
              BufferedReader samples = new BufferedReader(new InputStreamReader(dockerStats.getInputStream(), StandardCharsets.UTF_8))) {
             LOGGER.info("Recorded {} container samples in {}", new StatsRecorder(clock).record(samples, csv), csv);

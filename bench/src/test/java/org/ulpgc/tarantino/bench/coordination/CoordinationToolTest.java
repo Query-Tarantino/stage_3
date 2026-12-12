@@ -43,6 +43,16 @@ class CoordinationToolTest {
     }
 
     @Test
+    void keepsTheTrialOfEachBookInADesignComparisonRun() throws IOException {
+        writeServiceLogsOfBook84(runDirectory.resolve("logs").resolve("design-local-config-W4-rep-1"));
+
+        assertEquals(CoordinationTool.DONE, CoordinationTool.run(List.of(runDirectory.toString())));
+
+        assertEquals(List.of(CoordinationTool.TRIAL_HEADER, "design-local-config-W4-rep-1,84,249,1500,149,1500,3400"),
+                Files.readAllLines(runDirectory.resolve(CoordinationTool.FILE_NAME)));
+    }
+
+    @Test
     void summarisesEveryColumnPerConfigurationOverItsRepetitions() throws IOException {
         writeServiceLogsOfBook84(runDirectory.resolve("logs").resolve("replicas-1-rep-1"));
         writeServiceLogsOfBook84(runDirectory.resolve("logs").resolve("replicas-1-rep-2"));

@@ -1,0 +1,900 @@
+=== scripts/bench/index-freshness.sh grid
+n2: 2800 books match corpus.sha256
+n4: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-142330-index-freshness-grid-4be0547 in benchmarks/runs/20261211-142330-index-freshness-grid-4be0547/manifest.json
+H1: index_freshness has a p50 of 20 to 60 ms and a p95 under 150 ms: the entries are in the grid before the batch is published, so an instance only reads the batch document and the book's metadata entry, and load_ms is 0. Stage 2's query, which also read only batch ids on a refresh, showed a batch 37 ms after its publication at p50 and 54 ms at p95, on one host, plus here the 10 ms of the polling
+H2: index_freshness_all has a p95 under 200 ms
+H3: freshness_failures is 0; a lost BatchPublished would add at most TARANTINO_SNAPSHOT_SECONDS, 2 s, to that book
+Deploy: design grid at W4 with TARANTINO_CANDIDATES=tranche1_ids.txt, and wait for tranche 1 to be published
+Books: the first 30 of workload/tranche2_ids.txt whose term in workload/expected/book-terms.json is in at most 100 books, one at a time
+Each book: the eligible backends from GET /ready/query; POST /ingest through the gateway of n1; GET /index/status/{book_id} every 10 ms until PUBLISHED; GET /search?q=<term>&limit=100 at each eligible backend every 10 ms until the book is in the answer, or not_visible after 60 s
+Corpus: cluster/sync-mirror.sh --check found every node's mirror matching workload/corpus.sha256 before the deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2000
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n4-w1: visible
+=== scripts/bench/routing-trace.sh grid
+n4: 2800 books match corpus.sha256
+n2: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-142501-routing-trace-grid-4be0547 in benchmarks/runs/20261211-142501-routing-trace-grid-4be0547/manifest.json
+H1: join_ready_seconds in local includes loading the whole index before /ready/query returns 200; in grid it stays below 5 s because the postings stay in the Hazelcast members
+H2: leave_propagation is bounded by TARANTINO_CHECK_SECONDS (2 s) plus the check's 1 s timeout plus one consul-template render; requests_failed_while_leaving stays near 0 because the gateway retries on another instance
+H3: recover_propagation matches join_propagation
+H4: the role move takes n2-w1 out of query_ready without stopping its process, and back in once it has the role query again
+H5: in design grid, the join of n4-w1 and the leave of n3-w1 start partition migrations, whose migration_seconds and migration_latency_p95 against the 30 s before are recorded
+Deploy at 2026-12-11T14:26:03Z: design grid at W3
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W3 is deployed: n1-w1 n2-w1 n3-w1 
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Load at 2026-12-11T14:28:02Z: the open-loop load to http://10.22.146.66:8080 and bench health
+[main] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Started open-loop fault-load against http://10.22.146.66:8080 at 50.0 req/s into benchmarks/runs/20261211-142501-routing-trace-grid-4be0547/load/fault-load.csv
+Case join of n4-w1, repetition 1, at 2026-12-11T14:28:07Z
+start worker on n4 at 2026-12-11T14:28:08.404Z
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+Case leave of n3-w1, repetition 1, at 2026-12-11T14:28:17Z
+kill worker on n3 at 2026-12-11T14:28:18.538Z
+ Container tarantino-worker-1 Killing 
+ Container tarantino-worker-1 Killed 
+[main] INFO org.ulpgc.tarantino.bench.trial.ReadyWait - Not ready yet: [n3-w1] are not ready on g1-b12-4c4e1e9b
+[main] INFO org.ulpgc.tarantino.bench.trial.ReadyWait - Not ready yet: [n3-w1] are not ready on g1-b12-4c4e1e9b
+Case recover of n3-w1, repetition 1, at 2026-12-11T14:28:35Z
+start worker on n3 at 2026-12-11T14:28:36.136Z
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+Case role_move of n2-w1, repetition 1, at 2026-12-11T14:28:45Z
+Case leave of n4-w1, repetition 1, at 2026-12-11T14:28:58Z
+kill worker on n4 at 2026-12-11T14:28:58.960Z
+ Container tarantino-worker-1 Killing 
+ Container tarantino-worker-1 Killed 
+Cases done at 2026-12-11T14:29:01Z: the load stops
+[fault-load-shutdown] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Fault-load stopped cleanly: scheduled=2896, completed=2895, http_errors=0, timeouts=0, connection_errors=0, saturated=0, cancelled=1, incorrect_probes=0
+End at 2026-12-11T14:29:01Z: the logs are collected, the run closed, and bench trace puts it on one timeline
+[main] WARN org.ulpgc.tarantino.bench.manifest.Lab - Worker n4-w1 did not tell its time, so its node's clock is read from another worker or left out: java.net.ConnectException
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-142501-routing-trace-grid-4be0547 in benchmarks/runs/20261211-142501-routing-trace-grid-4be0547/manifest.json
+[main] INFO org.ulpgc.tarantino.bench.trace.TraceTool - Traced 5 cases of benchmarks/runs/20261211-142501-routing-trace-grid-4be0547: 42 events and 10 migrations
+=== scripts/bench/role-rotation.sh grid
+[main] WARN org.ulpgc.tarantino.bench.manifest.Lab - Worker n4-w1 did not tell its time, so its node's clock is read from another worker or left out: java.net.ConnectException
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-142905-role-rotation-grid-4be0547 in benchmarks/runs/20261211-142905-role-rotation-grid-4be0547/manifest.json
+Opened run 20261211-142905-role-rotation-grid-4be0547
+H1: matrix.csv has no empty cell: each of the 4 workers has an ingestion, an indexing and a search, 12 cells, each with its evidence_id, its instant and the log file and line where it is
+H2: after each PUT /control/workers/{worker_id}/roles, the worker reports the new list in roles_active within 4 s, two beats of TARANTINO_WORKER_HEARTBEAT_SECONDS, without a restart: its started_at in GET /control/workers is the same in all four rounds
+H3: in each round all the work of a task is its assignee's: one worker downloads the 100 books, one publishes every one of their batches and one answers the 100 searches, and the other three count 0 for that task
+H4: each round publishes its 100 books in under 30 s, as in local
+H5: in every round the task lines of the traced searches name all four workers, the one with no role included: every worker is a Hazelcast data member whatever its roles (SPEC 13.3), so it owns about a quarter of the terms and runs their TermPostingsTask
+Deploy at 2026-12-11T14:30:07.356Z: design grid at W4 with TARANTINO_CANDIDATES=none
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Assigned {n1-w1=[], n2-w1=[], n3-w1=[], n4-w1=[]}
+Round 0: n1-w1 gets [crawler]
+Round 0: n2-w1 gets [indexer]
+Round 0: n3-w1 gets [query]
+Round 0: n4-w1 gets []
+Round 0: once every worker reports it in roles_active, POST /ingest/{book_id} for books 1 to 100 of workload/tranche1_ids.txt, wait until they are PUBLISHED, then 100 searches of workload/queries.txt with X-Tarantino-Trace: 1 through the gateway of n1
+Round 0 starts at 2026-12-11T14:31:11.810Z
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Assigned {n1-w1=[crawler], n2-w1=[indexer], n3-w1=[query], n4-w1=[]}
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 0: ingested books 1 to 104
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 0: 100 of 100 traced searches answered 200
+Round 1: n1-w1 gets [indexer]
+Round 1: n2-w1 gets [query]
+Round 1: n3-w1 gets []
+Round 1: n4-w1 gets [crawler]
+Round 1: once every worker reports it in roles_active, POST /ingest/{book_id} for books 101 to 200 of workload/tranche1_ids.txt, wait until they are PUBLISHED, then 100 searches of workload/queries.txt with X-Tarantino-Trace: 1 through the gateway of n1
+Round 1 starts at 2026-12-11T14:31:26.913Z
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Assigned {n1-w1=[indexer], n2-w1=[query], n3-w1=[], n4-w1=[crawler]}
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 1: ingested books 105 to 226
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 1: 100 of 100 traced searches answered 200
+Round 2: n1-w1 gets [query]
+Round 2: n2-w1 gets []
+Round 2: n3-w1 gets [crawler]
+Round 2: n4-w1 gets [indexer]
+Round 2: once every worker reports it in roles_active, POST /ingest/{book_id} for books 201 to 300 of workload/tranche1_ids.txt, wait until they are PUBLISHED, then 100 searches of workload/queries.txt with X-Tarantino-Trace: 1 through the gateway of n1
+Round 2 starts at 2026-12-11T14:31:41.502Z
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Assigned {n1-w1=[query], n2-w1=[], n3-w1=[crawler], n4-w1=[indexer]}
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 2: ingested books 227 to 328
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 2: 100 of 100 traced searches answered 200
+Round 3: n1-w1 gets []
+Round 3: n2-w1 gets [crawler]
+Round 3: n3-w1 gets [indexer]
+Round 3: n4-w1 gets [query]
+Round 3: once every worker reports it in roles_active, POST /ingest/{book_id} for books 301 to 400 of workload/tranche1_ids.txt, wait until they are PUBLISHED, then 100 searches of workload/queries.txt with X-Tarantino-Trace: 1 through the gateway of n1
+Round 3 starts at 2026-12-11T14:31:56.018Z
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Assigned {n1-w1=[], n2-w1=[crawler], n3-w1=[indexer], n4-w1=[query]}
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 3: ingested books 329 to 428
+[main] INFO org.ulpgc.tarantino.bench.roles.RoleRotationTool - Round 3: 100 of 100 traced searches answered 200
+Collect at 2026-12-11T14:32:10.459Z
+[main] INFO org.ulpgc.tarantino.bench.matrix.MatrixTool - Every worker performed every task; 12 rows in benchmarks/runs/20261211-142905-role-rotation-grid-4be0547/matrix.csv
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-142905-role-rotation-grid-4be0547 in benchmarks/runs/20261211-142905-role-rotation-grid-4be0547/manifest.json
+=== scripts/bench/course-client.sh grid /users/entrar/load-test.jar
+n4: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+n2: 2800 books match corpus.sha256
+ Container tarantino-control-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.66:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+grid W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-143321-course-client-grid-4be0547 in benchmarks/runs/20261211-143321-course-client-grid-4be0547/manifest.json
+Opened run 20261211-143321-course-client-grid-4be0547
+Expected behaviour (grid, W4):
+  H1: the course load client runs its full ramp against the public gateway of n1 without modification except the address
+  H2: every /documents/{words} request logged by the gateways answers identically to GET /search (checks documents exits 0 and writes documents.json)
+  H3: client stdout is saved to course-client.log with one status line per minute; the run records the JAR SHA-256 and exact command
+course_client_jar=/users/entrar/load-test.jar
+course_client_jar_sha256=fed53e274468d61e478b21d6e3b56532ea9b7134b85b3fdabdb4f5ab0395155d
+course_client_command=java -jar load-test.jar http://10.22.146.66:8080
+Corpus: cluster/sync-mirror.sh --check matched workload/corpus.sha256 before deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+2026-12-11T14:35:29.360623591Z | Requests: 571 | AVG response time: 5.024518388791594 ms | Exceptions: 0 | Threads: 1 | Sleep time: 100 ms
+2026-12-11T14:36:29.361038684Z | Requests: 1154 | AVG response time: 3.835355285961872 ms | Exceptions: 0 | Threads: 2 | Sleep time: 100 ms
+2026-12-11T14:37:29.361686451Z | Requests: 1736 | AVG response time: 3.4965437788018434 ms | Exceptions: 0 | Threads: 3 | Sleep time: 100 ms
+2026-12-11T14:38:29.361315959Z | Requests: 2323 | AVG response time: 3.2703400774860096 ms | Exceptions: 0 | Threads: 4 | Sleep time: 100 ms
+2026-12-11T14:39:29.362024393Z | Requests: 2900 | AVG response time: 3.245862068965517 ms | Exceptions: 0 | Threads: 5 | Sleep time: 100 ms
+2026-12-11T14:40:29.361829132Z | Requests: 3485 | AVG response time: 3.1113342898134864 ms | Exceptions: 0 | Threads: 6 | Sleep time: 100 ms
+2026-12-11T14:41:29.361508811Z | Requests: 4073 | AVG response time: 3.003928308372207 ms | Exceptions: 0 | Threads: 7 | Sleep time: 100 ms
+2026-12-11T14:42:29.362193681Z | Requests: 4661 | AVG response time: 2.9034541943788885 ms | Exceptions: 0 | Threads: 8 | Sleep time: 100 ms
+2026-12-11T14:43:29.362707804Z | Requests: 9067 | AVG response time: 2.760008823205029 ms | Exceptions: 0 | Threads: 8 | Sleep time: 50 ms
+2026-12-11T14:44:29.362229030Z | Requests: 17251 | AVG response time: 2.6759028462118137 ms | Exceptions: 0 | Threads: 8 | Sleep time: 25 ms
+2026-12-11T14:45:29.362999878Z | Requests: 32522 | AVG response time: 2.620995018756534 ms | Exceptions: 0 | Threads: 8 | Sleep time: 12 ms
+2026-12-11T14:46:29.362253385Z | Requests: 55403 | AVG response time: 2.537281374654802 ms | Exceptions: 0 | Threads: 8 | Sleep time: 6 ms
+2026-12-11T14:47:29.363155458Z | Requests: 88752 | AVG response time: 2.3078578510906795 ms | Exceptions: 0 | Threads: 8 | Sleep time: 3 ms
+2026-12-11T14:48:29.363728365Z | Requests: 165751 | AVG response time: 1.8075788381367233 ms | Exceptions: 0 | Threads: 8 | Sleep time: 1 ms
+course-client: the client never ends, so it was stopped at 900 s, after its ramp
+[main] ERROR org.ulpgc.tarantino.checks.Main - Documents check failed (FUNCTIONAL_MISMATCH): No /documents/ paths found in gateway logs under benchmarks/runs/20261211-143321-course-client-grid-4be0547/gateway
+course-client: checks documents reported mismatches or failed
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-143321-course-client-grid-4be0547 in benchmarks/runs/20261211-143321-course-client-grid-4be0547/manifest.json
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-142131-campaign-4be0547 in benchmarks/runs/20261211-142131-campaign-4be0547/manifest.json
+Campaign 20261211-142131-campaign-4be0547: 4 steps, 2 failed; see benchmarks/runs/20261211-142131-campaign-4be0547/runs.txt

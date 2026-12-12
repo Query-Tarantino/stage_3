@@ -1,25 +1,25 @@
 package org.ulpgc.tarantino.bench;
 
-import io.javalin.Javalin;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.ulpgc.tarantino.bench.load.LoadRecord;
+import org.ulpgc.tarantino.bench.load.LoadRecord.LoadSummary;
 import org.ulpgc.tarantino.bench.load.SearchLoadGenerator;
 import org.ulpgc.tarantino.bench.run.RunContext;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,77 +28,82 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SearchLoadGeneratorTest {
 
-    private static Javalin app;
+    private static HttpServer server;
     private static int port;
 
     @BeforeAll
-    static void startServer() throws Exception {
-        app = Javalin.create().start(0);
-        port = app.port();
-        app.get("/search", ctx -> ctx.result("{\"total\": 1}"));
-        HttpClient.newHttpClient().send(
-                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/search?q=warmup")).build(),
-                HttpResponse.BodyHandlers.discarding());
+    static void startServer() throws IOException {
+        AtomicInteger sequence = new AtomicInteger();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        port = server.getAddress().getPort();
+        server.createContext("/documents/", exchange -> {
+            byte[] body = "{\"total\":1}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.getResponseHeaders().add(LoadRecord.HEADER_REQUEST_ID, "gw-" + sequence.incrementAndGet());
+            exchange.getResponseHeaders().add(LoadRecord.HEADER_WORKER, "n1-w1");
+            exchange.getResponseHeaders().add(LoadRecord.HEADER_NODE, "n1");
+            exchange.getResponseHeaders().add(LoadRecord.HEADER_INDEX_VERSION, "g1-b1-abcdef01");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
     }
 
     @AfterAll
     static void stopServer() {
-        if (app != null) {
-            app.stop();
+        if (server != null) {
+            server.stop(0);
         }
     }
 
     @Test
-    void shouldCreateRunDirectoriesAndWriteTrialCsvGz(@TempDir Path tempDir) throws IOException, InterruptedException {
+    void shouldCreateRunDirectoriesAndWriteStage3TrialCsvGz(@TempDir Path tempDir)
+            throws IOException, InterruptedException {
         RunContext context = RunContext.of("test-bench", "abcdef1", tempDir);
         assertTrue(Files.exists(context.loadDirectory()));
         assertTrue(Files.exists(context.jmhDirectory()));
         assertTrue(Files.exists(context.explainDirectory()));
 
         List<String> queries = List.of("love", "night", "pride prejudice");
-        SearchLoadGenerator generator = new SearchLoadGenerator("http://localhost:" + port, queries, context);
-        generator.run(2, Duration.ofMillis(20), Duration.ofMillis(150), "default");
+        SearchLoadGenerator generator = new SearchLoadGenerator("http://127.0.0.1:" + port, queries, context);
+        LoadSummary summary = generator.run(
+                2, Duration.ZERO, Duration.ofMillis(120), "design-local-config-W1-rep-1-clients-2");
 
-        Path gzPath = context.loadDirectory().resolve("default.csv.gz");
+        Path gzPath = context.loadDirectory().resolve("design-local-config-W1-rep-1-clients-2.csv.gz");
+        assertEquals(gzPath, summary.outputFile());
         assertTrue(Files.exists(gzPath));
         assertFalse(Files.exists(context.loadDirectory().resolve("requests.csv")));
         List<String> lines = readGzipLines(gzPath);
         assertTrue(lines.size() > 1);
-        assertEquals("instant,path,status,latency_us", lines.getFirst());
-        assertTrue(lines.get(1).contains(",/search?q="));
+        assertEquals(LoadRecord.CSV_HEADER, lines.getFirst());
+        assertTrue(lines.get(1).contains(",/documents/"));
         assertTrue(lines.get(1).contains(",200,"));
+        assertTrue(lines.get(1).endsWith(",none"));
+        assertEquals(lines.size() - 1, summary.totalRequests());
+        assertEquals(summary.totalRequests(), summary.okRequests());
+        assertEquals(0L, summary.searchErrors());
+        assertEquals(0L, summary.searchTimeouts());
     }
 
     @Test
-    void shouldPreserveConfigurationCsvGz(@TempDir Path tempDir) throws IOException, InterruptedException {
-        RunContext context = RunContext.of("test-bench", "abcdef1", tempDir);
-        List<String> queries = List.of("love", "night");
-        SearchLoadGenerator generator = new SearchLoadGenerator("http://localhost:" + port, queries, context);
-        generator.run(2, Duration.ofMillis(20), Duration.ofMillis(150), "clients_4");
+    void shouldLoadQueriesIgnoringCommentsBlankLinesAndCategoryPrefixes(@TempDir Path tempDir) throws IOException {
+        Path queriesFile = tempDir.resolve("queries.txt");
+        Files.writeString(queriesFile, "# comment\n\nfrequent: love\nmixed: love pyromaniac\nsimple\n",
+                StandardCharsets.UTF_8);
 
-        Path configGz = context.loadDirectory().resolve("clients_4.csv.gz");
-        assertTrue(Files.exists(configGz));
-        assertFalse(Files.exists(context.loadDirectory().resolve("requests.csv")));
-        assertTrue(readGzipLines(configGz).size() > 1);
+        assertEquals(List.of("love", "love pyromaniac", "simple"), SearchLoadGenerator.loadQueries(queriesFile));
     }
 
     @Test
-    void shouldRunClosedLoopWithDurations(@TempDir Path tempDir) throws IOException, InterruptedException {
-        RunContext context = RunContext.of("test-bench", "abcdef1", tempDir);
-        List<String> queries = List.of("love", "night");
-        SearchLoadGenerator generator = new SearchLoadGenerator("http://localhost:" + port, queries, context);
-        generator.run(2, Duration.ofMillis(50), Duration.ofMillis(200), "clients_2");
+    void benchRunDispatchesLoadWithoutTerminatingJvm(@TempDir Path tempDir) throws IOException {
+        Path queriesFile = tempDir.resolve("queries.txt");
+        Files.writeString(queriesFile, "frequent: love\n", StandardCharsets.UTF_8);
 
-        Path configGz = context.loadDirectory().resolve("clients_2.csv.gz");
-        assertTrue(Files.exists(configGz));
-        assertFalse(Files.exists(context.loadDirectory().resolve("requests.csv")));
-        assertTrue(readGzipLines(configGz).size() > 1);
-    }
-
-    @Test
-    void shouldExtractQueriesFromLines() {
-        List<String> queries = List.of("frequent: love", "rare: pyromaniac", "simple");
-        assertEquals("love", queries.stream().map(query -> query.substring(query.indexOf(':') + 1).trim()).toList().getFirst());
+        assertEquals(Bench.WRONG_USAGE, Bench.run(List.of("load")));
+        assertEquals(Bench.WRONG_USAGE, Bench.run(List.of("load", "not-a-url", tempDir.toString(), "2", "phase-1")));
+        assertEquals(Bench.WRONG_USAGE, Bench.run(List.of(
+                "load", "http://127.0.0.1:" + port, tempDir.toString(), "0", "phase-1", queriesFile.toString())));
     }
 
     private static List<String> readGzipLines(Path gzPath) throws IOException {

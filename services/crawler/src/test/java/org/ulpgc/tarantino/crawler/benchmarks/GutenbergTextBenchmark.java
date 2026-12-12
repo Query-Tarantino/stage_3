@@ -13,9 +13,9 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.datalake.BookText;
+import org.ulpgc.tarantino.common.datalake.GutenbergText;
 import org.ulpgc.tarantino.crawler.adapters.gutenberg.LocalMirrorDownloader;
-import org.ulpgc.tarantino.crawler.model.book.BookText;
-import org.ulpgc.tarantino.crawler.model.book.GutenbergText;
 
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -49,6 +49,6 @@ public class GutenbergTextBenchmark {
 
     @Benchmark
     public BookText splitHeaderAndBody() {
-        return GutenbergText.bookText(bookId, rawText);
+        return GutenbergText.split(bookId, rawText).orElseThrow();
     }
 }

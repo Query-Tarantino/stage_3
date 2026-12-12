@@ -1,0 +1,14 @@
+metric,configuration,mean,std_dev,ci_95,p50,p95,p99,unit
+join_propagation,"design=local",13.68,0.00,0.00,13.68,13.68,13.68,s
+leave_propagation,"design=local",2.95,0.00,0.00,2.95,2.95,2.95,s
+recover_propagation,"design=local",12.61,0.00,0.00,12.61,12.61,12.61,s
+join_ready_seconds,"design=local",12.51,0.00,0.00,12.51,12.51,12.51,s
+requests_failed_while_leaving,"design=local",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_retried,"design=local,case=join",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_failed,"design=local,case=join",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_retried,"design=local,case=leave",2.00,0.00,0.00,2.00,2.00,2.00,requests
+requests_failed,"design=local,case=leave",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_retried,"design=local,case=recover",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_failed,"design=local,case=recover",0.00,0.00,0.00,0.00,0.00,0.00,requests
+requests_retried,"design=local,case=role_move",1.00,0.00,0.00,1.00,1.00,1.00,requests
+requests_failed,"design=local,case=role_move",0.00,0.00,0.00,0.00,0.00,0.00,requests

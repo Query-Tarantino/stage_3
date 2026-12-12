@@ -1,0 +1,114 @@
+control-1  | 2026-12-11T13:18:51.458335871Z Picked up JAVA_TOOL_OPTIONS: -Xmx256m -XX:+ExitOnOutOfMemoryError
+control-1  | 2026-12-11T13:18:52.053098553Z [main] INFO com.hazelcast.client.impl.spi.ClientInvocationService - hz.client_1 [tarantino] [5.7.0] Running with 2 response threads, dynamic=true
+control-1  | 2026-12-11T13:18:52.133040286Z [main] INFO com.hazelcast.core.LifecycleService - hz.client_1 [tarantino] [5.7.0] HazelcastClient 5.7.0 (20260512 - b9df48a) is STARTING
+control-1  | 2026-12-11T13:18:52.133745921Z [main] INFO com.hazelcast.core.LifecycleService - hz.client_1 [tarantino] [5.7.0] HazelcastClient 5.7.0 (20260512 - b9df48a) is STARTED
+control-1  | 2026-12-11T13:18:52.173779446Z [main] INFO com.hazelcast.internal.diagnostics.Diagnostics - hz.client_1 [tarantino] [5.7.0] Diagnostics service is disabled. You can enable it over Management Center or Operator dynamically.
+control-1  | 2026-12-11T13:18:52.173792180Z [hz.client_1.internal-1] INFO com.hazelcast.client.impl.connection.ClientConnectionManager - hz.client_1 [tarantino] [5.7.0] Trying to connect to cluster: tarantino
+control-1  | 2026-12-11T13:18:52.180161097Z [hz.client_1.internal-1] INFO com.hazelcast.client.impl.connection.ClientConnectionManager - hz.client_1 [tarantino] [5.7.0] Trying to connect to [10.22.146.75]:5701
+control-1  | 2026-12-11T13:18:52.203792938Z WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+control-1  | 2026-12-11T13:18:52.203804106Z WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.hazelcast.internal.memory.impl.UnsafeUtil (file:/app/service.jar)
+control-1  | 2026-12-11T13:18:52.203805653Z WARNING: Please consider reporting this to the maintainers of class com.hazelcast.internal.memory.impl.UnsafeUtil
+control-1  | 2026-12-11T13:18:52.203806937Z WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+control-1  | 2026-12-11T13:18:52.217861955Z [hz.client_1.internal-1] INFO com.hazelcast.client.impl.spi.ClientClusterService - hz.client_1 [tarantino] [5.7.0] Members [3] {
+control-1  | 2026-12-11T13:18:52.217889086Z 	Member [10.22.146.74]:5701 - 8a1ba7f4-3a76-4406-81dc-ad530c38ee5a
+control-1  | 2026-12-11T13:18:52.217890861Z 	Member [10.22.146.75]:5701 - 7715b485-aa65-45fa-a9d6-939ea3abe3b0
+control-1  | 2026-12-11T13:18:52.217891872Z 	Member [10.22.146.79]:5701 - fbca72e2-6ac9-415e-be6e-e2a6a9dc7e68
+control-1  | 2026-12-11T13:18:52.217892856Z }
+control-1  | 2026-12-11T13:18:52.217893770Z 
+control-1  | 2026-12-11T13:18:52.220262959Z [hz.client_1.internal-1] INFO com.hazelcast.client.impl.connection.ClientConnectionManager - hz.client_1 [tarantino] [5.7.0] Authenticated with server [10.22.146.75]:5701:7715b485-aa65-45fa-a9d6-939ea3abe3b0, server version: 5.7.0, local address: /10.22.146.79:48301
+control-1  | 2026-12-11T13:18:52.222403738Z [hz.client_1.internal-2] INFO com.hazelcast.core.LifecycleService - hz.client_1 [tarantino] [5.7.0] HazelcastClient 5.7.0 (20260512 - b9df48a) is CLIENT_CONNECTED
+control-1  | 2026-12-11T13:18:52.278690265Z [main] INFO com.hazelcast.client.impl.statistics.ClientStatisticsService - Client statistics is enabled with period 5 seconds.
+control-1  | 2026-12-11T13:18:52.363927637Z [main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.74:27017 to client view of cluster
+control-1  | 2026-12-11T13:18:52.375233978Z [main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.75:27017 to client view of cluster
+control-1  | 2026-12-11T13:18:52.375604261Z [main] INFO org.mongodb.driver.cluster - Adding discovered server 10.22.146.79:27017 to client view of cluster
+control-1  | 2026-12-11T13:18:52.390550750Z [main] INFO org.mongodb.driver.client - MongoClient with metadata {"driver": {"name": "mongo-java-driver|sync", "version": "5.13.0"}, "os": {"type": "Linux", "name": "Linux", "architecture": "amd64", "version": "7.1.5-201.fc44.x86_64"}, "platform": "Java/Eclipse Adoptium/25.0.5.1+2-LTS", "env": {"container": {"runtime": "docker"}}} created with settings MongoClientSettings{readPreference=primary, writeConcern=WriteConcern{w=majority, wTimeout=null ms, journal=null}, retryWrites=true, retryReads=true, maxAdaptiveRetries=null, enableOverloadRetargeting=false, readConcern=ReadConcern{level=null}, credential=null, transportSettings=null, commandListeners=[], codecRegistry=ProvidersCodecRegistry{codecProviders=[ValueCodecProvider{}, BsonValueCodecProvider{}, DBRefCodecProvider{}, DBObjectCodecProvider{}, DocumentCodecProvider{}, CollectionCodecProvider{}, IterableCodecProvider{}, MapCodecProvider{}, GeoJsonCodecProvider{}, GridFSFileCodecProvider{}, Jsr310CodecProvider{}, JsonObjectCodecProvider{}, BsonCodecProvider{}, com.mongodb.client.model.mql.ExpressionCodecProvider@2e3a5237, com.mongodb.Jep395RecordCodecProvider@4ebadd3d, com.mongodb.KotlinCodecProvider@6ac97b84, EnumCodecProvider{}]}, loggerSettings=LoggerSettings{maxDocumentLength=1000}, clusterSettings={hosts=[10.22.146.74:27017, 10.22.146.75:27017, 10.22.146.79:27017], srvServiceName=mongodb, mode=MULTIPLE, requiredClusterType=REPLICA_SET, requiredReplicaSetName='tarantino-rs', serverSelector='null', clusterListeners='[]', serverSelectionTimeout='2000 ms', localThreshold='15 ms'}, socketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=0, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, heartbeatSocketSettings=SocketSettings{connectTimeoutMS=10000, readTimeoutMS=10000, receiveBufferSize=0, proxySettings=ProxySettings{host=null, port=null, username=<hidden>, password=<hidden>}}, connectionPoolSettings=ConnectionPoolSettings{maxSize=100, minSize=0, maxWaitTimeMS=120000, maxConnectionLifeTimeMS=0, maxConnectionIdleTimeMS=0, maintenanceInitialDelayMS=0, maintenanceFrequencyMS=60000, connectionPoolListeners=[], maxConnecting=2}, serverSettings=ServerSettings{heartbeatFrequencyMS=10000, minHeartbeatFrequencyMS=500, serverMonitoringMode=AUTO, serverListeners='[]', serverMonitorListeners='[]'}, sslSettings=SslSettings{enabled=false, invalidHostNameAllowed=false, context=null}, applicationName='null', compressorList=[], uuidRepresentation=UNSPECIFIED, serverApi=null, autoEncryptionSettings=null, dnsClient=null, inetAddressResolver=null, contextProvider=null, timeoutMS=null}
+control-1  | 2026-12-11T13:18:52.422431255Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.79:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=13349735, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.79:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf816246e518982049841, counter=4}, lastWriteDate=Fri Dec 11 13:18:52 UTC 2026, lastUpdateTimeNanos=8790155770118}
+control-1  | 2026-12-11T13:18:52.423291357Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.75:27017, type=REPLICA_SET_PRIMARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=13349973, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.75:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=7fffffff0000000000000001, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf816cac11b163539f3c3, counter=6}, lastWriteDate=Fri Dec 11 13:18:52 UTC 2026, lastUpdateTimeNanos=8790155770110}
+control-1  | 2026-12-11T13:18:52.423330001Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.74:27017] INFO org.mongodb.driver.cluster - Monitor thread successfully connected to server with description ServerDescription{address=10.22.146.74:27017, type=REPLICA_SET_SECONDARY, cryptd=false, state=CONNECTED, ok=true, minWireVersion=0, maxWireVersion=21, maxDocumentSize=16777216, logicalSessionTimeoutMinutes=30, roundTripTimeNanos=13730655, minRoundTripTimeNanos=0, setName='tarantino-rs', canonicalAddress=10.22.146.74:27017, hosts=[10.22.146.74:27017, 10.22.146.79:27017, 10.22.146.75:27017], passives=[], arbiters=[], primary='10.22.146.75:27017', tagSet=TagSet{[]}, electionId=null, setVersion=1, topologyVersion=TopologyVersion{processId=6b1bf816323c57bd53240329, counter=4}, lastWriteDate=Fri Dec 11 13:18:52 UTC 2026, lastUpdateTimeNanos=8790155770069}
+control-1  | 2026-12-11T13:18:52.426658459Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.75:27017] INFO org.mongodb.driver.cluster - Discovered replica set primary 10.22.146.75:27017 with max election id 7fffffff0000000000000001 and max set version 1
+control-1  | 2026-12-11T13:18:52.768422025Z [main] INFO io.javalin.Javalin - Starting Javalin ...
+control-1  | 2026-12-11T13:18:52.769985651Z [main] INFO org.eclipse.jetty.server.Server - jetty-11.0.25; built: 2025-03-13T00:15:57.301Z; git: a2e9fae3ad8320f2a713d4fa29bba356a99d1295; jvm 25.0.5.1+2-LTS
+control-1  | 2026-12-11T13:18:52.799427839Z [main] INFO org.eclipse.jetty.server.session.DefaultSessionIdManager - Session workerName=node0
+control-1  | 2026-12-11T13:18:52.811905952Z [main] INFO org.eclipse.jetty.server.handler.ContextHandler - Started o.e.j.s.ServletContextHandler@24386839{/,null,AVAILABLE}
+control-1  | 2026-12-11T13:18:52.818878416Z [main] INFO org.eclipse.jetty.server.AbstractConnector - Started ServerConnector@265bd546{HTTP/1.1, (http/1.1)}{0.0.0.0:7004}
+control-1  | 2026-12-11T13:18:52.820547269Z [main] INFO org.eclipse.jetty.server.Server - Started Server@37045b48{STARTING}[11.0.25,sto=0] @1362ms
+control-1  | 2026-12-11T13:18:52.820706579Z [main] INFO io.javalin.Javalin - Javalin started in 104ms \o/
+control-1  | 2026-12-11T13:18:52.823734146Z [main] INFO io.javalin.Javalin - Listening on http://localhost:7004/
+control-1  | 2026-12-11T13:18:52.846035178Z [main] INFO io.javalin.Javalin - You are running Javalin 6.7.0 (released June 22, 2025. Your Javalin version is 536 days old. Consider checking for a newer version.).
+control-1  | 2026-12-11T13:18:53.190148911Z [hz.client_1.internal-2] INFO com.hazelcast.client.impl.connection.ClientConnectionManager - hz.client_1 [tarantino] [5.7.0] Authenticated with server [10.22.146.79]:5701:fbca72e2-6ac9-415e-be6e-e2a6a9dc7e68, server version: 5.7.0, local address: /10.22.146.79:59677
+control-1  | 2026-12-11T13:18:53.191845508Z [hz.client_1.internal-5] INFO com.hazelcast.client.impl.connection.ClientConnectionManager - hz.client_1 [tarantino] [5.7.0] Authenticated with server [10.22.146.74]:5701:8a1ba7f4-3a76-4406-81dc-ad530c38ee5a, server version: 5.7.0, local address: /10.22.146.79:42943
+control-1  | 2026-12-11T13:18:53.220319859Z [main] INFO org.ulpgc.tarantino.control.adapters.consul.ConsulControlRegistration - Registered control-n3 in the Consul agent http://127.0.0.1:8500
+control-1  | 2026-12-11T13:18:53.294977267Z [reconciliation] INFO org.ulpgc.tarantino.control.commands.CleanDatalakeCommand - Deleted 0 orphan temporaries from the datalake
+control-1  | 2026-12-11T13:19:02.222172795Z [hz.client_1.internal-1] INFO com.hazelcast.client.util.ClientConnectivityLogger - hz.client_1 [tarantino] [5.7.0] 
+control-1  | 2026-12-11T13:19:02.222225707Z 
+control-1  | 2026-12-11T13:19:02.222229050Z Client Connectivity [3] {
+control-1  | 2026-12-11T13:19:02.222230362Z 	Member [10.22.146.74]:5701 - 8a1ba7f4-3a76-4406-81dc-ad530c38ee5a - connected
+control-1  | 2026-12-11T13:19:02.222232796Z 	Member [10.22.146.75]:5701 - 7715b485-aa65-45fa-a9d6-939ea3abe3b0 - connected
+control-1  | 2026-12-11T13:19:02.222234301Z 	Member [10.22.146.79]:5701 - fbca72e2-6ac9-415e-be6e-e2a6a9dc7e68 - connected
+control-1  | 2026-12-11T13:19:02.222235933Z }
+control-1  | 2026-12-11T13:19:02.222237058Z 
+control-1  | 2026-12-11T13:21:52.599655884Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Exception in monitor thread while connecting to server 10.22.146.79:27017
+control-1  | 2026-12-11T13:21:52.599691213Z com.mongodb.MongoSocketReadTimeoutException: Timeout while receiving message
+control-1  | 2026-12-11T13:21:52.599901762Z 	at com.mongodb.internal.connection.InternalStreamConnection.createReadTimeoutException(InternalStreamConnection.java:1081)
+control-1  | 2026-12-11T13:21:52.599925684Z 	at com.mongodb.internal.connection.InternalStreamConnection.translateReadException(InternalStreamConnection.java:1069)
+control-1  | 2026-12-11T13:21:52.599927678Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveResponseBuffers(InternalStreamConnection.java:1126)
+control-1  | 2026-12-11T13:21:52.599929258Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveCommandResponseBuffers(InternalStreamConnection.java:597)
+control-1  | 2026-12-11T13:21:52.599930709Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveCommandMessageResponse(InternalStreamConnection.java:577)
+control-1  | 2026-12-11T13:21:52.599932144Z 	at com.mongodb.internal.connection.InternalStreamConnection.receive(InternalStreamConnection.java:529)
+control-1  | 2026-12-11T13:21:52.599933546Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.doHeartbeat(DefaultServerMonitor.java:311)
+control-1  | 2026-12-11T13:21:52.599938166Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.lookupServerDescription(DefaultServerMonitor.java:262)
+control-1  | 2026-12-11T13:21:52.599939712Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.run(DefaultServerMonitor.java:203)
+control-1  | 2026-12-11T13:21:52.600069918Z Caused by: java.net.SocketTimeoutException: Read timed out
+control-1  | 2026-12-11T13:21:52.600085784Z 	at java.base/sun.nio.ch.NioSocketImpl.timedRead(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600101622Z 	at java.base/sun.nio.ch.NioSocketImpl.implRead(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600143602Z 	at java.base/sun.nio.ch.NioSocketImpl.read(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600147769Z 	at java.base/sun.nio.ch.NioSocketImpl$1.read(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600165577Z 	at java.base/java.net.Socket$SocketInputStream.implRead(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600167002Z 	at java.base/java.net.Socket$SocketInputStream.read(Unknown Source)
+control-1  | 2026-12-11T13:21:52.600168033Z 	at com.mongodb.internal.connection.SocketStream.read(SocketStream.java:223)
+control-1  | 2026-12-11T13:21:52.600171260Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveResponseBuffers(InternalStreamConnection.java:1089)
+control-1  | 2026-12-11T13:21:52.600172391Z 	... 6 more
+control-1  | 2026-12-11T13:22:12.616820426Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Exception in monitor thread while connecting to server 10.22.146.79:27017
+control-1  | 2026-12-11T13:22:12.616894695Z com.mongodb.MongoSocketReadException: Exception receiving message
+control-1  | 2026-12-11T13:22:12.616992458Z 	at com.mongodb.internal.connection.InternalStreamConnection.translateReadException(InternalStreamConnection.java:1071)
+control-1  | 2026-12-11T13:22:12.617007062Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveResponseBuffers(InternalStreamConnection.java:1126)
+control-1  | 2026-12-11T13:22:12.617034250Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveCommandResponseBuffers(InternalStreamConnection.java:597)
+control-1  | 2026-12-11T13:22:12.617087930Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveCommandMessageResponse(InternalStreamConnection.java:577)
+control-1  | 2026-12-11T13:22:12.617123147Z 	at com.mongodb.internal.connection.InternalStreamConnection.sendAndReceiveInternal(InternalStreamConnection.java:504)
+control-1  | 2026-12-11T13:22:12.617159145Z 	at com.mongodb.internal.connection.InternalStreamConnection.lambda$sendAndReceive$1(InternalStreamConnection.java:393)
+control-1  | 2026-12-11T13:22:12.617190188Z 	at com.mongodb.internal.connection.InternalStreamConnection.sendAndReceive(InternalStreamConnection.java:396)
+control-1  | 2026-12-11T13:22:12.617222541Z 	at com.mongodb.internal.connection.CommandHelper.sendAndReceive(CommandHelper.java:104)
+control-1  | 2026-12-11T13:22:12.617253950Z 	at com.mongodb.internal.connection.CommandHelper.executeCommand(CommandHelper.java:53)
+control-1  | 2026-12-11T13:22:12.617287564Z 	at com.mongodb.internal.connection.InternalStreamConnectionInitializer.initializeConnectionDescription(InternalStreamConnectionInitializer.java:144)
+control-1  | 2026-12-11T13:22:12.617727724Z 	at com.mongodb.internal.connection.InternalStreamConnectionInitializer.startHandshake(InternalStreamConnectionInitializer.java:78)
+control-1  | 2026-12-11T13:22:12.617734791Z 	at com.mongodb.internal.connection.InternalStreamConnection.open(InternalStreamConnection.java:237)
+control-1  | 2026-12-11T13:22:12.617736426Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.setupNewConnectionAndGetInitialDescription(DefaultServerMonitor.java:282)
+control-1  | 2026-12-11T13:22:12.617738195Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.lookupServerDescription(DefaultServerMonitor.java:253)
+control-1  | 2026-12-11T13:22:12.617739555Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.run(DefaultServerMonitor.java:203)
+control-1  | 2026-12-11T13:22:12.617741227Z Caused by: java.net.SocketException: Connection reset
+control-1  | 2026-12-11T13:22:12.617757612Z 	at java.base/sun.nio.ch.NioSocketImpl.implRead(Unknown Source)
+control-1  | 2026-12-11T13:22:12.617759029Z 	at java.base/sun.nio.ch.NioSocketImpl.read(Unknown Source)
+control-1  | 2026-12-11T13:22:12.617760056Z 	at java.base/sun.nio.ch.NioSocketImpl$1.read(Unknown Source)
+control-1  | 2026-12-11T13:22:12.617761033Z 	at java.base/java.net.Socket$SocketInputStream.implRead(Unknown Source)
+control-1  | 2026-12-11T13:22:12.617762094Z 	at java.base/java.net.Socket$SocketInputStream.read(Unknown Source)
+control-1  | 2026-12-11T13:22:12.617763264Z 	at com.mongodb.internal.connection.SocketStream.read(SocketStream.java:223)
+control-1  | 2026-12-11T13:22:12.617764287Z 	at com.mongodb.internal.connection.InternalStreamConnection.receiveResponseBuffers(InternalStreamConnection.java:1089)
+control-1  | 2026-12-11T13:22:12.617765367Z 	... 13 more
+control-1  | 2026-12-11T13:22:22.618623089Z [cluster-6b1bf83cb288203f3ea23390-10.22.146.79:27017] INFO org.mongodb.driver.cluster - Exception in monitor thread while connecting to server 10.22.146.79:27017
+control-1  | 2026-12-11T13:22:22.618639079Z com.mongodb.MongoSocketOpenException: Exception opening socket
+control-1  | 2026-12-11T13:22:22.618640988Z 	at com.mongodb.internal.connection.SocketStream.open(SocketStream.java:92)
+control-1  | 2026-12-11T13:22:22.618642729Z 	at com.mongodb.internal.connection.InternalStreamConnection.open(InternalStreamConnection.java:236)
+control-1  | 2026-12-11T13:22:22.618644207Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.setupNewConnectionAndGetInitialDescription(DefaultServerMonitor.java:282)
+control-1  | 2026-12-11T13:22:22.618645633Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.lookupServerDescription(DefaultServerMonitor.java:253)
+control-1  | 2026-12-11T13:22:22.618682966Z 	at com.mongodb.internal.connection.DefaultServerMonitor$ServerMonitor.run(DefaultServerMonitor.java:203)
+control-1  | 2026-12-11T13:22:22.618691684Z Caused by: java.net.ConnectException: Connection refused (connect failed)
+control-1  | 2026-12-11T13:22:22.618696902Z 	at java.base/sun.nio.ch.Net.pollConnect(Native Method)
+control-1  | 2026-12-11T13:22:22.618723314Z 	at java.base/sun.nio.ch.Net.pollConnectNow(Unknown Source)
+control-1  | 2026-12-11T13:22:22.618995961Z 	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(Unknown Source)
+control-1  | 2026-12-11T13:22:22.619002184Z 	at java.base/sun.nio.ch.NioSocketImpl.connect(Unknown Source)
+control-1  | 2026-12-11T13:22:22.619004116Z 	at java.base/java.net.SocksSocketImpl.connect(Unknown Source)
+control-1  | 2026-12-11T13:22:22.619005613Z 	at java.base/java.net.Socket.connect(Unknown Source)
+control-1  | 2026-12-11T13:22:22.619007071Z 	at com.mongodb.internal.connection.SocketStreamHelper.initialize(SocketStreamHelper.java:76)
+control-1  | 2026-12-11T13:22:22.619008484Z 	at com.mongodb.internal.connection.SocketStream.initializeSocket(SocketStream.java:122)
+control-1  | 2026-12-11T13:22:22.619009867Z 	at com.mongodb.internal.connection.SocketStream.open(SocketStream.java:84)
+control-1  | 2026-12-11T13:22:22.619011255Z 	... 4 more

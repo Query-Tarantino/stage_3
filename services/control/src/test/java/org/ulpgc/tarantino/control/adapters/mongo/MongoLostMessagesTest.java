@@ -13,6 +13,7 @@ import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoFields;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.mongo.TwoAtOnce;
+import org.ulpgc.tarantino.control.model.LostBook;
 
 import java.time.Duration;
 import java.util.List;
@@ -28,6 +29,7 @@ class MongoLostMessagesTest {
     private static final Duration REQUEUE = Duration.ofSeconds(60);
     private static final Duration LONG_AGO = Duration.ofHours(-1);
     private static final Duration RECENTLY = Duration.ofSeconds(-1);
+    private static final int ANY_NUMBER = 100;
 
     @RegisterExtension
     final TemporaryMongoDatabase mongo = new TemporaryMongoDatabase();
@@ -66,14 +68,45 @@ class MongoLostMessagesTest {
         waiting(84, BookStatus.QUEUED, RECENTLY);
         waiting(11, BookStatus.DOWNLOADED, LONG_AGO);
 
-        assertEquals(List.of(1342), messages().lost(BookStatus.QUEUED));
-        assertEquals(List.of(11), messages().lost(BookStatus.DOWNLOADED));
+        assertEquals(List.of(1342), lostIds(BookStatus.QUEUED, ANY_NUMBER));
+        assertEquals(List.of(11), lostIds(BookStatus.DOWNLOADED, ANY_NUMBER));
+    }
+
+    @Test
+    void findsTheOldestLostBooksFirstAndNoMoreThanAsked() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+        waiting(84, BookStatus.QUEUED, LONG_AGO.multipliedBy(2));
+        waiting(11, BookStatus.QUEUED, LONG_AGO.multipliedBy(3));
+
+        assertEquals(List.of(11, 84), lostIds(BookStatus.QUEUED, 2));
+    }
+
+    @Test
+    void countsEveryBookWaitingInAStateHoweverRecentlyEnqueued() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+        waiting(84, BookStatus.QUEUED, RECENTLY);
+        waiting(11, BookStatus.DOWNLOADED, LONG_AGO);
+
+        assertEquals(2, messages().waiting(BookStatus.QUEUED));
+        assertEquals(1, messages().waiting(BookStatus.DOWNLOADED));
     }
 
     private void waiting(int bookId, BookStatus status, Duration enqueuedAgo) {
         new BookStates(database()).create(bookId);
         states().updateOne(Filters.eq(MongoFields.ID, bookId), set(new Document(MongoFields.STATUS, status.name())
                 .append(MongoFields.ENQUEUED_AT, nowPlus(enqueuedAgo))));
+    }
+
+    @Test
+    void givesEachLostBookTheEnqueuedAtItWaitsWith() {
+        waiting(1342, BookStatus.QUEUED, LONG_AGO);
+
+        assertEquals(state(1342).getDate(MongoFields.ENQUEUED_AT).toInstant(),
+                messages().lost(BookStatus.QUEUED, ANY_NUMBER).getFirst().enqueuedAt());
+    }
+
+    private List<Integer> lostIds(BookStatus status, int limit) {
+        return messages().lost(status, limit).stream().map(LostBook::bookId).toList();
     }
 
     private MongoLostMessages messages() {

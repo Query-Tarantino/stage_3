@@ -1,0 +1,42 @@
+{
+  "checked_at" : "2026-12-11T12:58:32.591836606Z",
+  "generation" : 1,
+  "documents" : {
+    "ok" : 2800,
+    "under_replicated" : [ ],
+    "inaccessible" : [ ],
+    "lost" : [ ],
+    "corrupt" : [ ],
+    "recorded_another_digest" : [ ]
+  },
+  "states" : {
+    "not_published" : [ ],
+    "in_two_published_batches" : [ ],
+    "published_without_published_batch" : [ ]
+  },
+  "index" : {
+    "design" : "local",
+    "index_version" : "g1-b16-228dbdad",
+    "published" : {
+      "entries" : 2126430,
+      "postings" : 17024046,
+      "books" : 2800
+    },
+    "not_ready" : [ ],
+    "stale" : [ ],
+    "counts_differ" : [ ],
+    "grid_members_agree" : false,
+    "grid_totals" : null,
+    "books_not_served" : [ ]
+  },
+  "data_loss" : false,
+  "work" : {
+    "recovered_at" : "2026-12-11T12:58:30.760116198Z",
+    "missing_documents" : [ ],
+    "missing_index_updates" : [ ],
+    "duplicated" : [ ],
+    "stale" : [ ],
+    "held" : [ ],
+    "data_loss" : false
+  }
+}

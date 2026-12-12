@@ -1,0 +1,6 @@
+scenario,design,run_id,configuration,nodes_lost,failure_kind,within_tolerance,interruption,data_loss
+F1-one-node,grid,20261211-125904-F1-one-node-grid-r1-4be0547,W4,1,stop,yes,no,no
+F1-one-node,grid,20261211-131227-F1-one-node-grid-r2-4be0547,W4,1,stop,yes,no,no
+F1-one-node,grid,20261211-132546-F1-one-node-grid-r3-4be0547,W4,1,stop,yes,no,no
+F2-two-nodes,grid,20261211-134013-F2-two-nodes-grid-r1-4be0547,W4,2,stop,no,yes,no
+L1-majority-loss,grid,20261211-135631-L1-majority-loss-grid-r1-4be0547,W4,2,stop,no,yes,no

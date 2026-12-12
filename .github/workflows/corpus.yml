@@ -1,0 +1,93 @@
+name: Corpus
+
+on:
+  push:
+    branches: [dev, main]
+    paths: [workload/corpus.sha256, .github/workflows/corpus.yml, cluster/corpus/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USER: querytarantino
+  CHECKSUMS: workload/corpus.sha256
+  CANDIDATES: target/corpus-candidates.txt
+  RELEASE_BOOKS: target/release-books
+  MIRROR: benchmarks/mirror
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  push:
+    name: Push the corpus image of workload/corpus.sha256
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+
+      - name: Name the image and the release after workload/corpus.sha256
+        run: |
+          tag=$(sha256sum "$CHECKSUMS" | cut -c1-12)
+          echo "IMAGE=$REGISTRY_USER/tarantino-corpus:$tag" >> "$GITHUB_ENV"
+          echo "RELEASE=corpus-$tag" >> "$GITHUB_ENV"
+
+      - name: Download the books of the release and list the rest
+        id: candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RELEASE_BOOKS"
+          if gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release download "$RELEASE" --pattern '*.txt' --dir "$RELEASE_BOOKS"
+          else
+            echo "No release $RELEASE: every book comes from the mirror"
+          fi
+          find "$RELEASE_BOOKS" -name '*.txt' -printf '%f\n' | sed 's/\.txt$//' > target/release-ids.txt
+          cut -d ' ' -f 1 "$CHECKSUMS" | grep -vxF -f target/release-ids.txt > "$CANDIDATES"
+          candidate_books=$(wc -l < "$CANDIDATES" | tr -d '[:space:]')
+          echo "books=$candidate_books" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/mirror
+        with:
+          candidates: ${{ env.CANDIDATES }}
+          books: ${{ steps.candidates.outputs.books }}
+
+      - name: Lay the books of the release over the mirror
+        run: |
+          find "$RELEASE_BOOKS" -name '*.txt' | while IFS= read -r book; do
+            id=$(basename "$book" .txt)
+            install -D -m 644 "$book" "$MIRROR/$id/pg$id.txt"
+          done
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login --username "$REGISTRY_USER" --password-stdin <<< "$DOCKERHUB_TOKEN"
+
+      - name: Verify the checksummed Java mirror before publishing its image
+        run: java devops/builds/src/main/java/org/ulpgc/tarantino/devops/builds/CacheFill.java
+
+      - name: Build and push tarantino-corpus for both architectures
+        run: docker buildx build --platform linux/amd64,linux/arm64 --file cluster/corpus/Dockerfile --tag "$IMAGE" --push "$MIRROR"
+
+      - name: Log out of Docker Hub
+        if: ${{ always() }}
+        run: docker logout

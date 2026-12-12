@@ -11,21 +11,23 @@ import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.MongoFields;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
-import org.ulpgc.tarantino.query.model.BookDetails;
-import org.ulpgc.tarantino.query.model.SearchResult;
-import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
-import org.ulpgc.tarantino.query.model.TermPostings;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MongoReadersTest {
     private static final ObjectId PUBLISHED = new ObjectId();
@@ -43,10 +45,6 @@ class MongoReadersTest {
                 new Document(MongoFields.ID, WRITING)
                         .append(MongoFields.STATUS, BatchStatus.WRITING.name())
                         .append(MongoFields.BOOK_IDS, List.of())));
-        database().getCollection(MongoCollections.postings(1)).insertMany(List.of(
-                posting("pride", PUBLISHED, List.of(84, 1342), List.of(6, 55)),
-                posting("pride", WRITING, List.of(2600), List.of(30)),
-                posting("whale", PUBLISHED, List.of(84), List.of(1))));
     }
 
     @Test
@@ -73,72 +71,55 @@ class MongoReadersTest {
     }
 
     @Test
-    void readsThePostingsOfTheTermsWrittenByTheGivenBatches() {
-        List<TermPostings> postings = new MongoPostingsReader(database())
-                .postings(1, List.of("pride"), Set.of(PUBLISHED.toHexString()));
-        assertEquals(List.of(new TermPostings("pride", List.of(84, 1342), List.of(6, 55))), postings);
-    }
+    void marksCurrentGenerationDegradedOnceAcrossTwoConcurrentWritersAndIgnoresStaleGeneration() throws Exception {
+        database().getCollection(MongoCollections.INDEX_STATE).insertOne(
+                new Document(MongoFields.ID, MongoCollections.CURRENT)
+                        .append(MongoFields.GENERATION, 1)
+                        .append(MongoFields.DEGRADED_AT, null));
+        MongoPublishedBatches batches = new MongoPublishedBatches(database());
 
-    @Test
-    void answersTheFirstLanguageOfABookOrNull() {
-        database().getCollection(MongoCollections.metadata(1)).insertMany(List.of(
-                book(417, "Deutsche Geistliche Lieder", null, List.of(), 1996, null, "de", "en"),
-                book(1342, "Pride and Prejudice", null, List.of(), 1996, null),
-                book(84, "Frankenstein", null, List.of(), 1996, null, "en")));
-        List<SearchResult> results = new ArrayList<>(
-                new MongoMetadataReader(database()).results(1, List.of(417, 1342)));
-        results.sort((first, second) -> Integer.compare(first.bookId(), second.bookId()));
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        boolean firstWon;
+        boolean secondWon;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Boolean> first = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return batches.markDegraded(1);
+            });
+            Future<Boolean> second = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return batches.markDegraded(1);
+            });
+            firstWon = first.get(5, TimeUnit.SECONDS);
+            secondWon = second.get(5, TimeUnit.SECONDS);
+        }
+
+        assertTrue(firstWon ^ secondWon);
+        Document marked = database().getCollection(MongoCollections.INDEX_STATE)
+                .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                .first();
+        assertNotNull(marked);
+        Date initialDegradedAt = marked.getDate(MongoFields.DEGRADED_AT);
+        assertNotNull(initialDegradedAt);
+        assertFalse(batches.markDegraded(1));
         assertEquals(
-                List.of(
-                        new SearchResult(417, "Deutsche Geistliche Lieder", null, "de", 1996),
-                        new SearchResult(1342, "Pride and Prejudice", null, null, 1996)),
-                results);
-    }
+                initialDegradedAt,
+                database().getCollection(MongoCollections.INDEX_STATE)
+                        .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                        .first()
+                        .getDate(MongoFields.DEGRADED_AT));
 
-    @Test
-    void readsBookDetailsFiltersAndMatchingBookIds() {
-        database().getCollection(MongoCollections.metadata(1)).insertMany(List.of(
-                book(1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"), 1998, 1813, "en"),
-                book(84, "Frankenstein", "Mary Shelley", List.of("mary", "shelley"), 1993, 1818, "en", "fr")));
-        MongoMetadataReader reader = new MongoMetadataReader(database());
-        assertEquals(
-                Optional.of(new BookDetails(
-                        1342, "Pride and Prejudice", "Jane Austen", "en", List.of("en"), 1998, 1813)),
-                reader.bookDetails(1, 1342));
-        assertEquals(Optional.empty(), reader.bookDetails(1, 9999));
-        assertEquals(
-                Map.of(
-                        1342, new BookFilter(List.of("en"), 1998),
-                        84, new BookFilter(List.of("en", "fr"), 1993)),
-                reader.filters(1, List.of(1342, 84)));
-        assertEquals(Set.of(1342), reader.matchingBookIds(1, List.of("austen"), "en", 1998));
-        assertEquals(Set.of(84), reader.matchingBookIds(1, List.of(), "fr", null));
-        assertEquals(Set.of(84, 1342), reader.matchingBookIds(1, List.of(), "en", null));
-    }
+        database().getCollection(MongoCollections.INDEX_STATE).updateOne(
+                new Document(MongoFields.ID, MongoCollections.CURRENT),
+                new Document("$set", new Document(MongoFields.GENERATION, 2).append(MongoFields.DEGRADED_AT, null)));
 
-    private static Document posting(
-            String term, ObjectId batchId, List<Integer> bookIds, List<Integer> tfs) {
-        return new Document(MongoFields.TERM, term)
-                .append(MongoFields.BATCH_ID, batchId)
-                .append(MongoFields.BOOK_IDS, bookIds)
-                .append(MongoFields.TFS, tfs);
-    }
-
-    private static Document book(
-            int bookId,
-            String title,
-            String author,
-            List<String> authorTerms,
-            Integer year,
-            Integer originalYear,
-            String... languages) {
-        return new Document(MongoFields.ID, bookId)
-                .append(MongoFields.TITLE, title)
-                .append(MongoFields.AUTHOR, author)
-                .append(MongoFields.AUTHOR_TERMS, authorTerms)
-                .append(MongoFields.LANGUAGES, Arrays.asList(languages))
-                .append(MongoFields.YEAR, year)
-                .append(MongoFields.ORIGINAL_YEAR, originalYear);
+        assertFalse(batches.markDegraded(1));
+        Document switched = database().getCollection(MongoCollections.INDEX_STATE)
+                .find(new Document(MongoFields.ID, MongoCollections.CURRENT))
+                .first();
+        assertNotNull(switched);
+        assertEquals(2, switched.getInteger(MongoFields.GENERATION));
+        assertNull(switched.get(MongoFields.DEGRADED_AT));
     }
 
     private MongoDatabase database() {

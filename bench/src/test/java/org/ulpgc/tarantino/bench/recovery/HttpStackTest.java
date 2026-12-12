@@ -12,6 +12,7 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +49,14 @@ class HttpStackTest {
 
         assertTrue(status.ok());
         assertEquals(1, status.body().get("generation").asInt());
+    }
+
+    @Test
+    void asksTheGatewayTheEnvironmentNames() {
+        HttpStack gateway = HttpStack.of(Map.of(HttpStack.PUBLIC_URL, url(frontEnd), HttpStack.OPERATIONAL_URL, url(operations)));
+
+        assertTrue(gateway.controlStatus().ok());
+        assertEquals(404, gateway.book(84).status());
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookState;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 import org.ulpgc.tarantino.crawler.ports.IngestRequests;
 
@@ -26,11 +27,11 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,16 +43,16 @@ class IngestRoutesTest {
     private static final Instant NOW = Instant.parse("2026-10-21T10:06:00Z");
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final Map<Integer, BookState> states = new HashMap<>();
-    private final List<BookTask> enqueued = new ArrayList<>();
-    private boolean hazelcastDown;
+    private final Map<Integer, BookState> states = new ConcurrentHashMap<>();
+    private final List<BookTask> enqueued = new CopyOnWriteArrayList<>();
+    private volatile boolean hazelcastDown;
     private Javalin app;
 
     @BeforeEach
     void start() throws IOException {
         TarantinoConfig config = TarantinoConfig.from(Map.of("TARANTINO_PORT", String.valueOf(freePort())), TarantinoService.CRAWLER);
         IngestRoutes routes = new IngestRoutes(bookId -> Optional.ofNullable(states.get(bookId)), new FakeRequests(),
-                () -> List.of(5, 17, 1342), this::enqueue, new TransitionLog(), Clock.fixed(NOW, ZoneOffset.UTC));
+                () -> List.of(5, 17, 1342), this::enqueue, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.fixed(NOW, ZoneOffset.UTC));
         app = TarantinoServer.start(config, List.of(), routes::register);
     }
 

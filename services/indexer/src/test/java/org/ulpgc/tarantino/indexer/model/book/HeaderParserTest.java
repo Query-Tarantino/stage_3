@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.indexer.model.book;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 
 import java.util.List;

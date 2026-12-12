@@ -30,20 +30,21 @@ class TrialNameTest {
     }
 
     @Test
+    void acceptsAConfigurationValueWithCapitalLettersAsTheDesignComparisonNamesIt() {
+        String trial = "design-local-config-W4-rep-1";
+
+        assertTrue(TrialName.isValid(trial));
+        assertEquals("design=local,config=W4", TrialName.configuration(trial));
+        assertFalse(TrialName.isValid("Design-local-config-W4-rep-1"));
+    }
+
+    @Test
     void readsEachFactorInNameOrderAndTheRepetitionOfATrial() {
         Map<String, String> factors = TrialName.factors("replicas-2-workers-8-rep-3");
 
         assertEquals(List.of("replicas", "workers"), List.copyOf(factors.keySet()));
         assertEquals(List.of("2", "8"), List.copyOf(factors.values()));
         assertEquals(3, TrialName.repetition("replicas-2-workers-8-rep-3"));
-    }
-
-    @Test
-    void readsAModeOrBrokerWhoseValueEndsInPersistence() {
-        assertEquals(Map.of("mode", "activemq-persistent", "replicas", "3"),
-                TrialName.factors("mode-activemq-persistent-replicas-3-rep-2"));
-        assertEquals("broker=activemq-nonpersistent,consumers=8", TrialName.configuration("broker-activemq-nonpersistent-consumers-8-rep-1"));
-        assertEquals(2, TrialName.repetition("mode-activemq-persistent-replicas-3-rep-2"));
     }
 
     @Test

@@ -12,11 +12,13 @@ class ComposeReplicaTest {
     void readsTheServiceAndReplicaOfAComposeContainer() {
         assertEquals(Optional.of(new ComposeReplica("crawler", 3)), ComposeReplica.of("stage_2-crawler-3"));
         assertEquals(Optional.of(new ComposeReplica("mongo", 1)), ComposeReplica.of("wt-bench-mongo-1"));
+        assertEquals(Optional.of(new ComposeReplica("worker2", 1)), ComposeReplica.of("tarantino-worker2-1"));
     }
 
     @Test
     void readsNothingFromAContainerNotNamedAfterAService() {
         assertEquals(Optional.empty(), ComposeReplica.of("stage_2-bench-run-e1218bd40d63"));
         assertEquals(Optional.empty(), ComposeReplica.of("--"));
+        assertEquals(Optional.empty(), ComposeReplica.of("tarantino-mongo-run-123456789012"));
     }
 }

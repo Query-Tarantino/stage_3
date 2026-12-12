@@ -10,12 +10,15 @@ import com.mongodb.client.model.WriteModel;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
+import org.ulpgc.tarantino.common.mongo.MongoIndexes;
 import org.ulpgc.tarantino.indexer.model.batch.Batch;
 import org.ulpgc.tarantino.indexer.model.book.BookMetadata;
 import org.ulpgc.tarantino.indexer.model.terms.TermPostings;
 import org.ulpgc.tarantino.indexer.ports.IndexWriter;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.AUTHOR;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.AUTHOR_TERMS;
@@ -30,13 +33,17 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.TFS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TITLE;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.YEAR;
 
-/** Writes a batch's {@code metadata_g<n>} and {@code postings_g<n>} documents with upserts (SPEC §4.3). */
+/**
+ * Design {@code local}'s writer (SPEC §11.2): a batch's {@code metadata_g<n>} and {@code postings_g<n>} documents with
+ * upserts, after ensuring the indexes of {@code postings_g<n>} before its first postings in that generation (SPEC §4.4).
+ */
 public class MongoIndexWriter implements IndexWriter {
 
     private static final ReplaceOptions UPSERT = new ReplaceOptions().upsert(true);
     private static final BulkWriteOptions UNORDERED = new BulkWriteOptions().ordered(false);
 
     private final MongoDatabase database;
+    private final Set<Integer> indexedGenerations = ConcurrentHashMap.newKeySet();
 
     public MongoIndexWriter(MongoDatabase database) {
         this.database = database;
@@ -51,11 +58,20 @@ public class MongoIndexWriter implements IndexWriter {
 
     @Override
     public void writePostings(Batch batch, List<TermPostings> postings) {
+        ensureIndexes(batch.generation());
         ObjectId batchId = new ObjectId(batch.batchId());
         write(database.getCollection(MongoCollections.postings(batch.generation())), postings.stream()
                 .<WriteModel<Document>>map(posting -> new ReplaceOneModel<>(
                         Filters.and(Filters.eq(TERM, posting.term()), Filters.eq(BATCH_ID, batchId)), document(posting, batchId), UPSERT))
                 .toList());
+    }
+
+    /** Remembers a generation only once its indexes exist, so a failed attempt is tried again by the next batch. */
+    private void ensureIndexes(int generation) {
+        if (!indexedGenerations.contains(generation)) {
+            MongoIndexes.ensurePostingsIndexes(database, generation);
+            indexedGenerations.add(generation);
+        }
     }
 
     private static void write(MongoCollection<Document> collection, List<WriteModel<Document>> writes) {

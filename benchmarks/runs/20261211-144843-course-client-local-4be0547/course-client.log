@@ -1,0 +1,14 @@
+2026-12-11T14:51:44.681617703Z | Requests: 584 | AVG response time: 2.565068493150685 ms | Exceptions: 0 | Threads: 1 | Sleep time: 100 ms
+2026-12-11T14:52:44.681898496Z | Requests: 1175 | AVG response time: 2.0119148936170212 ms | Exceptions: 0 | Threads: 2 | Sleep time: 100 ms
+2026-12-11T14:53:44.681533476Z | Requests: 1766 | AVG response time: 1.7791619479048697 ms | Exceptions: 0 | Threads: 3 | Sleep time: 100 ms
+2026-12-11T14:54:44.682178368Z | Requests: 2359 | AVG response time: 1.6481559983043663 ms | Exceptions: 0 | Threads: 4 | Sleep time: 100 ms
+2026-12-11T14:55:44.682942628Z | Requests: 2951 | AVG response time: 1.5388004066418164 ms | Exceptions: 0 | Threads: 5 | Sleep time: 100 ms
+2026-12-11T14:56:44.682634670Z | Requests: 3541 | AVG response time: 1.522451284947755 ms | Exceptions: 0 | Threads: 6 | Sleep time: 100 ms
+2026-12-11T14:57:44.682363773Z | Requests: 4131 | AVG response time: 1.4981844589687727 ms | Exceptions: 0 | Threads: 7 | Sleep time: 100 ms
+2026-12-11T14:58:44.683025358Z | Requests: 4725 | AVG response time: 1.4548148148148148 ms | Exceptions: 0 | Threads: 8 | Sleep time: 100 ms
+2026-12-11T14:59:44.683445251Z | Requests: 9311 | AVG response time: 1.3911502523896466 ms | Exceptions: 0 | Threads: 8 | Sleep time: 50 ms
+2026-12-11T15:00:44.683986694Z | Requests: 18109 | AVG response time: 1.3591584295101884 ms | Exceptions: 0 | Threads: 8 | Sleep time: 25 ms
+2026-12-11T15:01:44.683887771Z | Requests: 35621 | AVG response time: 1.3313775581819713 ms | Exceptions: 0 | Threads: 8 | Sleep time: 12 ms
+2026-12-11T15:02:44.683450658Z | Requests: 64505 | AVG response time: 1.3035423610572823 ms | Exceptions: 0 | Threads: 8 | Sleep time: 6 ms
+2026-12-11T15:03:44.683220116Z | Requests: 109748 | AVG response time: 1.2512847614535116 ms | Exceptions: 0 | Threads: 8 | Sleep time: 3 ms
+2026-12-11T15:04:44.683949675Z | Requests: 211008 | AVG response time: 1.1885047012435548 ms | Exceptions: 0 | Threads: 8 | Sleep time: 1 ms

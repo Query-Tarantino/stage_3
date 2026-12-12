@@ -36,6 +36,24 @@ class ServiceConfigurationTest {
     }
 
     @Test
+    void namesEachProcessOfANodeByItsComposeServiceOrElseByItsContainer() {
+        String inspected = """
+                [
+                  {"Name": "/tarantino-worker-1", "Config": {"Labels": {"com.docker.compose.service": "worker"},
+                              "Env": ["TARANTINO_NODE=n2", "JAVA_TOOL_OPTIONS=-Xmx4g -XX:+ExitOnOutOfMemoryError"]}},
+                  {"Name": "/tarantino-network-server", "Config": {"Labels": {}, "Env": []}}
+                ]
+                """;
+        CommandRunner node = GitAndDockerStateTest.answering(Map.of(
+                ServiceConfiguration.NODE_CONTAINER_IDS, "a1\nb2\n", List.of("docker", "inspect", "a1", "b2"), inspected));
+
+        Map<String, ServiceConfiguration> processes = ServiceConfiguration.ofNodeContainers(node);
+
+        assertEquals(List.of("tarantino-network-server", "worker"), List.copyOf(processes.keySet()));
+        assertEquals("-Xmx4g -XX:+ExitOnOutOfMemoryError", processes.get("worker").javaToolOptions());
+    }
+
+    @Test
     void hasNoServicesWhenNothingRuns() {
         CommandRunner runner = GitAndDockerStateTest.answering(Map.of(ServiceConfiguration.CONTAINER_IDS, ""));
 

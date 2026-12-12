@@ -1,0 +1,7 @@
+step	exit_code	runs
+scripts/bench/design-comparison.sh --repetition 1	0	20261211-120717-design-comparison-4be0547
+scripts/bench/grid-backups.sh --repetition 1	0	20261211-124946-grid-backups-4be0547
+scripts/bench/design-comparison.sh --repetition 2	0	20261211-125431-design-comparison-4be0547
+scripts/bench/grid-backups.sh --repetition 2	0	20261211-133636-grid-backups-4be0547
+scripts/bench/design-comparison.sh --repetition 3	0	20261211-134133-design-comparison-4be0547
+scripts/bench/grid-backups.sh --repetition 3	0	20261211-142411-grid-backups-4be0547

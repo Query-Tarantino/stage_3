@@ -1,0 +1,16 @@
+{
+  "worker_id" : "n4-w1",
+  "node" : "n4",
+  "design" : "local",
+  "index_version" : "g1-b13-dedf7ee6",
+  "heap_used_mb" : 446.0,
+  "documents" : 1402,
+  "document_bytes" : 539801704,
+  "local" : {
+    "batches" : 13,
+    "entries" : 1993981,
+    "postings" : 17024046,
+    "books" : 2800
+  },
+  "grid" : null
+}

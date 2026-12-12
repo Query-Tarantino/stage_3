@@ -74,7 +74,7 @@ public final class RecoveryDelayTool {
 
     private static void appendSummary(Path summaryCsv, List<SourceRun> sources) {
         Map<String, List<SourceRun>> byConfiguration = sources.stream().collect(Collectors.groupingBy(
-                source -> "mode=" + source.name().mode() + ",replicas=" + source.name().replicas(), LinkedHashMap::new,
+                source -> "row=" + source.name().row() + ",mode=" + source.name().mode() + ",replicas=" + source.name().replicas(), LinkedHashMap::new,
                 Collectors.toList()));
         byConfiguration.forEach((configuration, runs) -> {
             append(summaryCsv, "requeue_delay", configuration, runs.stream().map(SourceRun::requeueMillis).toList());

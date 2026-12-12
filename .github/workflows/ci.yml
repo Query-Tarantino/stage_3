@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "25"
@@ -47,9 +47,24 @@ jobs:
             exit 1
           fi
 
+      - name: Fail if the Gateway Docker test was skipped
+        run: |
+          report="checks/target/surefire-reports/TEST-org.ulpgc.tarantino.checks.GatewayConsulDockerTest.xml"
+          if [[ ! -f "$report" ]]; then
+            echo "::error::GatewayConsulDockerTest Surefire report was not generated ($report)"
+            exit 1
+          fi
+          if grep -Fq 'Docker daemon is unavailable' "$report" || grep -Eq '<skipped([[:space:]>])' "$report"; then
+            echo "::error::GatewayConsulDockerTest was skipped instead of running against Docker"
+            exit 1
+          fi
+
+      - name: Check that every figure of the report names a run that is in the repository
+        run: java -jar bench/target/bench-1.0-SNAPSHOT.jar figures
+
       - name: Publish the test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@4a26df3e2ae132254ba12a53f65a388d0961e786
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce
         with:
           report_paths: "**/target/surefire-reports/TEST-*.xml"
           check_name: Test report
@@ -61,106 +76,28 @@ jobs:
           name: jars
           path: |
             services/*/target/*-1.0-SNAPSHOT.jar
+            worker/target/worker-1.0-SNAPSHOT.jar
             checks/target/checks-1.0-SNAPSHOT.jar
             !**/target/original-*.jar
           if-no-files-found: error
           retention-days: 7
 
   e2e:
-    name: End-to-end checks
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.mirror.yml
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
-        with:
-          distribution: temurin
-          java-version: "25"
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: jars
-
-      - name: Fill the mirror with the sample books
-        uses: ./.github/actions/mirror
-        with:
-          candidates: workload/sample_ids.txt
-
-      - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 300
-
-      - name: Run the functional API checks
-        run: java -jar checks/target/checks-1.0-SNAPSHOT.jar
-
-      - name: Scale query to three replicas
-        run: docker compose up -d --wait --wait-timeout 300 --scale query=3
-
-      - name: Let nginx resolve the new replicas
-        run: sleep 6
-
-      - name: Run the functional API checks against three query replicas
-        run: java -jar checks/target/checks-1.0-SNAPSHOT.jar
-
-      - name: Collect the service logs
-        if: ${{ failure() }}
-        run: docker compose logs --no-color --timestamps > compose.log
-
-      - name: Keep the service logs
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: compose-logs
-          path: compose.log
-          retention-days: 7
-
-      - name: Stop the stack
-        if: ${{ always() }}
-        run: docker compose down -v
-
-  modes:
-    name: End-to-end checks in mode ${{ matrix.mode }}
+    name: End-to-end checks in ${{ matrix.design }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - mode: activemq
-            coordination: activemq
-            files: docker-compose.yml:docker-compose.mirror.yml:docker-compose.activemq.yml
-            profiles: activemq
-          - mode: activemq-persistent
-            coordination: activemq
-            files: docker-compose.yml:docker-compose.mirror.yml:docker-compose.activemq.yml:docker-compose.activemq-persistent.yml
-            profiles: activemq
-          - mode: polling
-            coordination: polling
-            files: docker-compose.yml:docker-compose.mirror.yml:docker-compose.polling.yml
-            profiles: ""
-          - mode: orchestrator
-            coordination: orchestrator
-            files: docker-compose.yml:docker-compose.mirror.yml:docker-compose.orchestrator.yml
-            profiles: ""
+        design: [local, grid]
     env:
-      COMPOSE_FILE: ${{ matrix.files }}
-      COMPOSE_PROFILES: ${{ matrix.profiles }}
-      TARANTINO_COORDINATION: ${{ matrix.coordination }}
+      COMPOSE_FILE: docker-compose.dev.yml
+      TARANTINO_INDEX_DESIGN: ${{ matrix.design }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
-        with:
-          distribution: temurin
-          java-version: "25"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -170,12 +107,16 @@ jobs:
         uses: ./.github/actions/mirror
         with:
           candidates: workload/sample_ids.txt
+          books: 20
 
       - name: Start the stack
-        run: docker compose up -d --build --wait --wait-timeout 300
+        run: docker compose up -d --build --wait --wait-timeout 300 --scale worker=3
 
       - name: Run the functional API checks
-        run: java -jar checks/target/checks-1.0-SNAPSHOT.jar
+        run: docker compose run --rm --no-deps checks
+
+      - name: Check that every instance and the gateway give the expected answers
+        run: docker compose run --rm --no-deps checks equivalence workload/expected/sample-queries.json
 
       - name: Collect the service logs
         if: ${{ failure() }}
@@ -185,7 +126,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: compose-logs-${{ matrix.mode }}
+          name: compose-logs-${{ matrix.design }}
           path: compose.log
           retention-days: 7
 
@@ -206,4 +147,4 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
       - name: Lint the shell scripts
-        run: find scripts -name '*.sh' -print0 | xargs -0 docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 --severity=error
+        run: find scripts cluster -name '*.sh' -print0 | xargs -0 docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 --severity=error

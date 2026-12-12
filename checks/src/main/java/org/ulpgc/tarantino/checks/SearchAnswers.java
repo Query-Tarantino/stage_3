@@ -6,6 +6,7 @@ import java.io.IOException;
 
 import static java.net.HttpURLConnection.HTTP_OK;
 import static org.ulpgc.tarantino.checks.ApiNames.FILTERS;
+import static org.ulpgc.tarantino.checks.ApiNames.LIMIT;
 import static org.ulpgc.tarantino.checks.ApiNames.RESULTS;
 import static org.ulpgc.tarantino.checks.ApiNames.TOTAL;
 import static org.ulpgc.tarantino.checks.CheckAssertions.assertEquals;
@@ -15,6 +16,9 @@ import static org.ulpgc.tarantino.checks.SampleBooks.PRIDE_AND_PREJUDICE;
 
 /** The {@code 200} answer of a {@code GET /search} on the front-end port (SPEC §6.3), and what the search checks expect of it. */
 final class SearchAnswers {
+
+    /** The largest page of {@code GET /search} (SPEC §6.3), so a book's presence does not hang on the corpus's size. */
+    private static final int WIDEST_PAGE = 100;
 
     private final CheckedClient client;
     private final String frontEndUrl;
@@ -31,9 +35,17 @@ final class SearchAnswers {
     }
 
     JsonNode findsPrideAndPrejudice(String path) throws IOException, InterruptedException {
-        JsonNode answer = answer(path);
+        return finds(path, PRIDE_AND_PREJUDICE);
+    }
+
+    /**
+     * The answer of {@code path} on its widest page, which finds {@code bookId}: on the whole corpus a book that matches
+     * can rank below the default 20, which only {@code checks equivalence} compares with the expected ranking.
+     */
+    JsonNode finds(String path, int bookId) throws IOException, InterruptedException {
+        JsonNode answer = answer(path + "&" + LIMIT + "=" + WIDEST_PAGE);
         assertTrue(answer.get(TOTAL).asInt() >= 1, path + " finds at least one book");
-        assertTrue(SearchResults.containsBook(answer.get(RESULTS), PRIDE_AND_PREJUDICE), path + " finds book " + PRIDE_AND_PREJUDICE);
+        assertTrue(SearchResults.containsBook(answer.get(RESULTS), bookId), path + " finds book " + bookId);
         return answer;
     }
 

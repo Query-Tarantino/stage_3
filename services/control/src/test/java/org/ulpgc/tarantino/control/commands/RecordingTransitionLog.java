@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.control.commands;
 
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.Transition;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 
@@ -10,6 +11,10 @@ import java.util.List;
 class RecordingTransitionLog extends TransitionLog {
 
     private final List<Transition> transitions = new ArrayList<>();
+
+    RecordingTransitionLog() {
+        super(new WorkerIdentity("control-n1", "n1"));
+    }
 
     @Override
     public void write(Transition transition) {

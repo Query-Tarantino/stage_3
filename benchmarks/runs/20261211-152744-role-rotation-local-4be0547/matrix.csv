@@ -1,0 +1,13 @@
+node,worker_id,task,round,assignment,count,evidence_id,evidence_at,evidence_file,evidence_line
+n1,n1-w1,ingestion,0,3,100,2,2026-12-11T15:29:46.663459184Z,logs/n1/worker.log,121
+n1,n1-w1,indexing,1,4,1,6b1c170b6acc60299b01fc01,2026-12-11T15:30:37.771587200Z,logs/n1/worker.log,566
+n1,n1-w1,search,2,5,100,e3b99158227393620f01ced44b897a90,2026-12-11T15:31:06.049926441Z,logs/n1/worker.log,699
+n2,n2-w1,ingestion,3,6,100,333,2026-12-11T15:31:11.506717444Z,logs/n2/worker.log,581
+n2,n2-w1,indexing,0,3,1,6b1c16ef67d54a49ab351c31,2026-12-11T15:30:08.498372775Z,logs/n2/worker.log,232
+n2,n2-w1,search,1,4,100,6c1a4c6655a21fb762a0729c28e2ba20,2026-12-11T15:30:38.635898561Z,logs/n2/worker.log,364
+n3,n3-w1,ingestion,2,5,100,230,2026-12-11T15:30:43.117444154Z,logs/n3/worker.log,157
+n3,n3-w1,indexing,3,6,1,6b1c1744877a8d4efbb79ef3,2026-12-11T15:31:27.943565680Z,logs/n3/worker.log,600
+n3,n3-w1,search,0,3,0,,,,
+n4,n4-w1,ingestion,1,4,100,109,2026-12-11T15:30:14.547189018Z,logs/n4/worker.log,124
+n4,n4-w1,indexing,2,5,1,6b1c17284f4c9179812855e8,2026-12-11T15:31:05.540041348Z,logs/n4/worker.log,568
+n4,n4-w1,search,3,6,100,2315d5592145b132d12ce987945a5ba3,2026-12-11T15:31:28.441288963Z,logs/n4/worker.log,702

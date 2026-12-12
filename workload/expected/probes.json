@@ -1,0 +1,83 @@
+{
+  "queries" : [ {
+    "query" : "digiuni",
+    "total" : 3,
+    "book_ids" : [ 999, 1000, 1012 ]
+  }, {
+    "query" : "untam",
+    "total" : 4,
+    "book_ids" : [ 20, 228, 1079, 1745 ]
+  }, {
+    "query" : "utterson",
+    "total" : 5,
+    "book_ids" : [ 42, 43, 715, 1994, 703 ]
+  }, {
+    "query" : "habbie",
+    "total" : 3,
+    "book_ids" : [ 476, 1217, 471 ]
+  }, {
+    "query" : "bleb",
+    "total" : 3,
+    "book_ids" : [ 248, 660, 22 ]
+  }, {
+    "query" : "llanto",
+    "total" : 3,
+    "book_ids" : [ 2000, 1619, 320 ]
+  }, {
+    "query" : "panday",
+    "total" : 8,
+    "book_ids" : [ 1662, 2016, 14, 25, 48, 87, 180, 571 ]
+  }, {
+    "query" : "satisque",
+    "total" : 3,
+    "book_ids" : [ 227, 231, 1079 ]
+  }, {
+    "query" : "thora",
+    "total" : 8,
+    "book_ids" : [ 765, 598, 258, 1365, 597, 1199, 664, 915 ]
+  }, {
+    "query" : "regionalism",
+    "total" : 4,
+    "book_ids" : [ 314, 22, 38, 817 ]
+  }, {
+    "query" : "houms",
+    "total" : 3,
+    "book_ids" : [ 1304, 1054, 2080 ]
+  }, {
+    "query" : "durar",
+    "total" : 6,
+    "book_ids" : [ 2000, 320, 999, 1000, 1012, 1619 ]
+  }, {
+    "query" : "pce",
+    "total" : 9,
+    "book_ids" : [ 571, 14, 1662, 2016, 25, 48, 87, 180, 89 ]
+  }, {
+    "query" : "alegge",
+    "total" : 5,
+    "book_ids" : [ 247, 660, 257, 266, 664 ]
+  }, {
+    "query" : "floccillation",
+    "total" : 3,
+    "book_ids" : [ 22, 661, 669 ]
+  }, {
+    "query" : "novation",
+    "total" : 3,
+    "book_ids" : [ 22, 662, 665 ]
+  }, {
+    "query" : "convenables",
+    "total" : 7,
+    "book_ids" : [ 796, 798, 799, 802, 797, 800, 801 ]
+  }, {
+    "query" : "aonian",
+    "total" : 11,
+    "book_ids" : [ 230, 830, 20, 26, 232, 615, 660, 962, 1094, 1499, 1745 ]
+  }, {
+    "query" : "beaumaris",
+    "total" : 6,
+    "book_ids" : [ 648, 200, 939, 1148, 1149, 1468 ]
+  }, {
+    "query" : "chileans",
+    "total" : 4,
+    "book_ids" : [ 180, 200, 571, 1340 ]
+  } ]
+}

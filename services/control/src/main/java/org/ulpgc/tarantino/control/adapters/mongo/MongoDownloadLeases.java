@@ -25,6 +25,7 @@ import static org.ulpgc.tarantino.common.mongo.MongoFields.ENQUEUED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LAST_ERROR;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.OWNER;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.UPDATED_AT;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
@@ -67,7 +68,7 @@ public class MongoDownloadLeases implements DownloadLeases {
                 .append(UPDATED_AT, NOW);
         Document enqueuedIfQueued = new Document(ENQUEUED_AT, new Document("$cond", List.of(
                 new Document("$eq", List.of("$" + STATUS, BookStatus.QUEUED.name())), NOW, "$" + ENQUEUED_AT)));
-        return Stream.concat(set(outcome).stream(), setThenUnset(enqueuedIfQueued, CLAIM_ID, LEASE_UNTIL).stream()).toList();
+        return Stream.concat(set(outcome).stream(), setThenUnset(enqueuedIfQueued, CLAIM_ID, OWNER, LEASE_UNTIL).stream()).toList();
     }
 
     private Document queuedWhileAttemptsLeft() {

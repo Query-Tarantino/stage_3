@@ -1,0 +1,128 @@
+consul-1  | 2026-12-11T14:26:38.526305193Z ==> Starting Consul agent...
+consul-1  | 2026-12-11T14:26:38.526324432Z                Version: '1.22.5'
+consul-1  | 2026-12-11T14:26:38.526326636Z             Build Date: '2026-02-26 11:50:53 +0000 UTC'
+consul-1  | 2026-12-11T14:26:38.526327730Z                Node ID: 'bdffc6ec-e08c-b93c-3353-4282ff273b1b'
+consul-1  | 2026-12-11T14:26:38.526328742Z              Node name: 'n3'
+consul-1  | 2026-12-11T14:26:38.526329658Z             Datacenter: 'tarantino' (Segment: '<all>')
+consul-1  | 2026-12-11T14:26:38.526330763Z                 Server: true (Bootstrap: false)
+consul-1  | 2026-12-11T14:26:38.526331750Z            Client Addr: [0.0.0.0] (HTTP: 8500, HTTPS: -1, gRPC: -1, gRPC-TLS: -1, DNS: -1)
+consul-1  | 2026-12-11T14:26:38.526332774Z           Cluster Addr: 10.22.146.77 (LAN: 8301, WAN: 8302)
+consul-1  | 2026-12-11T14:26:38.526347381Z      Gossip Encryption: false
+consul-1  | 2026-12-11T14:26:38.526348270Z       Auto-Encrypt-TLS: false
+consul-1  | 2026-12-11T14:26:38.526349143Z            ACL Enabled: false
+consul-1  | 2026-12-11T14:26:38.526350243Z      Reporting Enabled: false
+consul-1  | 2026-12-11T14:26:38.526351127Z     ACL Default Policy: allow
+consul-1  | 2026-12-11T14:26:38.526352057Z              HTTPS TLS: Verify Incoming: false, Verify Outgoing: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T14:26:38.526353029Z               gRPC TLS: Verify Incoming: false, Min Version: TLSv1_2
+consul-1  | 2026-12-11T14:26:38.526353969Z       Internal RPC TLS: Verify Incoming: false, Verify Outgoing: false (Verify Hostname: false), Min Version: TLSv1_2
+consul-1  | 2026-12-11T14:26:38.526354977Z 
+consul-1  | 2026-12-11T14:26:38.526355839Z ==> Log data will now stream in as it occurs:
+consul-1  | 2026-12-11T14:26:38.526374474Z 
+consul-1  | 2026-12-11T14:26:38.526375341Z 2026-12-11T14:26:38.525Z [WARN]  agent: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T14:26:38.528819940Z 2026-12-11T14:26:38.528Z [WARN]  agent.auto_config: bootstrap_expect > 0: expecting 3 servers
+consul-1  | 2026-12-11T14:26:38.602484627Z 2026-12-11T14:26:38.602Z [INFO]  agent.server.raft: initial configuration: index=0 servers=[]
+consul-1  | 2026-12-11T14:26:38.602567883Z 2026-12-11T14:26:38.602Z [INFO]  agent.server.raft: entering follower state: follower="Node at 10.22.146.77:8300 [Follower]" leader-address= leader-id=
+consul-1  | 2026-12-11T14:26:38.603100345Z 2026-12-11T14:26:38.603Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n3.tarantino 10.22.146.77
+consul-1  | 2026-12-11T14:26:38.603234333Z 2026-12-11T14:26:38.603Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n3 10.22.146.77
+consul-1  | 2026-12-11T14:26:38.603239182Z 2026-12-11T14:26:38.603Z [INFO]  agent.router: Initializing LAN area manager
+consul-1  | 2026-12-11T14:26:38.603411685Z 2026-12-11T14:26:38.603Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n3.tarantino area=wan
+consul-1  | 2026-12-11T14:26:38.603416743Z 2026-12-11T14:26:38.603Z [INFO]  agent.server: Adding LAN server: server="n3 (Addr: tcp/10.22.146.77:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T14:26:38.603434444Z 2026-12-11T14:26:38.603Z [INFO]  agent.server.autopilot: reconciliation now disabled
+consul-1  | 2026-12-11T14:26:38.603882670Z 2026-12-11T14:26:38.603Z [INFO]  agent.server.cert-manager: initialized server certificate management
+consul-1  | 2026-12-11T14:26:38.604486210Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/executive
+consul-1  | 2026-12-11T14:26:38.604492552Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/album
+consul-1  | 2026-12-11T14:26:38.604494026Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/namespaceexportedservices
+consul-1  | 2026-12-11T14:26:38.604495178Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/computedexportedservices
+consul-1  | 2026-12-11T14:26:38.604539856Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/recordlabel
+consul-1  | 2026-12-11T14:26:38.604542840Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/artist
+consul-1  | 2026-12-11T14:26:38.604544035Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v1/concept
+consul-1  | 2026-12-11T14:26:38.604545095Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/artist
+consul-1  | 2026-12-11T14:26:38.604546148Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/album
+consul-1  | 2026-12-11T14:26:38.604547227Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/demo/v2/festival
+consul-1  | 2026-12-11T14:26:38.604548300Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/exportedservices
+consul-1  | 2026-12-11T14:26:38.604549436Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/multicluster/v2/partitionexportedservices
+consul-1  | 2026-12-11T14:26:38.604552632Z 2026-12-11T14:26:38.604Z [INFO]  agent.http: Registered resource endpoint: endpoint=/api/internal/v1/tombstone
+consul-1  | 2026-12-11T14:26:38.604643142Z 2026-12-11T14:26:38.604Z [INFO]  agent: Starting server: address=[::]:8500 network=tcp protocol=http
+consul-1  | 2026-12-11T14:26:38.604646893Z 2026-12-11T14:26:38.604Z [INFO]  agent: started state syncer
+consul-1  | 2026-12-11T14:26:38.604647986Z 2026-12-11T14:26:38.604Z [INFO]  agent: Consul agent running!
+consul-1  | 2026-12-11T14:26:38.604706891Z 2026-12-11T14:26:38.604Z [INFO]  agent: Retry join is supported for the following discovery methods: cluster=LAN discovery_methods="aliyun aws azure digitalocean gce k8s linode mdns os packet scaleway softlayer tencentcloud triton vsphere"
+consul-1  | 2026-12-11T14:26:38.604712208Z 2026-12-11T14:26:38.604Z [INFO]  agent: Joining cluster...: cluster=LAN
+consul-1  | 2026-12-11T14:26:38.604713712Z 2026-12-11T14:26:38.604Z [INFO]  agent: (LAN) joining: lan_addresses=["10.22.146.66", "10.22.146.76", "10.22.146.77"]
+consul-1  | 2026-12-11T14:26:38.605368516Z 2026-12-11T14:26:38.605Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n2 10.22.146.76
+consul-1  | 2026-12-11T14:26:38.605375167Z 2026-12-11T14:26:38.605Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n1 10.22.146.66
+consul-1  | 2026-12-11T14:26:38.605410864Z 2026-12-11T14:26:38.605Z [INFO]  agent.server: Adding LAN server: server="n2 (Addr: tcp/10.22.146.76:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T14:26:38.606716684Z 2026-12-11T14:26:38.606Z [INFO]  agent.server: Found expected number of peers, attempting bootstrap: peers="10.22.146.76:8300,10.22.146.66:8300,10.22.146.77:8300"
+consul-1  | 2026-12-11T14:26:38.607080632Z 2026-12-11T14:26:38.607Z [INFO]  agent: (LAN) joined: number_of_nodes=3
+consul-1  | 2026-12-11T14:26:38.607084947Z 2026-12-11T14:26:38.607Z [INFO]  agent: Join cluster completed. Synced with initial agents: cluster=LAN num_agents=3
+consul-1  | 2026-12-11T14:26:38.617247276Z 2026-12-11T14:26:38.617Z [INFO]  agent.server: Adding LAN server: server="n1 (Addr: tcp/10.22.146.66:8300) (DC: tarantino)"
+consul-1  | 2026-12-11T14:26:38.618111452Z 2026-12-11T14:26:38.618Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n2.tarantino 10.22.146.76
+consul-1  | 2026-12-11T14:26:38.618118216Z 2026-12-11T14:26:38.618Z [INFO]  agent.server.serf.wan: serf: EventMemberJoin: n1.tarantino 10.22.146.66
+consul-1  | 2026-12-11T14:26:38.618196337Z 2026-12-11T14:26:38.618Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n2.tarantino area=wan
+consul-1  | 2026-12-11T14:26:38.618201317Z 2026-12-11T14:26:38.618Z [INFO]  agent.server: Handled event for server in area: event=member-join server=n1.tarantino area=wan
+consul-1  | 2026-12-11T14:26:44.724020897Z 2026-12-11T14:26:44.723Z [WARN]  agent.server.raft: heartbeat timeout reached, starting election: last-leader-addr= last-leader-id=
+consul-1  | 2026-12-11T14:26:44.724038342Z 2026-12-11T14:26:44.723Z [INFO]  agent.server.raft: entering candidate state: node="Node at 10.22.146.77:8300 [Candidate]" term=2
+consul-1  | 2026-12-11T14:26:44.724712245Z 2026-12-11T14:26:44.724Z [INFO]  agent.server.raft: pre-vote successful, starting election: term=2 tally=2 refused=0 votesNeeded=2
+consul-1  | 2026-12-11T14:26:44.741466812Z 2026-12-11T14:26:44.741Z [INFO]  agent.server.raft: election won: term=2 tally=2
+consul-1  | 2026-12-11T14:26:44.741473181Z 2026-12-11T14:26:44.741Z [INFO]  agent.server.raft: entering leader state: leader="Node at 10.22.146.77:8300 [Leader]"
+consul-1  | 2026-12-11T14:26:44.741474820Z 2026-12-11T14:26:44.741Z [INFO]  agent.server.raft: added peer, starting replication: peer=b1830011-ddb2-695e-1092-75189ddb6e99
+consul-1  | 2026-12-11T14:26:44.741475979Z 2026-12-11T14:26:44.741Z [INFO]  agent.server.raft: added peer, starting replication: peer=e76645a1-0846-8255-50f4-44f8c4a4bde7
+consul-1  | 2026-12-11T14:26:44.741545790Z 2026-12-11T14:26:44.741Z [INFO]  agent.server: cluster leadership acquired
+consul-1  | 2026-12-11T14:26:44.741550980Z 2026-12-11T14:26:44.741Z [INFO]  agent.server: New leader elected: payload=n3
+consul-1  | 2026-12-11T14:26:44.742080251Z 2026-12-11T14:26:44.742Z [INFO]  agent.server.raft: pipelining replication: peer="{Voter b1830011-ddb2-695e-1092-75189ddb6e99 10.22.146.76:8300}"
+consul-1  | 2026-12-11T14:26:44.742085232Z 2026-12-11T14:26:44.742Z [INFO]  agent.server.raft: pipelining replication: peer="{Voter e76645a1-0846-8255-50f4-44f8c4a4bde7 10.22.146.66:8300}"
+consul-1  | 2026-12-11T14:26:44.816830057Z 2026-12-11T14:26:44.816Z [INFO]  agent.server.autopilot: reconciliation now enabled
+consul-1  | 2026-12-11T14:26:44.816837263Z 2026-12-11T14:26:44.816Z [INFO]  agent.leader: started routine: routine="federation state anti-entropy"
+consul-1  | 2026-12-11T14:26:44.816838968Z 2026-12-11T14:26:44.816Z [INFO]  agent.leader: started routine: routine="federation state pruning"
+consul-1  | 2026-12-11T14:26:44.816868038Z 2026-12-11T14:26:44.816Z [INFO]  agent.leader: started routine: routine="streaming peering resources"
+consul-1  | 2026-12-11T14:26:44.816869325Z 2026-12-11T14:26:44.816Z [INFO]  agent.leader: started routine: routine="metrics for streaming peering resources"
+consul-1  | 2026-12-11T14:26:44.816886336Z 2026-12-11T14:26:44.816Z [INFO]  agent.leader: started routine: routine="peering deferred deletion"
+consul-1  | 2026-12-11T14:26:44.863555036Z 2026-12-11T14:26:44.863Z [INFO]  connect.ca: updated root certificates from primary datacenter
+consul-1  | 2026-12-11T14:26:44.863562504Z 2026-12-11T14:26:44.863Z [INFO]  connect.ca: initialized primary datacenter CA with provider: provider=consul
+consul-1  | 2026-12-11T14:26:44.863564159Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="intermediate cert renew watch"
+consul-1  | 2026-12-11T14:26:44.863565353Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="CA root pruning"
+consul-1  | 2026-12-11T14:26:44.863566542Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="CA root expiration metric"
+consul-1  | 2026-12-11T14:26:44.863567627Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="CA signing expiration metric"
+consul-1  | 2026-12-11T14:26:44.863568662Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T14:26:44.863569738Z 2026-12-11T14:26:44.863Z [INFO]  agent.leader: started routine: routine="config entry controllers"
+consul-1  | 2026-12-11T14:26:44.870211864Z 2026-12-11T14:26:44.870Z [INFO]  agent.leader: started routine: routine="raft log verifier"
+consul-1  | 2026-12-11T14:26:44.870219046Z 2026-12-11T14:26:44.870Z [INFO]  agent.server: member joined, marking health alive: member=n3 partition=default
+consul-1  | 2026-12-11T14:26:44.880253299Z 2026-12-11T14:26:44.880Z [INFO]  agent.server: member joined, marking health alive: member=n2 partition=default
+consul-1  | 2026-12-11T14:26:44.885617879Z 2026-12-11T14:26:44.885Z [INFO]  agent.leader: stopping routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T14:26:44.885624943Z 2026-12-11T14:26:44.885Z [INFO]  agent.leader: stopped routine: routine="virtual IP version check"
+consul-1  | 2026-12-11T14:26:44.887225462Z 2026-12-11T14:26:44.887Z [INFO]  agent.server: member joined, marking health alive: member=n1 partition=default
+consul-1  | 2026-12-11T14:26:45.270173804Z 2026-12-11T14:26:45.270Z [INFO]  agent.server: federation state anti-entropy synced
+consul-1  | 2026-12-11T14:26:48.003182165Z 2026-12-11T14:26:48.003Z [INFO]  agent: Synced node info
+consul-1  | 2026-12-11T14:27:00.165762867Z 2026-12-11T14:27:00.165Z [INFO]  agent: Synced service: service=n3-w1
+consul-1  | 2026-12-11T14:27:00.196462503Z 2026-12-11T14:27:00.196Z [INFO]  agent: Synced service: service=n3-w1-query
+consul-1  | 2026-12-11T14:27:01.536819915Z 2026-12-11T14:27:01.536Z [INFO]  agent: Synced check: check=service:n3-w1
+consul-1  | 2026-12-11T14:27:01.862163652Z 2026-12-11T14:27:01.862Z [INFO]  agent: Synced check: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:27:04.190098863Z 2026-12-11T14:27:04.189Z [INFO]  agent: Synced service: service=control-n3
+consul-1  | 2026-12-11T14:27:05.835849058Z 2026-12-11T14:27:05.835Z [INFO]  agent: Synced check: check=service:control-n3
+consul-1  | 2026-12-11T14:27:08.236698640Z 2026-12-11T14:27:08.234Z [INFO]  agent.server.serf.lan: serf: EventMemberJoin: n4 10.22.146.78
+consul-1  | 2026-12-11T14:27:08.236747440Z 2026-12-11T14:27:08.234Z [INFO]  agent.server: member joined, marking health alive: member=n4 partition=default
+consul-1  | 2026-12-11T14:27:44.879128168Z 2026-12-11T14:27:44.878Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="596.162µs" leaderChecksum=30ef985e7a123f3 rangeEnd=49 rangeStart=1 readChecksum=30ef985e7a123f3
+consul-1  | 2026-12-11T14:28:19.685119961Z 2026-12-11T14:28:19.685Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:19.697730181Z 2026-12-11T14:28:19.697Z [INFO]  agent: Synced check: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:19.926328223Z 2026-12-11T14:28:19.926Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:19.939050928Z 2026-12-11T14:28:19.938Z [INFO]  agent: Synced check: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:21.686400601Z 2026-12-11T14:28:21.685Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:21.926619394Z 2026-12-11T14:28:21.926Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:23.686990171Z 2026-12-11T14:28:23.686Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:23.927579650Z 2026-12-11T14:28:23.927Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:25.687771737Z 2026-12-11T14:28:25.687Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:25.928603581Z 2026-12-11T14:28:25.928Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:27.688391036Z 2026-12-11T14:28:27.688Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:27.929271698Z 2026-12-11T14:28:27.929Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:29.689285985Z 2026-12-11T14:28:29.689Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:29.930336473Z 2026-12-11T14:28:29.930Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:31.689626284Z 2026-12-11T14:28:31.689Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:31.930547858Z 2026-12-11T14:28:31.930Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:33.690769568Z 2026-12-11T14:28:33.690Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:33.931485356Z 2026-12-11T14:28:33.931Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:35.691399148Z 2026-12-11T14:28:35.691Z [WARN]  agent: Check is now critical: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:35.932246562Z 2026-12-11T14:28:35.932Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:37.707899411Z 2026-12-11T14:28:37.707Z [INFO]  agent: Synced check: check=service:n3-w1
+consul-1  | 2026-12-11T14:28:37.939614003Z 2026-12-11T14:28:37.939Z [WARN]  agent: Check is now critical: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:39.322047717Z 2026-12-11T14:28:39.321Z [INFO]  agent: Synced check: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:39.737107878Z 2026-12-11T14:28:39.736Z [INFO]  agent: Synced check: check=service:n3-w1-query
+consul-1  | 2026-12-11T14:28:44.877110918Z 2026-12-11T14:28:44.876Z [INFO]  agent.server.raft.logstore.verifier: verification checksum OK: elapsed="132.616µs" leaderChecksum=b80ea8b2132b5fc9 rangeEnd=70 rangeStart=49 readChecksum=b80ea8b2132b5fc9

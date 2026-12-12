@@ -4,17 +4,23 @@ target/
 !**/src/test/**/target/
 .kotlin
 *.pdf
-!/report/QueryTarantino_Stage2_Report.pdf
+!/report/QueryTarantino_Stage3_Report.pdf
 .idea/
-plan-stage-2.md
+plan-stage-3.md
+plan-*-stage-3.md
+audit-stage-3.md
 CLAUDE.md
 CLAUDE.local.md
 
-### Runtime data (benchmarks/runs/ is versioned) ###
+### Runtime data (benchmarks/runs/ is versioned, but not the gateway logs and load files of its runs) ###
 /datalake/
 /benchmarks/cache/
 /benchmarks/mirror/
 /benchmarks/tmp.noindex/
+/benchmarks/runs/*/gateway/
+/benchmarks/runs/*/load/
+/cluster/inventory.env
+/cluster/deployment.env
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

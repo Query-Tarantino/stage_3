@@ -8,6 +8,7 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.BookStates;
@@ -37,7 +38,7 @@ class MongoRebuildsTest {
 
     @BeforeEach
     void runARebuildFromTheFirstGeneration() {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.REBUILD), set(new Document(MongoFields.TARGET_GENERATION, TARGET)
                 .append(MongoFields.STATUS, RebuildStatus.RUNNING.name())
                 .append(MongoFields.REQUESTED_AT, NOW)
@@ -50,6 +51,15 @@ class MongoRebuildsTest {
 
         assertEquals(1, outcomes.stream().filter(Boolean::booleanValue).count());
         assertEquals(TARGET, rebuilds().currentGeneration());
+    }
+
+    @Test
+    void aSwitchClearsTheDegradedMarkOfTheGenerationItLeaves() {
+        pointers().updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT), set(new Document(MongoFields.DEGRADED_AT, NOW)));
+
+        rebuilds().switchTo(TARGET);
+
+        assertFalse(rebuilds().currentDegraded());
     }
 
     @Test

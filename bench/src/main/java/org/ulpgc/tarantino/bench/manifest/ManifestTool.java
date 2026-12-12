@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.bench.manifest;
 
+import org.ulpgc.tarantino.common.config.ToolEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.bench.run.RunContext;
@@ -10,12 +11,16 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
- * Opens a run on the host once the stack is up, printing its {@code run_id} for the script, records each trial of a
- * run with trials once that trial's stack is up, and closes the run at the end (SPEC §9). It runs on the host, not in
- * the {@code bench} container, because only there it sees git, Docker and the real machine.
+ * Opens a run once the stack is up, printing its {@code run_id} for the script, records each trial of a run with
+ * trials once that trial's stack is up, and closes the run at the end (SPEC §9). On the development stack it runs on
+ * the host, where it sees git, Docker and the real machine. On the lab, where the operator machine has an inventory,
+ * it records the session and reads every node over SSH instead.
  */
 public final class ManifestTool {
 
@@ -39,22 +44,40 @@ public final class ManifestTool {
     }
 
     public static int run(List<String> args) {
-        return run(args, new ProcessCommandRunner(), System.out);
+        return run(args, new ProcessCommandRunner(), System.out, Lab.ofOperator(), ToolEnvironment.current());
     }
 
-    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput) {
+    /**
+     * {@code manifest start} for a caller in the same JVM, such as the desktop service: opens the run and gives its id,
+     * recording these TARANTINO_ variables with the environment's (SPEC §9 and §14.2).
+     */
+    public static String open(Path runsDirectory, String experiment, int clientConcurrency, List<String> command, Map<String, String> variables) {
+        Map<String, String> environment = new HashMap<>(ToolEnvironment.current());
+        environment.putAll(variables);
+        return start(runsDirectory, experiment, clientConcurrency, command, new ProcessCommandRunner(), Lab.ofOperator(),
+                ServiceConfiguration.tarantinoVariables(environment)).runId();
+    }
+
+    /** {@code manifest finish} for a caller in the same JVM. */
+    public static void close(Path runDirectory) {
+        finish(runDirectory, Lab.ofOperator());
+    }
+
+    static int run(List<String> args, CommandRunner runner, PrintStream runIdOutput, Optional<Lab> lab,
+                   Map<String, String> environment) {
         if (isStart(args)) {
             Manifest manifest = start(Path.of(args.get(1)), args.get(2), Integer.parseInt(args.get(CLIENT_CONCURRENCY)),
-                    args.subList(ARGUMENTS_BEFORE_COMMAND + 1, args.size()), runner);
+                    args.subList(ARGUMENTS_BEFORE_COMMAND + 1, args.size()), runner, lab,
+                    ServiceConfiguration.tarantinoVariables(environment));
             runIdOutput.println(manifest.runId());
             return DONE;
         }
         if (args.size() == 3 && args.getFirst().equals("trial") && TrialName.isValid(args.get(2))) {
-            recordTrial(Path.of(args.get(1)), args.get(2), runner);
+            recordTrial(Path.of(args.get(1)), args.get(2), runner, lab);
             return DONE;
         }
         if (args.size() == 2 && args.getFirst().equals("finish")) {
-            finish(Path.of(args.get(1)));
+            finish(Path.of(args.get(1)), lab);
             return DONE;
         }
         LOGGER.error(USAGE);
@@ -66,23 +89,33 @@ public final class ManifestTool {
                 && args.get(CLIENT_CONCURRENCY).matches("\\d+") && args.get(ARGUMENTS_BEFORE_COMMAND).equals(COMMAND_SEPARATOR);
     }
 
-    private static Manifest start(Path runsDirectory, String experiment, int clientConcurrency, List<String> command, CommandRunner runner) {
+    private static Manifest start(Path runsDirectory, String experiment, int clientConcurrency, List<String> command,
+                                  CommandRunner runner, Optional<Lab> lab, Map<String, String> tarantinoVariables) {
         GitState git = GitState.of(runner);
         RunContext run = runContext(experiment, git.commit(), runsDirectory);
-        Manifest manifest = new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null,
-                HostInfo.of(runner, runsDirectory), DockerState.of(runner), ServiceConfiguration.ofComposeServices(runner),
-                clientConcurrency, List.of());
+        HostInfo host = HostInfo.of(runner, runsDirectory);
+        Manifest manifest = lab
+                .map(session -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host, null, Map.of(),
+                        session.session(experiment, run.runId()), session.nodes(runner), tarantinoVariables, clientConcurrency, List.of()))
+                .orElseGet(() -> new Manifest(run.runId(), git, List.copyOf(command), Instant.now(), null, host,
+                        DockerState.of(runner), ServiceConfiguration.ofComposeServices(runner), null, List.of(),
+                        tarantinoVariables, clientConcurrency, List.of()));
         LOGGER.info("Started run {} in {}", manifest.runId(), manifest.writeTo(run.runDirectory()));
         return manifest;
     }
 
-    private static void recordTrial(Path runDirectory, String trial, CommandRunner runner) {
-        Manifest withTrial = Manifest.readFrom(runDirectory).withTrial(new Trial(trial, ServiceConfiguration.ofComposeServices(runner)));
-        LOGGER.info("Recorded trial {} of run {} in {}", trial, withTrial.runId(), withTrial.writeTo(runDirectory));
+    private static void recordTrial(Path runDirectory, String trialName, CommandRunner runner, Optional<Lab> lab) {
+        Trial trial = lab.map(session -> new Trial(trialName, Map.of(), session.processes(runner)))
+                .orElseGet(() -> new Trial(trialName, ServiceConfiguration.ofComposeServices(runner), Map.of()));
+        Manifest withTrial = Manifest.readFrom(runDirectory).withTrial(trial);
+        LOGGER.info("Recorded trial {} of run {} in {}", trialName, withTrial.runId(), withTrial.writeTo(runDirectory));
     }
 
-    private static void finish(Path runDirectory) {
-        Manifest finished = Manifest.readFrom(runDirectory).withEnd(Instant.now());
+    private static void finish(Path runDirectory, Optional<Lab> lab) {
+        Manifest started = Manifest.readFrom(runDirectory);
+        Manifest finished = lab.map(session -> started.withNodes(session.withClockOffsetsAtEnd(started.nodes())))
+                .orElse(started)
+                .withEnd(Instant.now());
         LOGGER.info("Finished run {} in {}", finished.runId(), finished.writeTo(runDirectory));
     }
 

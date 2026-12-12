@@ -6,6 +6,7 @@ import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.model.RebuildStatus;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
@@ -32,7 +33,7 @@ class MongoRebuildsTest {
 
     @Test
     void opensARebuildOfTheGenerationAfterTheCurrentOne() {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
 
         assertEquals(OF_THE_SECOND_GENERATION, new MongoRebuilds(database()).open());
 
@@ -46,7 +47,7 @@ class MongoRebuildsTest {
 
     @Test
     void twoRequestsAtOnceOpenOneRebuildAndBothGetIt() throws Exception {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         MongoRebuilds rebuilds = new MongoRebuilds(database());
 
         List<Rebuild> answers = TwoAtOnce.call(rebuilds::open);
@@ -70,7 +71,7 @@ class MongoRebuildsTest {
     @Test
     void opensTheGenerationAfterTheLastTargetWhenThePointerWasReadBeforeItsSwitch() {
         Date switchedAt = new Date();
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         indexState().insertOne(new Document(MongoFields.ID, MongoCollections.REBUILD)
                 .append(MongoFields.TARGET_GENERATION, 2).append(MongoFields.STATUS, RebuildStatus.DONE.name())
                 .append(MongoFields.REQUESTED_AT, switchedAt).append(MongoFields.SWITCHED_AT, switchedAt));

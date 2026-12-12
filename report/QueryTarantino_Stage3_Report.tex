@@ -1,0 +1,155 @@
+\documentclass[11pt,a4paper]{article}
+
+\PassOptionsToPackage{hyphens,obeyspaces,spaces}{url}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,backgrounds}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{inkprimary}{HTML}{0B0B0B}
+\definecolor{inksecondary}{HTML}{52514E}
+\definecolor{inkmuted}{HTML}{8A8984}
+\definecolor{gridline}{HTML}{E4E3DF}
+\definecolor{hostfill}{HTML}{F6F5F2}
+\definecolor{designlocal}{HTML}{2A78D6}
+\definecolor{designgrid}{HTML}{EB6834}
+
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\run}[1]{\nolinkurl{#1}}
+\newcommand{\spec}[1]{\code{SPEC.md}~\S#1}
+\newcommand{\repourl}{\url{https://github.com/Query-Tarantino/stage_3}}
+\newcommand{\videourl}{\textbf{[pending, F6: the unlisted YouTube link of the video]}}
+\newcommand{\pending}[1]{\textbf{[pending, #1]}}
+\newcommand{\reportpart}[2]{\IfFileExists{sections/#1.tex}{\input{sections/#1}}{#2}}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framesep=3pt,
+  rulecolor=\color{black!25},
+  aboveskip=6pt,
+  belowskip=4pt,
+  showstringspaces=false,
+  breaklines=true,
+}
+
+\pgfplotsset{
+  report/.style={
+    width=7.4cm,
+    height=5.4cm,
+    axis lines*=left,
+    axis line style={inkmuted},
+    tick style={inkmuted},
+    major tick length=2pt,
+    ymajorgrids,
+    grid style={gridline},
+    tick label style={font=\footnotesize, color=inksecondary},
+    label style={font=\footnotesize, color=inkprimary},
+    title style={font=\small, color=inkprimary},
+    legend style={font=\footnotesize, draw=none, fill=none, text=inkprimary},
+    legend cell align=left,
+    every axis plot/.append style={line width=1.1pt},
+  },
+}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\hypersetup{
+  pdftitle={Search Engine Project: Stage 3. Building and Evaluating a Distributed Search Cluster},
+  pdfauthor={Query Tarantino: Abel Castro Villar, Hugo Gonz\'alez Fern\'andez, Javier Mart\'in Rodr\'iguez, M\'aximo Prosperi Reynoso},
+}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+{\large\bfseries Big Data - Bachelor's Degree in Data Science and Engineering\par}
+\vspace{0.3cm}
+{\large Universidad de Las Palmas de Gran Canaria\par}
+\vspace{0.3cm}
+{Academic Year 2026-2027\par}
+
+\vspace{2.6cm}
+{\fontsize{26}{32}\selectfont Search Engine Project: Stage 3\par}
+\vspace{0.4cm}
+{\Large Building and Evaluating a Distributed Search Cluster\par}
+
+\vspace{2.6cm}
+{\large\textbf{Group Name:} Query Tarantino\par}
+\vspace{0.6cm}
+{\textbf{GitHub Repository:}\par}
+\vspace{0.15cm}
+{\repourl\par}
+\vspace{0.4cm}
+{\textbf{Demonstration Video:}\par}
+\vspace{0.15cm}
+{\videourl\par}
+
+\vspace{2.0cm}
+{\large\textbf{Team Members:}\par}
+\vspace{0.4cm}
+\begin{tabular}{@{}l@{\hspace{1.6cm}}l@{}}
+\textbf{Abel Castro Villar} & ID: 78593645T \\
+\textbf{Hugo González Fernández} & ID: 54587350R \\
+\textbf{Javier Martín Rodríguez} & ID: 43386897L \\
+\textbf{Máximo Prosperi Reynoso} & ID: 42252471E \\
+\end{tabular}
+
+\vfill
+{December 2026\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\tableofcontents
+\newpage
+
+\reportpart{2-objectives}{\section{Objectives and Alternatives}\label{sec:objectives}\pending{B: part 2}}
+\reportpart{3-deployment}{\section{Deployment and Coordination}\label{sec:deployment}\pending{A and C: part 3}}
+\reportpart{4-method}{\section{Experimental Method}\label{sec:method}\pending{D: part 4}}
+
+\section{Results}
+\label{sec:results}
+
+Every table and figure of this section names the runs it comes from under it, and Appendix~\ref{app:runs} maps each
+one to its run folder in \code{benchmarks/runs/}, its file and the command that produced it. Every number has its
+unit. A difference smaller than its 95\,\% confidence interval is called inconclusive.
+
+\reportpart{5-comparison}{\subsection{The two designs compared}\label{sec:results-comparison}\pending{B: part 5}}
+\reportpart{5-routing}{\subsection{Readiness and rerouting}\label{sec:results-routing}\pending{C: part 5}}
+\reportpart{5-faults}{\subsection{Node failures}\label{sec:results-faults}\pending{D: part 5}}
+
+\reportpart{6-choice}{\section{Design Choice}\label{sec:choice}\pending{B: part 6}}
+
+\appendix
+\clearpage
+\reportpart{A-reproducibility}{\section{Reproducibility}\label{app:runs}\pending{D: the appendices}}
+
+\end{document}

@@ -1,0 +1,138 @@
+\subsection{Node failures}
+\label{sec:results-faults}
+
+Each fault run of Table~\ref{tab:scenarios} leaves a \code{timeline.csv}, one row per second of the load with its
+answers, failures, timeouts, gateway retries, stale and incorrect answers, the workers in \code{query_ready}, the Consul
+state of each search instance and the events of that second; an \code{integrity.json}; and its figures in
+\code{summary.csv}. All instants are on the operator machine's clock, and those from a node's log are shifted by that
+node's clock offset, measured at the start of the run. An outage that ended is called an outage: a service that came
+back after one is reported with both numbers, the seconds it was unavailable and the seconds it took to recover.
+
+\subsubsection{Fault timelines}
+
+Figure~\ref{fig:timelines} puts, for one run of each scenario and design, the fault, the rerouting, the takeover and
+the return on one axis. Table~\ref{tab:recovery} gives the figures of every run.
+
+\begin{figure}[ht]
+\centering
+\fbox{\parbox{0.9\textwidth}{\centering\vspace{1.5cm}\pending{F6: one panel per scenario and design from
+\code{timeline.csv}: requests answered, failed and timed out per second; the workers in \code{query_ready}; and marks
+for \code{failed_at}, the first \code{routing} line without the stopped nodes, the first takeover, \code{restored_at}
+and \code{recovered_at}}\vspace{1.5cm}}}
+\caption{Fault timelines. Runs: \pending{F6: one \code{run_id} per panel}.}
+\label{fig:timelines}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}L{0.9cm}YYYYYY@{}}
+\toprule
+Scenario & Design & Detection (s) & Takeover (s) & Unavailable (s) & Longest outage (s) & Failed / timed out & Recovery (s) \\
+\midrule
+\code{F1-one-node} & \code{local} & \pending{F6} & & & & & \\
+ & \code{grid} & \pending{F6} & & & & & \\
+\code{F1p-one-node-paused} & \code{local} & \pending{F6} & & & & & \\
+ & \code{grid} & \pending{F6} & & & & & \\
+\code{F2-two-nodes} & \code{local} & \pending{F6} & & & & & \\
+ & \code{grid} & \pending{F6} & & & & & \\
+\code{L1-majority-loss} & \code{local} & \pending{F6} & & & & & \\
+ & \code{grid} & \pending{F6} & & & & & \\
+\bottomrule
+\end{tabularx}
+\caption{Recovery figures (\spec{8.4}): mean and range over the runs of each scenario. Detection is from
+\code{failed_at} to the first \code{routing} line of \code{n1} without the stopped workers; takeover, to the first claim
+by a surviving worker of work the stopped nodes held. Runs: \pending{F6}.}
+\label{tab:recovery}
+\end{table}
+
+\pending{F6: one paragraph per scenario, in the order of Table~\ref{tab:scenarios}, that sets the observed behaviour of
+each design against the expected behaviour its script printed before the fault (\spec{8.3}): when the stopped search
+instances left \code{query_ready}, who took over each held book and batch and when, how many searches failed or timed
+out and why, and when the restored workers answered and claimed work again, each with its video timestamp where the
+video shows it. A deviation from the prediction is explained, never adjusted.}
+
+\subsubsection{Interruption and data loss}
+
+Table~\ref{tab:fault-summary} answers, for each design and from \code{fault-summary.csv}, how many concurrent node
+losses were tested, which runs had no observed interruption and which had no observed data loss. A run had no observed
+interruption only if no second of its load went without a \code{200} and no request failed or timed out; it had no
+observed data loss only if \code{integrity.json} lists no corrupt or lost document, no missing work and no duplicate.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{1.4cm}L{2.4cm}YY@{}}
+\toprule
+Design & Node losses tested & Runs without observed interruption & Runs without observed data loss \\
+\midrule
+\code{local} & \pending{F6} & \pending{F6} & \pending{F6} \\
+\code{grid} & \pending{F6} & \pending{F6} & \pending{F6} \\
+\bottomrule
+\end{tabularx}
+\caption{Fault summary by design, from \code{fault-summary.csv}. Runs: \pending{F6}.}
+\label{tab:fault-summary}
+\end{table}
+
+\subsubsection{Integrity}
+
+\code{bench integrity} checks four things after every fault run (\spec{8.5}). \textbf{Documents}: every node that
+should hold a copy is asked for its digest, and each book is \code{ok}, \code{under_replicated},
+\code{inaccessible} (no good copy reachable, some copy on a node that does not answer), \code{corrupt} or \code{lost}.
+\textbf{States}: every book is \code{PUBLISHED} and in exactly one published batch of the current generation.
+\textbf{Index}: every ready instance is on the same index version, and the terms, postings and books it holds add up to
+those of the published batches. \textbf{Work}: every document and index update acknowledged before
+\code{recovered_at} is still there, and each book and batch the stopped nodes held ended finished by its owner, taken
+over by another worker or retried. \code{corrupt}, \code{lost}, missing work and duplicates are data loss; an
+\code{inaccessible} book is unavailable, not lost, and must be gone once the nodes are back.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}L{0.9cm}YYYYY@{}}
+\toprule
+Scenario & Design & Documents ok / under-replicated / inaccessible & Corrupt or lost & States & Index & Work: missing,
+  duplicated, held outcomes \\
+\midrule
+\code{F1-one-node} & \code{local} & \pending{F6} & & & & \\
+ & \code{grid} & \pending{F6} & & & & \\
+\code{F1p-one-node-paused} & \code{local} & \pending{F6} & & & & \\
+ & \code{grid} & \pending{F6} & & & & \\
+\code{F2-two-nodes} & \code{local} & \pending{F6} & & & & \\
+ & \code{grid} & \pending{F6} & & & & \\
+\code{L1-majority-loss} & \code{local} & \pending{F6} & & & & \\
+ & \code{grid} & \pending{F6} & & & & \\
+\bottomrule
+\end{tabularx}
+\caption{Integrity after each fault run, from \code{integrity.json}, worst run of each scenario and design. Runs:
+\pending{F6}.}
+\label{tab:integrity}
+\end{table}
+
+\subsubsection{Lost messages}
+
+A worker takes its messages inside a Hazelcast transaction and commits it only after the job, so a message held by a
+worker that dies goes back to its queue when Hazelcast removes the member; with \code{TARANTINO_QUEUE_TAKE=plain}, only
+\code{control}'s count of waiting books enqueues it again. \code{queue-take} runs rows 05 and 06 of \spec{8.2} five
+times each with each take, on one computer, and \code{bench recovery-delay} measures the seconds from the crash to the
+next claim of each book it left behind. For comparison, in Stage~2 the broker of \code{activemq-persistent}
+redelivered the messages of a crashed service, and the books of its rows 04 and 05 were claimed again at a median of
+3.8 and 5.0\,s after the failure, with no requeue by \code{control} (\run{20261106-073911-recovery-delay-c1376c7}). Those
+rows stop the service at other points than rows 05 and 06 here, so the comparison is of how a message comes back, not of
+the same crash.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{4.2cm}YY@{}}
+\toprule
+Take & Row 05, \code{crawler} (s) & Row 06, \code{indexer} (s) \\
+\midrule
+\code{transactional} & \pending{F5} & \pending{F5} \\
+\code{plain} & \pending{F5} & \pending{F5} \\
+\bottomrule
+\end{tabularx}
+\caption{Median seconds from the crash to the next claim of each book the crash left behind, from
+\code{recovery-delay.csv}. Runs: \pending{F5}.}
+\label{tab:queue-take}
+\end{table}

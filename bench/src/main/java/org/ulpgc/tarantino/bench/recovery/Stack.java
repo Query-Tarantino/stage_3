@@ -1,6 +1,6 @@
 package org.ulpgc.tarantino.bench.recovery;
 
-/** The endpoints the recovery checks ask, through nginx (SPEC §6). A request that gets no answer throws. */
+/** The endpoints the recovery checks ask, through a gateway (SPEC §6). A request that gets no answer throws. */
 public interface Stack {
 
     Answer controlStatus();

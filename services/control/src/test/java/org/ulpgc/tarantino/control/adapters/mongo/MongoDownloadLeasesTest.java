@@ -48,6 +48,7 @@ class MongoDownloadLeasesTest {
         assertEquals(BookStatus.QUEUED.name(), state.getString(MongoFields.STATUS));
         assertEquals(BookErrorCode.LEASE_EXPIRED.name(), state.getString(MongoFields.LAST_ERROR));
         assertFalse(state.containsKey(MongoFields.CLAIM_ID));
+        assertFalse(state.containsKey(MongoFields.OWNER));
         assertFalse(state.containsKey(MongoFields.LEASE_UNTIL));
     }
 
@@ -82,6 +83,7 @@ class MongoDownloadLeasesTest {
         Document state = state(1342);
         assertEquals(BookErrorCode.LEASE_EXPIRED.name(), state.getString(MongoFields.LAST_ERROR));
         assertEquals(before.getDate(MongoFields.ENQUEUED_AT), state.getDate(MongoFields.ENQUEUED_AT));
+        assertFalse(state.containsKey(MongoFields.OWNER));
     }
 
     @Test
@@ -114,6 +116,7 @@ class MongoDownloadLeasesTest {
         String claimId = "claim-" + bookId;
         states().updateOne(Filters.eq(MongoFields.ID, bookId), set(new Document(MongoFields.STATUS, BookStatus.DOWNLOADING.name())
                 .append(MongoFields.CLAIM_ID, claimId)
+                .append(MongoFields.OWNER, "n3-w1")
                 .append(MongoFields.ATTEMPTS, attempts)
                 .append(MongoFields.LEASE_UNTIL, nowPlus(leaseLeft))
                 .append(MongoFields.ENQUEUED_AT, nowPlus(LONG_AGO))));

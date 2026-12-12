@@ -6,13 +6,12 @@ import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.ReturnDocument;
-import com.mongodb.client.model.Sorts;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.model.BookErrorCode;
 import org.ulpgc.tarantino.common.model.BookStatus;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
-import org.ulpgc.tarantino.crawler.model.ClaimedBook;
+import org.ulpgc.tarantino.crawler.model.book.DownloadedDocument;
 import org.ulpgc.tarantino.crawler.ports.BookClaims;
 
 import java.time.Duration;
@@ -23,12 +22,16 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ATTEMPTS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.BYTES;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.CLAIM_ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.DOWNLOADED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ENQUEUED_AT;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LAST_ERROR;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.LOCATIONS;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.OWNER;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.SHA256;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.STATUS;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.UPDATED_AT;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
@@ -37,8 +40,8 @@ import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.set;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.setThenUnset;
 
 /**
- * “Claim a book”, “Claim the next book”, “Renew a book”, “Finish a download” and “Fail a download” (SPEC §5.1), each a single conditional
- * write.
+ * “Claim a book”, “Renew a book”, “Finish a download” and “Fail a download” (SPEC §5.1), each a single conditional write.
+ * A claim records this worker as the book's {@code owner}, which the book keeps only while it is {@code DOWNLOADING}.
  */
 public class MongoBookClaims implements BookClaims {
 
@@ -47,11 +50,13 @@ public class MongoBookClaims implements BookClaims {
     private final MongoCollection<Document> states;
     private final Duration lease;
     private final int maxAttempts;
+    private final String workerId;
 
-    public MongoBookClaims(MongoDatabase database, Duration lease, int maxAttempts) {
+    public MongoBookClaims(MongoDatabase database, Duration lease, int maxAttempts, String workerId) {
         this.states = database.getCollection(MongoCollections.BOOK_STATES);
         this.lease = lease;
         this.maxAttempts = maxAttempts;
+        this.workerId = workerId;
     }
 
     @Override
@@ -61,21 +66,10 @@ public class MongoBookClaims implements BookClaims {
         return states.updateOne(queued, set(claimChange(claimId))).getMatchedCount() == 1 ? Optional.of(claimId) : Optional.empty();
     }
 
-    /** “Claim the next book”: the oldest {@code QUEUED} book by {@code enqueued_at} and {@code _id}, claimed in the same write. */
-    @Override
-    public Optional<ClaimedBook> claimNext() {
-        String claimId = UUID.randomUUID().toString();
-        FindOneAndUpdateOptions oldestFirst = new FindOneAndUpdateOptions()
-                .sort(Sorts.ascending(ENQUEUED_AT, ID))
-                .returnDocument(ReturnDocument.AFTER)
-                .projection(Projections.include(ENQUEUED_AT));
-        return Optional.ofNullable(states.findOneAndUpdate(Filters.eq(STATUS, BookStatus.QUEUED.name()), set(claimChange(claimId)), oldestFirst))
-                .map(state -> new ClaimedBook(state.getInteger(ID), claimId, state.getDate(ENQUEUED_AT).toInstant()));
-    }
-
     private Document claimChange(String claimId) {
         return new Document(STATUS, BookStatus.DOWNLOADING.name())
                 .append(CLAIM_ID, claimId)
+                .append(OWNER, workerId)
                 .append(LEASE_UNTIL, nowPlus(lease))
                 .append(ATTEMPTS, new Document("$add", List.of("$" + ATTEMPTS, 1)))
                 .append(UPDATED_AT, NOW);
@@ -89,13 +83,16 @@ public class MongoBookClaims implements BookClaims {
     }
 
     @Override
-    public boolean finish(int bookId, String claimId) {
+    public boolean finish(int bookId, String claimId, DownloadedDocument document) {
         Document change = new Document(STATUS, BookStatus.DOWNLOADED.name())
+                .append(LOCATIONS, document.locations())
+                .append(SHA256, document.sha256())
+                .append(BYTES, document.bytes())
                 .append(DOWNLOADED_AT, NOW)
                 .append(ENQUEUED_AT, NOW)
                 .append(UPDATED_AT, NOW)
                 .append(LAST_ERROR, null);
-        return states.updateOne(downloading(bookId, claimId), setThenUnset(change, CLAIM_ID, LEASE_UNTIL)).getMatchedCount() == 1;
+        return states.updateOne(downloading(bookId, claimId), setThenUnset(change, CLAIM_ID, OWNER, LEASE_UNTIL)).getMatchedCount() == 1;
     }
 
     /**
@@ -108,7 +105,7 @@ public class MongoBookClaims implements BookClaims {
                 .append(LAST_ERROR, reason.name())
                 .append(UPDATED_AT, NOW);
         List<Document> change = List.of(new Document("$set", outcome), new Document("$set", enqueuedNowIfQueued()),
-                new Document("$unset", List.of(CLAIM_ID, LEASE_UNTIL)));
+                new Document("$unset", List.of(CLAIM_ID, OWNER, LEASE_UNTIL)));
         FindOneAndUpdateOptions endState = new FindOneAndUpdateOptions()
                 .returnDocument(ReturnDocument.AFTER)
                 .projection(Projections.include(STATUS));

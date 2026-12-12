@@ -2,6 +2,7 @@ package org.ulpgc.tarantino.control.commands;
 
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.model.BookTask;
+import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.operations.TransitionLog;
 
 import java.time.Clock;
@@ -20,7 +21,7 @@ class SeedCommandTest {
 
     private final Set<Integer> states = new HashSet<>();
     private final List<BookTask> queue = new ArrayList<>();
-    private final SeedCommand seed = new SeedCommand(states::add, queue::add, new TransitionLog(), Clock.fixed(NOW, ZoneOffset.UTC));
+    private final SeedCommand seed = new SeedCommand(states::add, queue::add, new TransitionLog(new WorkerIdentity("n1-w1", "n1")), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void enqueuesOnlyTheBooksItCreates() {

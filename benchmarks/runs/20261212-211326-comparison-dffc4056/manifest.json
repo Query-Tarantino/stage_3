@@ -1,0 +1,26 @@
+{
+  "run_id" : "20261212-211326-comparison-dffc4056",
+  "git" : {
+    "commit" : "dffc4056",
+    "clean" : false,
+    "branch" : "dev"
+  },
+  "command" : [ "bench", "comparison", "benchmarks/runs/20261211-120717-design-comparison-4be0547", "benchmarks/runs/20261211-124946-grid-backups-4be0547", "benchmarks/runs/20261211-125431-design-comparison-4be0547", "benchmarks/runs/20261211-133636-grid-backups-4be0547", "benchmarks/runs/20261211-134133-design-comparison-4be0547", "benchmarks/runs/20261211-142411-grid-backups-4be0547" ],
+  "start" : "2026-12-12T21:13:26.826893Z",
+  "end" : "2026-12-12T21:13:26.964299Z",
+  "host" : {
+    "cpu" : "Apple M4",
+    "cores" : 10,
+    "memory_bytes" : 25769803776,
+    "disk_bytes" : 494384795648,
+    "free_disk_bytes" : 136481882112,
+    "operating_system" : "Mac OS X 27.2.1 aarch64"
+  },
+  "docker" : null,
+  "services" : { },
+  "session" : null,
+  "nodes" : [ ],
+  "tarantino_variables" : { },
+  "client_concurrency" : 0,
+  "trials" : [ ]
+}

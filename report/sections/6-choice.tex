@@ -1,0 +1,150 @@
+\section{Design Choice}
+\label{sec:choice}
+
+\subsection{The rule}
+
+The design this report recommends is chosen by six steps, in this order, committed to \spec{9} before the first run of
+the campaign, so the order cannot have been picked after the numbers. A step decides only where \code{pairs.csv}, or the
+fault summary for steps~1, 2 and~6, shows a difference between the designs; otherwise the next step is taken.
+
+\begin{enumerate}
+\item A design that fails \code{checks equivalence} in any trial, or that loses acknowledged data in a scenario within
+  its tolerance, is out.
+\item In \code{F1-one-node}, a design with an observed interruption (\spec{8.4}) in any run loses to one without.
+\item At \code{W4} with 32 clients, the lower \code{search_latency_p95}, and then the higher \code{search_throughput}.
+\item At \code{W4}, the lower \code{index_memory} plus \code{index_backup_memory} per worker, and then the lower
+  \code{node_network_in} plus \code{node_network_out} during the search phases.
+\item The lower \code{index_freshness_all} at p95.
+\item In \code{F2-two-nodes}, the shorter mean \code{recovery_seconds}.
+\end{enumerate}
+
+The order puts correctness and data first, because a fast design that answers wrong or loses acknowledged work is not a
+candidate; then availability within the tolerance both designs declare, one node; then search, the service the cluster
+exists for, at the largest configuration and the middle load; and then cost, freshness and recovery beyond tolerance.
+Before measuring, we judged these last three to be real differences but second-order for this workload.
+
+\subsection{The rule, step by step}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{0.8cm}L{4.3cm}YL{2.2cm}@{}}
+\toprule
+Step & Evidence & What it shows & Decides \\
+\midrule
+1 & \code{equivalence/} of every trial; \code{fault-summary.csv} & All 24 trials of both designs passed; no
+  \code{F1-one-node} run of either lost acknowledged data & No \\
+2 & \code{fault-summary.csv} and \code{timeline.csv} of \code{F1-one-node} & No interruption in any of the three runs
+  of either design & No \\
+3 & \code{pairs.csv}, \code{W4}, 32 clients & p95 of 2.89\,ms in \code{local} and 5.53\,ms in \code{grid}, a
+  difference of \(2.64 \pm 0.92\)\,ms & \code{local} \\
+4 & \code{pairs.csv}, \code{W4}; \code{placement/} and \code{nodes/} & 290 and 237\,MiB per worker, inside the
+  interval; \code{grid} receives 17 to 24\,MiB/s more per node with 8 clients & Not reached \\
+5 & \code{freshness.csv} of \code{index-freshness} & p95 of \code{index_freshness_all} of 19\,ms in \code{grid},
+  below the p50 of \code{local}, 37\,ms & Not reached \\
+6 & \code{fault-summary.csv} of \code{F2-two-nodes} & Recovered in 172\,s in \code{local} and 208\,s in
+  \code{grid}, one run each & Not reached \\
+\bottomrule
+\end{tabularx}
+\caption{The decision rule applied to the official runs: \code{20261211-120717}, \code{20261211-125431} and
+\code{20261211-134133} of \code{design-comparison} through \code{20261212-211326-comparison-dffc4056}; the six
+\code{F1-one-node} runs and the two \code{F2-two-nodes} runs in \code{20261211-140345} and \code{20261211-140346}
+of \code{fault-summary}; and \code{20261211-143610} and \code{20261211-151804} of \code{index-freshness}.}
+\label{tab:decision}
+\end{table}
+
+\textbf{Step 1} passes. Every one of the 24 trials of \code{design-comparison} passed \code{checks equivalence} on
+every instance and through the gateway, so both designs answered every query with the same books in the same order;
+and no run of \code{F1-one-node}, the only scenario within the tolerance both designs declare, lost an acknowledged
+document, batch or book in \code{integrity.json}. Neither design is out.
+
+\textbf{Step 2} passes. None of the three \code{F1-one-node} runs of either design had an observed interruption: no
+second of the load went without a \code{200}, and no request failed or timed out. There is no difference to decide on.
+
+\textbf{Step 3} decides. At \code{W4} with 32 clients the p95 latency of \code{local} is 2.89\,ms and that of
+\code{grid} 5.53\,ms, a difference of \(2.64 \pm 0.92\)\,ms, larger than its interval
+(Figure~\ref{fig:designs}). \code{local} also served 27.6 thousand requests/s against 9.0 thousand, though that
+interval is wide because one repetition of \code{grid} answered most of its requests with errors whose cause the
+repository cannot show (Section~\ref{sec:results-comparison}); the p95 alone decides, and it holds in every
+repetition. Steps 4 to 6 are not reached; Table~\ref{tab:decision} still gives what they show, because they are the
+trade-offs below.
+
+\subsection{The chosen design}
+
+The rule chose \code{local} at step 3: with the largest configuration and 32 clients its searches have a p95 latency
+\(2.64 \pm 0.92\)\,ms lower than those of \code{grid}.
+
+\subsection{Trade-offs}
+
+What the chosen design gives up against the other, each with the figure that measures it:
+
+\begin{itemize}
+\item \textbf{Indexing.} \code{local} writes every posting to the MongoDB primary with a majority write concern, and
+  indexes 20.0 books/s at \code{W4} against 87.5 in \code{grid}; a book waits 82.7\,s from its message to its
+  publication, against 12.3\,s (Figure~\ref{fig:designs}). This is the largest thing \code{local} gives up.
+\item \textbf{Memory.} \code{local} holds the whole index in every search instance, 290\,MiB per worker at
+  \code{W4}, and again in MongoDB, 553\,MiB per member; \code{grid} holds each partition 1 +
+  \code{TARANTINO_GRID_BACKUPS} times across the members, 237\,MiB per worker. The difference per worker is inside
+  its interval at four workers, and it grows with the corpus, which \code{local} copies whole to each instance.
+\item \textbf{Network on a search.} \code{local} computes a search on the worker that received it; \code{grid} pays up
+  to one round trip per term, none for a term the receiving worker owns. On the lab's network, which
+  \code{20261211-114318} of \code{lab-network} measured at 52 to 60\,\(\mu\)s of round trip at p50 and 112\,MiB/s
+  between every pair of computers, that cost \code{grid}, at \code{W4}, 1.3\,ms of p95 with 8 clients and
+  2.6\,ms with 32, and each of its nodes received 17 to 24\,MiB/s more with 8 clients: here \code{local} gives up
+  nothing.
+\item \textbf{Freshness.} \code{local} shows a batch on each instance only after that instance loads it; \code{grid}
+  only after the instance refreshes its state. Until every eligible backend answered, an update took 94\,ms at p95 in
+  \code{local} and 19\,ms in \code{grid}.
+\item \textbf{Node loss.} \code{local} keeps searching while one search instance is left; \code{grid} tolerates as many
+  lost nodes as backups, and beyond them answers no search until the rebuild from the documents switches generation
+  (\spec{11.3}). In \code{F2-two-nodes}, beyond the tolerance, \code{local} had no interruption and recovered in
+  172\,s, while \code{grid} was interrupted and recovered in 208\,s, one run each: here \code{local} gives up
+  nothing either.
+\end{itemize}
+
+\subsection{Limits of the choice}
+
+The choice holds for what was measured, and these are its bounds:
+
+\begin{itemize}
+\item One corpus of 2,800 books and one set of keyword queries (\spec{9}), whose whole index fits in one
+  worker's heap: 264 to 322\,MiB per worker in \code{local}, in a heap of 3\,GiB.
+\item The lab: one class of computers, its network as measured in every session by \code{lab-network}, and at most four
+  worker nodes. \code{F3-three-nodes} was not run.
+\item One node lost at a time within tolerance; two and three nodes only as the scenarios beyond tolerance show.
+\item Three repetitions of each configuration, and one run of \code{index-freshness} and of \code{F2-two-nodes} per
+  design, so steps 5 and 6 rest on single runs.
+\item One repetition of \code{grid} at \code{W4} with 32 clients answered most of its requests with errors whose cause
+  the repository cannot show. It does not change step 3, whose p95 holds in every repetition, but it leaves the
+  throughput and the errors of \code{grid} at \code{W4} inconclusive.
+\end{itemize}
+
+\subsection{What would change the decision}
+
+\begin{itemize}
+\item A corpus whose index does not fit in one worker's heap favours \code{grid}, the only one of the two designs that can
+  hold it, as long as the members' heaps together hold 1 + \code{TARANTINO_GRID_BACKUPS} copies.
+\item A query load that tolerates no network hop on the request path favours \code{local}.
+\item A deployment where nodes fail in pairs favours whichever design recovers faster beyond its tolerance; one run each
+  of \code{F2-two-nodes} favoured \code{local}, too few to settle it.
+\item A workload whose updates must be searchable within seconds of ingestion, at a high rate, favours \code{grid}, which
+  indexes four times faster and shows an update five times sooner at p95.
+\item A faster network than the lab's narrows what \code{grid} pays per term.
+\end{itemize}
+
+\subsection{Remaining work}
+
+\begin{itemize}
+\item \textbf{Explain the errors of \code{grid} at \code{W4} with 32 clients.} Repeat \code{design-comparison} at
+  \code{W4} keeping the load generator's per-request file and the gateways' logs, which say which answer each error
+  was.
+\item \textbf{Repeat what rests on one run.} Three runs of \code{index-freshness} and of \code{F2-two-nodes} per design
+  would give steps 5 and 6 an interval, and \code{F3-three-nodes} the six-node bound.
+\item \textbf{Run what the session left out.} \code{index-batch}, \code{W2P4}, \code{F1p-one-node-paused},
+  \code{P1-worker-process} and \code{C1-cold-restart} were not run in the official session.
+\item \textbf{Validate the desktop service on the lab.} Its Java operations replace the shell scripts the official runs
+  used and pass continuous integration, but have not run on the lab cluster.
+\item \textbf{Write \code{local}'s postings faster.} \code{local} indexed 8.3 books/s with one worker, against the 20
+  to 30 we expected, and Stage~2's 33.3: profiling its majority writes to MongoDB over the lab network would say where
+  that gap goes: the round trips of each chunk's majority write, or the primary's disk.
+\end{itemize}

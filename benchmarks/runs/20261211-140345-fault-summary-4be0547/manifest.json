@@ -1,0 +1,26 @@
+{
+  "run_id" : "20261211-140345-fault-summary-4be0547",
+  "git" : {
+    "commit" : "4be0547",
+    "clean" : true,
+    "branch" : "HEAD"
+  },
+  "command" : [ "bench", "fault-summary", "benchmarks/runs/20261211-125131-F1-one-node-local-r1-4be0547", "benchmarks/runs/20261211-130459-F1-one-node-local-r2-4be0547", "benchmarks/runs/20261211-131823-F1-one-node-local-r3-4be0547", "benchmarks/runs/20261211-133151-F2-two-nodes-local-r1-4be0547", "benchmarks/runs/20261211-134756-L1-majority-loss-local-r1-4be0547" ],
+  "start" : "2026-12-11T14:03:45.563360235Z",
+  "end" : "2026-12-11T14:03:45.609576249Z",
+  "host" : {
+    "cpu" : "Intel(R) Core(TM) i7-9700 CPU @ 3.00GHz",
+    "cores" : 8,
+    "memory_bytes" : 16619675648,
+    "disk_bytes" : 109778137088,
+    "free_disk_bytes" : 86687920128,
+    "operating_system" : "Linux 7.1.5-201.fc44.x86_64 amd64"
+  },
+  "docker" : null,
+  "services" : { },
+  "session" : null,
+  "nodes" : [ ],
+  "tarantino_variables" : { },
+  "client_concurrency" : 0,
+  "trials" : [ ]
+}

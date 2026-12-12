@@ -5,6 +5,7 @@ import com.mongodb.client.model.Filters;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
@@ -31,7 +32,7 @@ class MongoOldGenerationsTest {
 
     @Test
     void settlesTheCurrentGenerationOnlyAfterTheGracePeriod() {
-        new IndexState(database()).createPointer();
+        new IndexState(database()).createPointer(IndexDesign.LOCAL);
         assertEquals(OptionalInt.empty(), generations().settledCurrent());
 
         database().getCollection(MongoCollections.INDEX_STATE).updateOne(Filters.eq(MongoFields.ID, MongoCollections.CURRENT),

@@ -1,5 +1,6 @@
 package org.ulpgc.tarantino.indexer.model.book;
 
+import org.ulpgc.tarantino.common.datalake.BookText;
 import org.ulpgc.tarantino.common.language.LanguageCodes;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 

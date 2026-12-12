@@ -4,7 +4,7 @@ import org.ulpgc.tarantino.common.config.CrashPoint;
 
 import java.util.Optional;
 
-/** Stops the service the first time it reaches the point of {@code TARANTINO_CRASH_AT}, without hooks or finally (SPEC §8). */
+/** Stops the worker the first time it reaches the point of {@code TARANTINO_CRASH_AT}, without hooks or finally (SPEC §8.2). */
 public class CrashPoints {
 
     private static final int CRASH_STATUS = 1;

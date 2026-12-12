@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.config.TarantinoService;
+import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.BookTask;
 
 import java.io.IOException;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class TarantinoServerTest {
 
@@ -48,11 +50,37 @@ class TarantinoServerTest {
     }
 
     @Test
+    void tellsTheTimeOfItsProcess() throws IOException, InterruptedException {
+        app = TarantinoServer.start(config(Map.of()), List.of(), NO_ROUTES);
+        Instant before = Instant.now();
+
+        HttpResponse<String> response = get(ProcessTime.PATH);
+
+        assertEquals(200, response.statusCode());
+        Instant now = TarantinoJson.read(response.body(), ProcessTime.class).now();
+        assertFalse(now.isBefore(before) || now.isAfter(Instant.now()));
+    }
+
+    @Test
     void answersInSnakeCaseWithTheSharedMapper() throws IOException, InterruptedException {
         BookTask task = new BookTask(1342, Instant.parse("2026-10-21T10:05:00Z"));
         app = TarantinoServer.start(config(Map.of()), List.of(), routes -> routes.get("/task", context -> context.json(task)));
 
         assertEquals("{\"book_id\":1342,\"enqueued_at\":\"2026-10-21T10:05:00Z\"}", get("/task").body());
+    }
+
+    @Test
+    void acceptsABodyAsLargeAsTheLargestDocumentOfTheCorpus() throws IOException, InterruptedException {
+        app = TarantinoServer.start(config(Map.of()), List.of(), routes -> routes.put("/document",
+                context -> context.result(String.valueOf(context.bodyAsBytes().length))));
+        byte[] largerThanAnyBook = new byte[9 * 1024 * 1024];
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/document"))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(largerThanAnyBook)).build();
+
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertEquals(String.valueOf(largerThanAnyBook.length), response.body());
     }
 
     @Test

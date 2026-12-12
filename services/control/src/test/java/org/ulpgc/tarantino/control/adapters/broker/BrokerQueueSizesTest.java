@@ -6,11 +6,13 @@ import com.hazelcast.core.HazelcastInstance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.config.QueueTake;
 import org.ulpgc.tarantino.common.hazelcast.BookTaskQueue;
 import org.ulpgc.tarantino.common.hazelcast.HazelcastBroker;
 import org.ulpgc.tarantino.common.messaging.MessagingContracts;
 import org.ulpgc.tarantino.common.model.BookTask;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +39,7 @@ class BrokerQueueSizesTest {
 
     @Test
     void countsTheMessagesWaitingInEachQueue() {
-        BrokerQueueSizes sizes = new BrokerQueueSizes(new HazelcastBroker(member, () -> true));
+        BrokerQueueSizes sizes = new BrokerQueueSizes(new HazelcastBroker(() -> member, () -> true, QueueTake.PLAIN, Duration.ZERO));
         enqueue(MessagingContracts.BOOKS_TO_DOWNLOAD, List.of(1342, 84));
         enqueue(MessagingContracts.BOOKS_TO_INDEX, List.of(11));
 
@@ -47,7 +49,7 @@ class BrokerQueueSizesTest {
 
     @Test
     void countsNothingInEmptyQueues() {
-        BrokerQueueSizes sizes = new BrokerQueueSizes(new HazelcastBroker(member, () -> true));
+        BrokerQueueSizes sizes = new BrokerQueueSizes(new HazelcastBroker(() -> member, () -> true, QueueTake.PLAIN, Duration.ZERO));
 
         assertEquals(0, sizes.downloads());
         assertEquals(0, sizes.index());

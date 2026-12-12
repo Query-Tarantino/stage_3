@@ -1,0 +1,26 @@
+Expected behaviour (grid, W4):
+  H1: the course load client runs its full ramp against the public gateway of n1 without modification except the address
+  H2: every /documents/{words} request logged by the gateways answers identically to GET /search (checks documents exits 0 and writes documents.json)
+  H3: client stdout is saved to course-client.log with one status line per minute; the run records the JAR SHA-256 and exact command
+course_client_jar=/users/entrar/load-test.jar
+course_client_jar_sha256=fed53e274468d61e478b21d6e3b56532ea9b7134b85b3fdabdb4f5ab0395155d
+course_client_command=java -jar load-test.jar http://10.22.146.66:8080
+Corpus: cluster/sync-mirror.sh --check matched workload/corpus.sha256 before deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+2026-12-11T14:35:29.360623591Z | Requests: 571 | AVG response time: 5.024518388791594 ms | Exceptions: 0 | Threads: 1 | Sleep time: 100 ms
+2026-12-11T14:36:29.361038684Z | Requests: 1154 | AVG response time: 3.835355285961872 ms | Exceptions: 0 | Threads: 2 | Sleep time: 100 ms
+2026-12-11T14:37:29.361686451Z | Requests: 1736 | AVG response time: 3.4965437788018434 ms | Exceptions: 0 | Threads: 3 | Sleep time: 100 ms
+2026-12-11T14:38:29.361315959Z | Requests: 2323 | AVG response time: 3.2703400774860096 ms | Exceptions: 0 | Threads: 4 | Sleep time: 100 ms
+2026-12-11T14:39:29.362024393Z | Requests: 2900 | AVG response time: 3.245862068965517 ms | Exceptions: 0 | Threads: 5 | Sleep time: 100 ms
+2026-12-11T14:40:29.361829132Z | Requests: 3485 | AVG response time: 3.1113342898134864 ms | Exceptions: 0 | Threads: 6 | Sleep time: 100 ms
+2026-12-11T14:41:29.361508811Z | Requests: 4073 | AVG response time: 3.003928308372207 ms | Exceptions: 0 | Threads: 7 | Sleep time: 100 ms
+2026-12-11T14:42:29.362193681Z | Requests: 4661 | AVG response time: 2.9034541943788885 ms | Exceptions: 0 | Threads: 8 | Sleep time: 100 ms
+2026-12-11T14:43:29.362707804Z | Requests: 9067 | AVG response time: 2.760008823205029 ms | Exceptions: 0 | Threads: 8 | Sleep time: 50 ms
+2026-12-11T14:44:29.362229030Z | Requests: 17251 | AVG response time: 2.6759028462118137 ms | Exceptions: 0 | Threads: 8 | Sleep time: 25 ms
+2026-12-11T14:45:29.362999878Z | Requests: 32522 | AVG response time: 2.620995018756534 ms | Exceptions: 0 | Threads: 8 | Sleep time: 12 ms
+2026-12-11T14:46:29.362253385Z | Requests: 55403 | AVG response time: 2.537281374654802 ms | Exceptions: 0 | Threads: 8 | Sleep time: 6 ms
+2026-12-11T14:47:29.363155458Z | Requests: 88752 | AVG response time: 2.3078578510906795 ms | Exceptions: 0 | Threads: 8 | Sleep time: 3 ms
+2026-12-11T14:48:29.363728365Z | Requests: 165751 | AVG response time: 1.8075788381367233 ms | Exceptions: 0 | Threads: 8 | Sleep time: 1 ms
+course-client: the client never ends, so it was stopped at 900 s, after its ramp
+[main] ERROR org.ulpgc.tarantino.checks.Main - Documents check failed (FUNCTIONAL_MISMATCH): No /documents/ paths found in gateway logs under benchmarks/runs/20261211-143321-course-client-grid-4be0547/gateway
+course-client: checks documents reported mismatches or failed

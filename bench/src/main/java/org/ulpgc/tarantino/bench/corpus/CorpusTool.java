@@ -12,8 +12,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Generates {@code workload/corpus.sha256} once from the cache, and before each run checks the cache against it and
- * writes the run's {@code corpus.json} (SPEC §9).
+ * Generates {@code workload/corpus.sha256} and {@code workload/documents.sha256} once from the cache, and before each
+ * run checks the cache against the first and writes the run's {@code corpus.json} (SPEC §4.6 and §9).
  */
 public final class CorpusTool {
 
@@ -24,6 +24,7 @@ public final class CorpusTool {
     private static final Logger LOGGER = LoggerFactory.getLogger(CorpusTool.class);
     private static final String USAGE = """
             Usage: CorpusTool generate <cache directory> <corpus.sha256>
+                   CorpusTool documents <cache directory> <documents.sha256>
                    CorpusTool check <cache directory> <corpus.sha256> <stopwords file> <run directory>""";
 
     private CorpusTool() {
@@ -37,6 +38,9 @@ public final class CorpusTool {
         if (args.size() == 3 && args.getFirst().equals("generate")) {
             return generate(Path.of(args.get(1)), Path.of(args.get(2)));
         }
+        if (args.size() == 3 && args.getFirst().equals("documents")) {
+            return documents(Path.of(args.get(1)), Path.of(args.get(2)));
+        }
         if (args.size() == 5 && args.getFirst().equals("check")) {
             return check(Path.of(args.get(1)), Path.of(args.get(2)), Path.of(args.get(3)), Path.of(args.get(4)));
         }
@@ -48,6 +52,15 @@ public final class CorpusTool {
         CorpusChecksums checksums = CorpusChecksums.of(new CorpusCache(cache));
         write(checksumsFile, checksums.render());
         LOGGER.info("Wrote the SHA-256 of {} books to {}", checksums.bookIds().size(), checksumsFile);
+        return DONE;
+    }
+
+    private static int documents(Path cache, Path digestsFile) {
+        CorpusCache corpus = new CorpusCache(cache);
+        CorpusChecksums digests = CorpusChecksums.ofDocuments(corpus);
+        write(digestsFile, digests.render());
+        LOGGER.info("Wrote the document digests of {} books to {}; {} texts without both markers left out", digests.bookIds().size(),
+                digestsFile, corpus.texts().size() - digests.bookIds().size());
         return DONE;
     }
 

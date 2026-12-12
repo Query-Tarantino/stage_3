@@ -5,6 +5,7 @@ import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.mongo.IndexState;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
@@ -72,7 +73,7 @@ class MongoRecoveryReadsTest {
 
     private MongoDatabase database() {
         MongoDatabase database = MongoDatabases.database(mongo.uri());
-        new IndexState(database).createPointer();
+        new IndexState(database).createPointer(IndexDesign.LOCAL);
         return database;
     }
 

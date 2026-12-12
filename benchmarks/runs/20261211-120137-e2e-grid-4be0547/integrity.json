@@ -1,0 +1,37 @@
+{
+  "checked_at" : "2026-12-11T12:02:53.670950196Z",
+  "generation" : 1,
+  "documents" : {
+    "ok" : 2000,
+    "under_replicated" : [ ],
+    "inaccessible" : [ ],
+    "lost" : [ ],
+    "corrupt" : [ ],
+    "recorded_another_digest" : [ ]
+  },
+  "states" : {
+    "not_published" : [ ],
+    "in_two_published_batches" : [ ],
+    "published_without_published_batch" : [ ]
+  },
+  "index" : {
+    "design" : "grid",
+    "index_version" : "g1-b10-9449ef92",
+    "published" : {
+      "entries" : 1492364,
+      "postings" : 12239468,
+      "books" : 2000
+    },
+    "not_ready" : [ ],
+    "stale" : [ ],
+    "counts_differ" : [ ],
+    "grid_members_agree" : true,
+    "grid_totals" : {
+      "entries" : 1492364,
+      "postings" : 12239468,
+      "books" : 2000
+    },
+    "books_not_served" : [ ]
+  },
+  "data_loss" : false
+}

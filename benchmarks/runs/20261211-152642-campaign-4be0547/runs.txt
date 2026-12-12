@@ -1,0 +1,2 @@
+step	exit_code	runs
+scripts/bench/role-rotation.sh local	1	20261211-152744-role-rotation-local-4be0547

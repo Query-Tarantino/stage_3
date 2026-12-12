@@ -1,0 +1,119 @@
+\subsection{The two designs compared}
+\label{sec:results-comparison}
+
+Both designs ran at \code{W1} to \code{W4} in three interleaved repetitions, the runs \code{20261211-120717},
+\code{20261211-125431} and \code{20261211-134133} of \code{design-comparison}; the variant without backups in \code{20261211-124946},
+\code{20261211-133636} and \code{20261211-142411} of \code{grid-backups}; and freshness once per design, \code{20261211-143610} for
+\code{local} and \code{20261211-151804} for \code{grid}. \code{bench comparison} read the six runs of the block into
+\code{20261212-211326-comparison-dffc4056}, which \code{pairs.csv} and \code{scaling.csv} below come from. Every one of
+the 24 trials passed \code{checks equivalence} on every instance and through the gateway before a search was timed, so
+both designs answered every query of the corpus with the same books in the same order. A difference is the mean of
+\code{grid} minus that of \code{local}, with the half-width of its 95\,\% confidence interval by Welch's \(t\).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=3 by 1, horizontal sep=1.6cm},
+  report, width=5.3cm, height=4.6cm,
+  xmin=0.7, xmax=4.3, xtick={1,2,3,4}, xticklabels={W1,W2,W3,W4},
+  error bars/y dir=both, error bars/y explicit,
+  error bars/error bar style={line width=0.8pt},
+]
+\nextgroupplot[title={Indexing}, ylabel={books/s}, ymin=0,
+  legend to name=designlegend, legend columns=2]
+\addplot+[color=designlocal, mark=*, mark size=1.6pt] coordinates
+  {(1, 8.25) +- (0, 0.83) (2, 13.83) +- (0, 0.61) (3, 17.05) +- (0, 1.20) (4, 19.97) +- (0, 4.86)};
+\addlegendentry{\code{local}}
+\addplot+[color=designgrid, mark=square*, mark size=1.6pt] coordinates
+  {(1, 34.87) +- (0, 8.95) (2, 51.47) +- (0, 15.25) (3, 65.18) +- (0, 18.05) (4, 87.51) +- (0, 5.24)};
+\addlegendentry{\code{grid}}
+\nextgroupplot[title={Search, 32 clients}, ylabel={thousand requests/s}, ymin=0]
+\addplot+[color=designlocal, mark=*, mark size=1.6pt] coordinates
+  {(1, 9.01) +- (0, 0.17) (2, 16.68) +- (0, 0.20) (3, 22.22) +- (0, 3.53) (4, 27.63) +- (0, 1.17)};
+\addplot+[color=designgrid, mark=square*, mark size=1.6pt] coordinates
+  {(1, 5.91) +- (0, 1.11) (2, 8.11) +- (0, 0.71) (3, 9.63) +- (0, 1.14) (4, 9.01) +- (0, 8.69)};
+\nextgroupplot[title={Search p95, 32 clients}, ylabel={ms}, ymin=0]
+\addplot+[color=designlocal, mark=*, mark size=1.6pt] coordinates
+  {(1, 11.03) +- (0, 0.25) (2, 5.66) +- (0, 0.19) (3, 4.04) +- (0, 1.22) (4, 2.89) +- (0, 0.22)};
+\addplot+[color=designgrid, mark=square*, mark size=1.6pt] coordinates
+  {(1, 10.08) +- (0, 1.97) (2, 7.33) +- (0, 0.77) (3, 6.20) +- (0, 0.90) (4, 5.53) +- (0, 0.98)};
+\end{groupplot}
+\end{tikzpicture}
+
+\pgfplotslegendfromname{designlegend}
+\caption{The two designs from \code{W1} to \code{W4}: books indexed per second, and searches per second and their
+p95 latency with 32 clients. Mean of three repetitions, with the 95\,\% confidence interval as bars. Runs:
+\code{20261211-120717}, \code{20261211-125431} and \code{20261211-134133} of \code{design-comparison}, through
+\code{20261212-211326-comparison-dffc4056}.}
+\label{fig:designs}
+\end{figure}
+
+\subsubsection{Indexing}
+
+\code{grid} indexes between 3.7 and 4.4 times the books per second of \code{local} in every configuration, and the
+difference is larger than its interval everywhere: 34.9 against 8.3 books/s at \code{W1} and 87.5 against 20.0 at
+\code{W4}, a difference of \(67.5 \pm 4.6\) books/s (Figure~\ref{fig:designs}). It follows in \code{time_to_publication}:
+a book waits \(12.3\) s from its message to its batch's publication in \code{grid} at \code{W4}, and \(82.7\) s in
+\code{local}. The hypotheses printed before the first trial fare as follows:
+
+\begin{itemize}
+\item \textbf{H1}, \code{local} at \code{W1} indexes 20 to 30 books/s: refuted. It indexed \(8.25 \pm 0.83\), well
+  below Stage~2's 33.3 with batches of 250. The hypothesis already expected postings writes that wait for a majority
+  of three \code{mongod} over the lab network to cost something, and they cost far more than predicted.
+\item \textbf{H2}, \code{grid} at \code{W1} indexes at least twice \code{local}: holds, at 4.2 times. Its absolute
+  rate, \(34.9 \pm 9.0\) books/s, fell below the 50 to 80 we expected.
+\item \textbf{H3}, \code{local} scales by 1.6 to 1.8 at \code{W2}, 1.9 to 2.2 at \code{W3} and 2.0 to 2.5 at
+  \code{W4}: holds, at 1.68, 2.07 and 2.42.
+\item \textbf{H4}, \code{grid} scales by 1.7 to 1.9, 2.3 to 2.7 and 2.8 to 3.4, and stays above \code{local}: the
+  ratios fell short, at 1.48, 1.87 and 2.51, while \code{grid} stayed above \code{local} in every configuration.
+\end{itemize}
+
+Ingestion outran indexing in every configuration, as both indexing hypotheses assumed: between 94 and 142 books/s,
+with no difference between the designs larger than its interval.
+
+\subsubsection{Search}
+
+\code{local} answers more searches, and faster, in every configuration. With 8 clients it serves between 1.5 and 2.1
+times the requests per second of \code{grid}, and its p95 is lower by 0.9 to 1.4\,ms. With 32 clients the gap
+widens as workers are added: \code{local} goes from 9.0 to 27.6 thousand requests/s from \code{W1} to \code{W4}, 3.07
+times, and \code{grid} from 5.9 to 9.0 thousand, 1.53 times. At \code{W4} the p95 is \(2.89\) ms in \code{local} and
+\(5.53\) ms in \code{grid}, a difference of \(2.64 \pm 0.92\) ms; the only inconclusive p95 is that of \code{W1} with
+32 clients, where one worker serves every search in both designs. With 8 clients \code{grid} does not scale at all,
+5.0 to 5.3 thousand requests/s from \code{W1} to \code{W4}: a \code{local} search is computed in the memory of the
+worker that receives it, while a \code{grid} search waits for one task per term on the member that owns the term.
+
+One repetition stands apart. In \code{20261211-134133}, \code{grid} at \code{W4} with 32 clients answered 758,883 of
+its 908,899 requests with an error, and both other repetitions answered none. The workers logged no error in that
+phase. The load generator's per-request file and the gateways' logs, which would say which answer the errors were, are
+kept out of the repository with the other raw files, so we do not know the cause. It widens the interval of
+\code{grid}'s throughput at \code{W4} to \(\pm 8.7\) thousand requests/s and makes its errors inconclusive; the p95 it
+measured, 5.80\,ms, is close to those of the other two repetitions, 5.72 and 5.08\,ms.
+
+\subsubsection{Memory, network and freshness}
+
+Per worker, \code{local} holds 264 to 322\,MiB of index from \code{W1} to \code{W4}, flat as hypothesis H6 expected,
+and every \code{mongod} member keeps another 522 to 553\,MiB of it. \code{grid} holds the whole index at \code{W1},
+422\,MiB, and from \code{W2} on its owned and backup entries per worker, 380\,MiB at \code{W2}, 259 at \code{W3} and
+237 at \code{W4}: within H6's ranges at every configuration. At \code{W4} the 53\,MiB per worker \code{grid} saves is
+smaller than its interval by the same test, about 96\,MiB.
+
+\code{grid} moves more data. With 8 clients each of its nodes received 17 to 24\,MiB/s more than in \code{local},
+differences larger than their intervals; with 32 clients the same direction is inconclusive, because the repetitions
+vary more. During ingestion and indexing, each of the four nodes received 8 to 12\,MiB/s more, the remote
+\code{putAll} of the postings and its backups.
+
+A book's update became visible sooner in \code{grid}: \code{index_freshness} had a p50 of 10\,ms and a p95 of 16\,ms,
+against 29 and 53\,ms in \code{local}, and \code{index_freshness_all}, until the last eligible backend answered it, a
+p95 of 19\,ms against 94\,ms. No backend failed to show a book in either design. Both designs were faster than their
+hypotheses, which expected a p50 of 20 to 60\,ms for \code{grid} and of 100 to 400\,ms for \code{local}. An earlier
+freshness run of \code{grid}, \code{20261211-142330}, was interrupted by hand after three books and wrote no summary; the one
+above replaced it.
+
+\subsubsection{One synchronous backup}
+
+Without the backup, \code{grid} at \code{W4} keeps no \code{index_backup_memory}, 0 against \(122.7 \pm 2.3\)\,MiB per
+worker. Its \code{index_throughput} went from 87.5 to 89.1 books/s, a difference inside its interval of 7.4: the 10 to
+25\,\% gain hypothesis H1 of \code{grid-backups} expected did not show. Search stayed within its intervals, as H4
+expected: a p95 of 2.93\,ms with 8 clients with and without the backup, and 5.53 against 5.17\,ms with 32. On this
+cluster the synchronous backup costs memory and nothing measurable in throughput.

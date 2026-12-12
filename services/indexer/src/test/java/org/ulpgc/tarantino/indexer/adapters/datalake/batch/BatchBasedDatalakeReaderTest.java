@@ -2,7 +2,7 @@ package org.ulpgc.tarantino.indexer.adapters.datalake.batch;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.ulpgc.tarantino.indexer.model.book.BookText;
+import org.ulpgc.tarantino.common.datalake.BookText;
 
 import java.io.IOException;
 import java.nio.file.Files;

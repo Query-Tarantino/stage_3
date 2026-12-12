@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.control.commands;
 
 import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.control.ports.GenerationMaps;
 import org.ulpgc.tarantino.control.ports.OldGenerations;
 
 import java.util.ArrayList;
@@ -15,16 +16,26 @@ class DropOldGenerationsCommandTest {
     void dropsEveryExistingGenerationBelowASettledCurrentOne() {
         ThreeGenerations generations = new ThreeGenerations(OptionalInt.of(3));
 
-        new DropOldGenerationsCommand(generations).execute();
+        new DropOldGenerationsCommand(generations, GenerationMaps.NONE).execute();
 
-        assertEquals(List.of(1, 2), generations.dropped());
+        assertEquals(List.of("collections 1", "collections 2"), generations.dropped());
+    }
+
+    @Test
+    void destroysTheMapsOfAGenerationBeforeItsCollections() {
+        ThreeGenerations generations = new ThreeGenerations(OptionalInt.of(3));
+        GenerationMaps maps = generation -> generations.dropped().add("maps " + generation);
+
+        new DropOldGenerationsCommand(generations, maps).execute();
+
+        assertEquals(List.of("maps 1", "collections 1", "maps 2", "collections 2"), generations.dropped());
     }
 
     @Test
     void dropsNothingWithinTheGracePeriod() {
         ThreeGenerations generations = new ThreeGenerations(OptionalInt.empty());
 
-        new DropOldGenerationsCommand(generations).execute();
+        new DropOldGenerationsCommand(generations, generation -> generations.dropped().add("maps " + generation)).execute();
 
         assertEquals(List.of(), generations.dropped());
     }
@@ -32,13 +43,13 @@ class DropOldGenerationsCommandTest {
     private static final class ThreeGenerations implements OldGenerations {
 
         private final OptionalInt settledCurrent;
-        private final List<Integer> dropped = new ArrayList<>();
+        private final List<String> dropped = new ArrayList<>();
 
         ThreeGenerations(OptionalInt settledCurrent) {
             this.settledCurrent = settledCurrent;
         }
 
-        List<Integer> dropped() {
+        List<String> dropped() {
             return dropped;
         }
 
@@ -54,7 +65,7 @@ class DropOldGenerationsCommandTest {
 
         @Override
         public void drop(int generation) {
-            dropped.add(generation);
+            dropped.add("collections " + generation);
         }
     }
 }

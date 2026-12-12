@@ -1,0 +1,769 @@
+=== scripts/bench/index-freshness.sh local
+n2: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+n4: 2800 books match corpus.sha256
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Container tarantino-gateway-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-143610-index-freshness-local-4be0547 in benchmarks/runs/20261211-143610-index-freshness-local-4be0547/manifest.json
+H1: index_freshness has a p50 of 100 to 400 ms and a p95 under 1 s: after BatchPublished every instance reads the batch's postings, about 6,000 one-posting documents for one book, and its metadata from MongoDB, which load_ms of its snapshot line shows, before its state changes. Stage 2 has no measure of this case, because its query never loaded postings
+H2: index_freshness_all has a p95 under 1.5 s, the slowest of the four instances to load
+H3: freshness_failures is 0; a lost BatchPublished would add at most TARANTINO_SNAPSHOT_SECONDS, 2 s, to that book
+Deploy: design local at W4 with TARANTINO_CANDIDATES=tranche1_ids.txt, and wait for tranche 1 to be published
+Books: the first 30 of workload/tranche2_ids.txt whose term in workload/expected/book-terms.json is in at most 100 books, one at a time
+Each book: the eligible backends from GET /ready/query; POST /ingest through the gateway of n1; GET /index/status/{book_id} every 10 ms until PUBLISHED; GET /search?q=<term>&limit=100 at each eligible backend every 10 ms until the book is in the answer, or not_visible after 60 s
+Corpus: cluster/sync-mirror.sh --check found every node's mirror matching workload/corpus.sha256 before the deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2000
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2134 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2135 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2136 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2137 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2138 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2139 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2140 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2141 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2142 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2143 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2144 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2145 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2146 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2147 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2148 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2149 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2150 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2151 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2152 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2153 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2154 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2155 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2156 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2157 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2158 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2159 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2160 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2161 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2162 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n1-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n2-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n3-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.freshness.FreshnessTool - Book 2163 on n4-w1: visible
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-143610-index-freshness-local-4be0547 in benchmarks/runs/20261211-143610-index-freshness-local-4be0547/manifest.json
+=== scripts/bench/routing-trace.sh local
+n4: 2800 books match corpus.sha256
+n2: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-144123-routing-trace-local-4be0547 in benchmarks/runs/20261211-144123-routing-trace-local-4be0547/manifest.json
+H1: join_ready_seconds in local includes loading the whole index before /ready/query returns 200; in grid it stays below 5 s because the postings stay in the Hazelcast members
+H2: leave_propagation is bounded by TARANTINO_CHECK_SECONDS (2 s) plus the check's 1 s timeout plus one consul-template render; requests_failed_while_leaving stays near 0 because the gateway retries on another instance
+H3: recover_propagation matches join_propagation
+H4: the role move takes n2-w1 out of query_ready without stopping its process, and back in once it has the role query again
+Deploy at 2026-12-11T14:42:24Z: design local at W3
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume consul-data Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Creating 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W3 is deployed: n1-w1 n2-w1 n3-w1 
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+Load at 2026-12-11T14:46:33Z: the open-loop load to http://10.22.146.75:8080 and bench health
+[main] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Started open-loop fault-load against http://10.22.146.75:8080 at 50.0 req/s into benchmarks/runs/20261211-144123-routing-trace-local-4be0547/load/fault-load.csv
+Case join of n4-w1, repetition 1, at 2026-12-11T14:46:35Z
+start worker on n4 at 2026-12-11T14:46:35.505Z
+ Volume datalake Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+Case leave of n3-w1, repetition 1, at 2026-12-11T14:46:50Z
+kill worker on n3 at 2026-12-11T14:46:51.407Z
+ Container tarantino-worker-1 Killing 
+ Container tarantino-worker-1 Killed 
+[main] INFO org.ulpgc.tarantino.bench.trial.ReadyWait - Not ready yet: [n3-w1] are not ready on g1-b12-00707ed0
+Case recover of n3-w1, repetition 1, at 2026-12-11T14:47:04Z
+start worker on n3 at 2026-12-11T14:47:04.909Z
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+Case role_move of n2-w1, repetition 1, at 2026-12-11T14:47:19Z
+Case leave of n4-w1, repetition 1, at 2026-12-11T14:47:36Z
+kill worker on n4 at 2026-12-11T14:47:36.502Z
+ Container tarantino-worker-1 Killing 
+ Container tarantino-worker-1 Killed 
+Cases done at 2026-12-11T14:47:38Z: the load stops
+[fault-load-shutdown] INFO org.ulpgc.tarantino.bench.faultload.FaultLoadTool - Fault-load stopped cleanly: scheduled=3215, completed=3215, http_errors=0, timeouts=0, connection_errors=0, saturated=0, cancelled=0, incorrect_probes=0
+End at 2026-12-11T14:47:38Z: the logs are collected, the run closed, and bench trace puts it on one timeline
+[main] WARN org.ulpgc.tarantino.bench.manifest.Lab - Worker n4-w1 did not tell its time, so its node's clock is read from another worker or left out: java.net.ConnectException
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-144123-routing-trace-local-4be0547 in benchmarks/runs/20261211-144123-routing-trace-local-4be0547/manifest.json
+[main] INFO org.ulpgc.tarantino.bench.trace.TraceTool - Traced 5 cases of benchmarks/runs/20261211-144123-routing-trace-local-4be0547: 32 events and 0 migrations
+=== scripts/bench/course-client.sh local /users/entrar/load-test.jar
+n4: 2800 books match corpus.sha256
+n2: 2800 books match corpus.sha256
+n3: 2800 books match corpus.sha256
+n1: 2800 books match corpus.sha256
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-consul-1 Stopping 
+ Container tarantino-control-1 Stopping 
+ Container tarantino-gateway-1 Stopping 
+ Container tarantino-mongo-1 Stopping 
+ Container tarantino-worker-1 Stopping 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-consul-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Stopped 
+ Container tarantino-control-1 Removing 
+ Container tarantino-control-1 Removed 
+ Container tarantino-control-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-consul-1 Stopped 
+ Container tarantino-consul-1 Removing 
+ Container tarantino-consul-1 Removed 
+ Volume consul-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-worker-1 Stopped 
+ Container tarantino-worker-1 Removing 
+ Container tarantino-worker-1 Removed 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-gateway-1 Stopped 
+ Container tarantino-gateway-1 Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume mongo-data Removing 
+ Volume consul-data Removing 
+ Container tarantino-mongo-1 Stopped 
+ Container tarantino-mongo-1 Removing 
+ Container tarantino-mongo-1 Removed 
+ Volume mongo-data Removing 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Container tarantino-gateway-1 Removed 
+ Container tarantino-mongo-1 Removed 
+ Volume datalake Removing 
+ Volume consul-data Removing 
+ Volume mongo-data Removing 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume consul-data Removed 
+ Volume mongo-data Removed 
+ Volume consul-data Removed 
+ Volume datalake Removed 
+ Volume mongo-data Removed 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Creating 
+ Volume mongo-data Created 
+ Volume mongo-data Created 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Creating 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Created 
+ Container tarantino-mongo-1 Starting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Started 
+ Container tarantino-mongo-1 Waiting 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+ Container tarantino-mongo-1 Healthy 
+10.22.146.75:27017 is the primary of tarantino-rs
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Volume consul-data Creating 
+ Container tarantino-consul-1 Creating 
+ Volume consul-data Created 
+ Container tarantino-consul-1 Creating 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Started 
+ Container tarantino-consul-1 Created 
+ Container tarantino-consul-1 Starting 
+ Container tarantino-consul-1 Started 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Creating 
+ Volume datalake Created 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Creating 
+ Container tarantino-worker-1 Creating 
+ Volume datalake Created 
+ Container tarantino-worker-1 Creating 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Created 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Starting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Started 
+ Container tarantino-worker-1 Waiting 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-worker-1 Healthy 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Creating 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Created 
+ Container tarantino-control-1 Starting 
+ Container tarantino-control-1 Started 
+ Container tarantino-control-1 Started 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Creating 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+ Container tarantino-gateway-1 Created 
+ Container tarantino-gateway-1 Starting 
+ Container tarantino-gateway-1 Started 
+local W4 is deployed: n1-w1 n2-w1 n3-w1 n4-w1 
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Started run 20261211-144843-course-client-local-4be0547 in benchmarks/runs/20261211-144843-course-client-local-4be0547/manifest.json
+Opened run 20261211-144843-course-client-local-4be0547
+Expected behaviour (local, W4):
+  H1: the course load client runs its full ramp against the public gateway of n1 without modification except the address
+  H2: every /documents/{words} request logged by the gateways answers identically to GET /search (checks documents exits 0 and writes documents.json)
+  H3: client stdout is saved to course-client.log with one status line per minute; the run records the JAR SHA-256 and exact command
+course_client_jar=/users/entrar/load-test.jar
+course_client_jar_sha256=fed53e274468d61e478b21d6e3b56532ea9b7134b85b3fdabdb4f5ab0395155d
+course_client_command=java -jar load-test.jar http://10.22.146.75:8080
+Corpus: cluster/sync-mirror.sh --check matched workload/corpus.sha256 before deployment
+[main] INFO org.ulpgc.tarantino.bench.recovery.RecoveryTool - PUBLISHED reached 2800
+2026-12-11T14:51:44.681617703Z | Requests: 584 | AVG response time: 2.565068493150685 ms | Exceptions: 0 | Threads: 1 | Sleep time: 100 ms
+2026-12-11T14:52:44.681898496Z | Requests: 1175 | AVG response time: 2.0119148936170212 ms | Exceptions: 0 | Threads: 2 | Sleep time: 100 ms
+2026-12-11T14:53:44.681533476Z | Requests: 1766 | AVG response time: 1.7791619479048697 ms | Exceptions: 0 | Threads: 3 | Sleep time: 100 ms
+2026-12-11T14:54:44.682178368Z | Requests: 2359 | AVG response time: 1.6481559983043663 ms | Exceptions: 0 | Threads: 4 | Sleep time: 100 ms
+2026-12-11T14:55:44.682942628Z | Requests: 2951 | AVG response time: 1.5388004066418164 ms | Exceptions: 0 | Threads: 5 | Sleep time: 100 ms
+2026-12-11T14:56:44.682634670Z | Requests: 3541 | AVG response time: 1.522451284947755 ms | Exceptions: 0 | Threads: 6 | Sleep time: 100 ms
+2026-12-11T14:57:44.682363773Z | Requests: 4131 | AVG response time: 1.4981844589687727 ms | Exceptions: 0 | Threads: 7 | Sleep time: 100 ms
+2026-12-11T14:58:44.683025358Z | Requests: 4725 | AVG response time: 1.4548148148148148 ms | Exceptions: 0 | Threads: 8 | Sleep time: 100 ms
+2026-12-11T14:59:44.683445251Z | Requests: 9311 | AVG response time: 1.3911502523896466 ms | Exceptions: 0 | Threads: 8 | Sleep time: 50 ms
+2026-12-11T15:00:44.683986694Z | Requests: 18109 | AVG response time: 1.3591584295101884 ms | Exceptions: 0 | Threads: 8 | Sleep time: 25 ms
+2026-12-11T15:01:44.683887771Z | Requests: 35621 | AVG response time: 1.3313775581819713 ms | Exceptions: 0 | Threads: 8 | Sleep time: 12 ms
+2026-12-11T15:02:44.683450658Z | Requests: 64505 | AVG response time: 1.3035423610572823 ms | Exceptions: 0 | Threads: 8 | Sleep time: 6 ms
+2026-12-11T15:03:44.683220116Z | Requests: 109748 | AVG response time: 1.2512847614535116 ms | Exceptions: 0 | Threads: 8 | Sleep time: 3 ms
+2026-12-11T15:04:44.683949675Z | Requests: 211008 | AVG response time: 1.1885047012435548 ms | Exceptions: 0 | Threads: 8 | Sleep time: 1 ms
+course-client: the client never ends, so it was stopped at 900 s, after its ramp
+[main] ERROR org.ulpgc.tarantino.checks.Main - Documents check failed (FUNCTIONAL_MISMATCH): No /documents/ paths found in gateway logs under benchmarks/runs/20261211-144843-course-client-local-4be0547/gateway
+course-client: checks documents reported mismatches or failed
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-144843-course-client-local-4be0547 in benchmarks/runs/20261211-144843-course-client-local-4be0547/manifest.json
+[main] INFO org.ulpgc.tarantino.bench.manifest.ManifestTool - Finished run 20261211-143413-campaign-4be0547 in benchmarks/runs/20261211-143413-campaign-4be0547/manifest.json
+Campaign 20261211-143413-campaign-4be0547: 3 steps, 1 failed; see benchmarks/runs/20261211-143413-campaign-4be0547/runs.txt
