@@ -11,7 +11,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.Set;
 
 /** Writes a book's header and body in the {@code batch} layout of the datalake, through a {@code .tmp} and an atomic rename (SPEC §4.6). */
 public class BatchBasedDatalakeAdapter implements DatalakeStorage {
@@ -56,11 +56,13 @@ public class BatchBasedDatalakeAdapter implements DatalakeStorage {
         if (!Files.isDirectory(root)) {
             return StoredDocuments.NONE;
         }
-        try (Stream<Path> files = Files.walk(root, BOOKS_DEPTH)) {
-            return files.map(this::storedBook).flatMap(Optional::stream).reduce(StoredDocuments.NONE, StoredDocuments::plus);
+        StoredBooks books = new StoredBooks(this::storedBook);
+        try {
+            Files.walkFileTree(root, Set.of(), BOOKS_DEPTH, books);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        return books.stored();
     }
 
     private Optional<StoredDocuments> storedBook(Path file) {
