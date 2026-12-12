@@ -2,8 +2,10 @@ package org.ulpgc.tarantino.control.commands;
 
 import org.ulpgc.tarantino.control.ports.LeaderLease;
 
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Supplier;
 
@@ -41,5 +43,15 @@ class ScriptedLeaderLease implements LeaderLease {
     @Override
     public boolean held() {
         return true;
+    }
+
+    @Override
+    public boolean recordReconciliation() {
+        return true;
+    }
+
+    @Override
+    public Optional<Instant> lastReconciliation() {
+        return Optional.empty();
     }
 }

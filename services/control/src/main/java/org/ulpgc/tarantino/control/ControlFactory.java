@@ -56,11 +56,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
- * Builds the commands of {@code control}, the seeding, the reconciliation and the datalake cleanup, over its Mongo
+ * Builds the commands of {@code control}, the seeding and the reconciliation, over its Mongo
  * connection and the Hazelcast queues (SPEC §2.2 and §5.3).
  */
 public final class ControlFactory {
@@ -81,8 +80,8 @@ public final class ControlFactory {
         return new MongoLeaderLease(connections.database(), config.controlIdentity().workerId(), config.leaderLease());
     }
 
-    /** The steps of the reconciliation in the order of SPEC §5.3, each run only while {@code leading} holds. */
-    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections, BooleanSupplier leading) {
+    /** The steps of the reconciliation in the order of SPEC §5.3, each run only while {@code lease} is held. */
+    public static ReconcileCommand reconcileCommand(TarantinoConfig config, Connections connections, LeaderLease lease) {
         Stream<Runnable> everyDesign = Stream.of(releaseExpiredDownloads(config, connections)::execute,
                 abandonExpiredBatches(config, connections)::execute,
                 resolveIndexingBooks(config, connections)::execute,
@@ -93,8 +92,7 @@ public final class ControlFactory {
                 dropOldGenerations(config, connections)::execute);
         Stream<Runnable> upToStep7 = Stream.concat(everyDesign, gridOnly(config, connections));
         List<Runnable> steps = Stream.concat(upToStep7, Stream.<Runnable>of(repairDocuments(config, connections)::execute)).toList();
-        MongoLeaderLease state = new MongoLeaderLease(connections.database(), config.controlIdentity().workerId(), config.leaderLease());
-        return new ReconcileCommand(steps, leading, state::completeReconciliation, state::lastReconciliation);
+        return new ReconcileCommand(steps, lease);
     }
 
     public static ControlStatusRoutes statusRoutes(TarantinoConfig config, Connections connections, ReconcileCommand reconcile) {

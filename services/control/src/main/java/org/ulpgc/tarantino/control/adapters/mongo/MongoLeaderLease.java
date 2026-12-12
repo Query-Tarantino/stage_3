@@ -12,15 +12,16 @@ import org.bson.conversions.Bson;
 import org.ulpgc.tarantino.common.mongo.MongoCollections;
 import org.ulpgc.tarantino.control.ports.LeaderLease;
 
-import java.util.Date;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
 import static org.ulpgc.tarantino.common.mongo.MongoFields.HOLDER;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.ID;
+import static org.ulpgc.tarantino.common.mongo.MongoFields.LAST_RECONCILIATION;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.LEASE_UNTIL;
 import static org.ulpgc.tarantino.common.mongo.MongoFields.TERM;
 import static org.ulpgc.tarantino.common.mongo.UpdatePipelines.NOW;
@@ -72,19 +73,23 @@ public class MongoLeaderLease implements LeaderLease {
 
     @Override
     public boolean held() {
-        Bson mineAndAlive = Filters.and(leaderDocument(), Filters.eq(HOLDER, holder), ServerTime.notPassed(LEASE_UNTIL));
-        return clusterState.find(mineAndAlive).projection(Projections.include(ID)).first() != null;
+        return clusterState.find(mineAndAlive()).projection(Projections.include(ID)).first() != null;
     }
 
-    public void completeReconciliation() {
-        Bson mineAndAlive = Filters.and(leaderDocument(), Filters.eq(HOLDER, holder), ServerTime.notPassed(LEASE_UNTIL));
-        clusterState.updateOne(mineAndAlive, set(new Document("last_reconciliation", NOW)));
+    @Override
+    public boolean recordReconciliation() {
+        return clusterState.updateOne(mineAndAlive(), set(new Document(LAST_RECONCILIATION, NOW))).getMatchedCount() == 1;
     }
 
+    @Override
     public Optional<Instant> lastReconciliation() {
-        return Optional.ofNullable(clusterState.find(leaderDocument())
-                        .projection(Projections.include("last_reconciliation")).first())
-                .map(leader -> leader.getDate("last_reconciliation")).map(Date::toInstant);
+        return Optional.ofNullable(clusterState.find(leaderDocument()).projection(Projections.include(LAST_RECONCILIATION)).first())
+                .map(leader -> leader.getDate(LAST_RECONCILIATION))
+                .map(Date::toInstant);
+    }
+
+    private Bson mineAndAlive() {
+        return Filters.and(leaderDocument(), Filters.eq(HOLDER, holder), ServerTime.notPassed(LEASE_UNTIL));
     }
 
     private List<Document> takeOrRenewPipeline() {

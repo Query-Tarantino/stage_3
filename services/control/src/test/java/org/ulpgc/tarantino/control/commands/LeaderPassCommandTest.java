@@ -3,7 +3,6 @@ package org.ulpgc.tarantino.control.commands;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.control.model.Leadership;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
@@ -17,8 +16,7 @@ class LeaderPassCommandTest {
 
     private final List<String> done = new ArrayList<>();
     private final Leadership leadership = new Leadership();
-    private final ReconcileCommand reconcile = new ReconcileCommand(List.of(() -> done.add("reconcile")), () -> true,
-            Clock.systemUTC());
+    private final ReconcileCommand reconcile = new ReconcileCommand(List.of(() -> done.add("reconcile")), new ScriptedLeaderLease());
 
     @Test
     void aFollowerNeitherSeedsNorReconciles() {

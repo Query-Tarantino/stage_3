@@ -40,7 +40,7 @@ public class Main {
         TarantinoConfig config = TarantinoConfig.fromEnvironment(TarantinoService.CONTROL);
         Connections connections = Connections.open(config);
         LeaderLease lease = ControlFactory.leaderLease(config, connections);
-        ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections, lease::held);
+        ReconcileCommand reconcile = ControlFactory.reconcileCommand(config, connections, lease);
         ControlStatusRoutes status = ControlFactory.statusRoutes(config, connections, reconcile);
         WorkerRoutes workers = ControlFactory.workerRoutes(config, connections);
         Startup.start(config, connections, List.of(), app -> {

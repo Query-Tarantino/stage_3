@@ -30,6 +30,7 @@ import org.ulpgc.tarantino.common.mongo.MongoIndexes;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.common.startup.Connections;
 import org.ulpgc.tarantino.control.commands.ReconcileCommand;
+import org.ulpgc.tarantino.control.ports.LeaderLease;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -151,9 +152,10 @@ class ReconcileWholePassTest {
         awaitConnected();
         new IndexState(database()).createPointer(IndexDesign.LOCAL);
         MongoIndexes.ensureStateIndexes(database());
-        var lease = ControlFactory.leaderLease(config, connections);
+        LeaderLease lease = ControlFactory.leaderLease(config, connections);
         lease.create();
-        return ControlFactory.reconcileCommand(config, connections, () -> lease.takeOrRenew().isPresent());
+        lease.takeOrRenew();
+        return ControlFactory.reconcileCommand(config, connections, lease);
     }
 
     private void downloading(int bookId, int attempts) {
