@@ -47,7 +47,7 @@ flowchart TB
 
 ## Status
 
-F0. The repository starts from `stage_2` `main`; nothing of Stage 3 has run on the lab yet. D updates this section when each gate closes.
+Two lab sessions produced the runs in `benchmarks/runs/`: one on 2026-12-09 at commit `617bc7c` and the official one on 2026-12-11 at commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), both operated with the shell scripts of their commit (see [Reproducing the lab runs](#reproducing-the-lab-runs)). The Java operations of the desktop service, which replace those scripts on `dev`, pass CI and the development stack but have not run on the lab yet.
 
 ## Prerequisites and versions
 
@@ -85,7 +85,27 @@ GitHub Actions runs on every push `mvn clean verify`; the functional checks on t
 
 ## Deploying a group
 
-Install and open the desktop package on each computer. The operator chooses **Crear un grupo**, then each computer joins it, selects an available seat and assigns application roles. The **Clúster y roles** page shows readiness and the **Benchmark** page starts Java operations against the selected group. See [docs/deployment.md](docs/deployment.md) for the setup sequence.
+On the lab machines, each design was deployed with `cluster/deploy.sh <design> <configuration>` of commit `4be05470`, as [Reproducing the lab runs](#reproducing-the-lab-runs) shows. On `dev`, the desktop service does the same through Java operations: install and open the desktop package on each computer. The operator chooses **Crear un grupo**, then each computer joins it, selects an available seat and assigns application roles. The **Clúster y roles** page shows readiness and the **Benchmark** page starts Java operations against the selected group. See [docs/deployment.md](docs/deployment.md) for the setup sequence.
+
+## Reproducing the lab runs
+
+The official runs, those of 2026-12-11 in `benchmarks/runs/` whose `run_id` ends in `4be0547`, were made on the lab with the scripts of commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd); each `manifest.json` records that commit in `git.commit` and the script that made the run in `command`. From the operator machine, a lab computer that is not a node, at that commit:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Query-Tarantino/stage_3/4be05470bcb333b8830855457ccd71f4f69206fd/cluster/session.sh
+bash session.sh start 4be05470 <host of n1> <host of n2> <host of n3> <host of n4>
+cd ~/tarantino/stage_3
+cluster/deploy.sh local W4              # design local on four nodes
+cluster/status.sh                       # every node, its processes, its workers and their roles
+cluster/teardown.sh                     # stop everything and delete its data before the other design
+cluster/deploy.sh grid W4               # design grid on the same four nodes
+scripts/bench/all.sh --dry-run          # the campaign, step by step, without running it
+scripts/bench/design-comparison.sh      # ingestion, indexing, search and resources, both designs, W1 to W4
+scripts/chaos/F1-one-node.sh grid       # one node stopped under load, with availability and integrity
+cluster/session.sh end                  # push the session's runs
+```
+
+That commit's [README](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd#readme) and `docs/` list every script and its options.
 
 ## Reproducing the experiments
 
