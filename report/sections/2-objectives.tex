@@ -47,8 +47,8 @@ Reused & The book and batch states, the conditional writes, the leases and their
 batches and generations, the rebuild, the API and its checks, the search algorithm, the tokenizer, the datalake layout,
 the crash points, the \code{bench} tools for manifests, statistics, coordination, recovery delay and charts, and the
 recovery scripts, which become the process-failure matrix \\
-Left in Stage~2 & The coordination modes \mode{activemq}, \mode{activemq-persistent}, \mode{polling} and
-\mode{orchestrator}, with their code and experiments; the single-host Compose file, nginx with Docker's resolver, the
+Left in Stage~2 & The coordination modes \code{activemq}, \code{activemq-persistent}, \code{polling} and
+\code{orchestrator}, with their code and experiments; the single-host Compose file, nginx with Docker's resolver, the
 \code{main} of \code{crawler}, \code{indexer} and \code{query}, and the search path that read postings from MongoDB
 on every request \\
 New & The \code{worker} process and its roles, the leader of \code{control}, documents across nodes with their digests
@@ -74,10 +74,10 @@ Take each book inside a Hazelcast transaction committed after the claim and the 
 \spec{4.2}, to be measured by \code{queue-take} \textbf{[pending, F6: its gate and \code{run_id}]} \\
 Requeue lost messages without waiting for their queue to empty (\S7.3) & Done: step~4 of \spec{5.3} \\
 Elect the \code{control} leader through a lease in MongoDB (\S7.3) & Done (\spec{5.3}) \\
-Repeat \code{coordination-variants} with \mode{activemq-persistent} on the cluster, and switch to it if the
+Repeat \code{coordination-variants} with \code{activemq-persistent} on the cluster, and switch to it if the
 transactional queue does not close the gap (\S7.3) & Not done: on the lab its broker would keep every message on one
 node's disk, with no shared storage to fail over to and nothing kept between sessions, a single point the cluster could
-not replicate. \code{queue-take} compares the transactional take with Stage~2's \mode{activemq-persistent} run
+not replicate. \code{queue-take} compares the transactional take with Stage~2's \code{activemq-persistent} run
 instead \\
 Batches of 250 books once the indexer has a larger heap (\S7.3) & \code{TARANTINO_INDEX_BATCH} 250 by default, to be
 checked on the cluster by \code{index-batch} \textbf{[pending, F6: its \code{run_id}]} \\
