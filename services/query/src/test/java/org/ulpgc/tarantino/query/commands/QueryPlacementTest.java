@@ -96,7 +96,7 @@ class QueryPlacementTest {
             default -> throw new IllegalArgumentException("Unexpected batch " + batchId);
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                published, new EmptyMetadataReader(), loader, GridHealth.NONE, new SnapshotLog(WORKER), FIXED_CLOCK);
+                published, loader, new SnapshotLog(WORKER), FIXED_CLOCK);
         LocalPostingsReader postings = new LocalPostingsReader(refresher::localCopy, WORKER);
         LocalMetadataReader metadata = new LocalMetadataReader(refresher::localCopy);
         SearchCommand search = new SearchCommand(postings, metadata, new Tokenizer(Set.of()));
@@ -172,7 +172,7 @@ class QueryPlacementTest {
             }
         };
         SnapshotRefresher refresher = new SnapshotRefresher(
-                published, metadata, null, GridHealth.NONE, new SnapshotLog(WORKER), FIXED_CLOCK);
+                published, metadata, GridHealth.NONE, new SnapshotLog(WORKER), FIXED_CLOCK);
         SearchCommand search = new SearchCommand((gen, terms, batches) -> List.of(), metadata, new Tokenizer(Set.of()));
         QueryRole role = new QueryRole(
                 WORKER, IndexDesign.GRID, Duration.ofMillis(20), Duration.ofSeconds(10),

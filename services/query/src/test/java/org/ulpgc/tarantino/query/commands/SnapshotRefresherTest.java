@@ -198,7 +198,7 @@ class SnapshotRefresherTest {
         Set<Integer> lostGenerations = Set.of(1);
         GridHealth health = gridHealth(lostGenerations);
         SnapshotRefresher gridRefresher = new SnapshotRefresher(
-                concurrentBatches, filtersMetadata(1342), null, health, SNAPSHOT_LOG, Clock.systemUTC());
+                concurrentBatches, filtersMetadata(1342), health, SNAPSHOT_LOG, Clock.systemUTC());
 
         CyclicBarrier barrier = new CyclicBarrier(2);
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
@@ -244,7 +244,7 @@ class SnapshotRefresherTest {
         };
         GridHealth health = gridHealth(Set.of());
         SnapshotRefresher gridRefresher = new SnapshotRefresher(
-                switchingBatches, gatedMetadata, null, health, SNAPSHOT_LOG, Clock.systemUTC());
+                switchingBatches, gatedMetadata, health, SNAPSHOT_LOG, Clock.systemUTC());
 
         try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
             Future<?> staleRefresh = pool.submit(gridRefresher::refresh);
@@ -272,7 +272,7 @@ class SnapshotRefresherTest {
         rebuildingBatches.publish(2, "g2-batch", List.of(1342));
         GridHealth gen1LostOnly = gridHealth(Set.of(1));
         SnapshotRefresher gridRefresher = new SnapshotRefresher(
-                rebuildingBatches, filtersMetadata(1342), null, gen1LostOnly, SNAPSHOT_LOG, Clock.systemUTC());
+                rebuildingBatches, filtersMetadata(1342), gen1LostOnly, SNAPSHOT_LOG, Clock.systemUTC());
 
         gridRefresher.refresh();
         assertTrue(gridRefresher.isGridDegraded());
@@ -333,7 +333,7 @@ class SnapshotRefresherTest {
     }
 
     private static SnapshotRefresher withoutGrid(PublishedBatches publishedBatches, MetadataReader metadata, SnapshotLog log) {
-        return new SnapshotRefresher(publishedBatches, metadata, null, GridHealth.NONE, log, Clock.systemUTC());
+        return new SnapshotRefresher(publishedBatches, metadata, GridHealth.NONE, log, Clock.systemUTC());
     }
 
     private static void awaitBarrier(CyclicBarrier barrier) {

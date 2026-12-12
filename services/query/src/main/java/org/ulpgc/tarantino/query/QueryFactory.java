@@ -18,7 +18,6 @@ import org.ulpgc.tarantino.query.adapters.http.SearchRoutes;
 import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoBatchLoader;
-import org.ulpgc.tarantino.query.adapters.mongo.MongoMetadataReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPublishedBatches;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.ReportPartitionLossCommand;
@@ -55,7 +54,7 @@ public final class QueryFactory {
             GridMetadataReader metadata = new GridMetadataReader(connections.hazelcast(), config.peerTimeout());
             GridHealth health = new HazelcastGridHealth(connections.hazelcast());
             SnapshotRefresher snapshots = new SnapshotRefresher(
-                    published, metadata, null, health, snapshotLog, Clock.systemUTC());
+                    published, metadata, health, snapshotLog, Clock.systemUTC());
             PostingsReader postings = new GridPostingsReader(
                     connections.hazelcast(), config.peerTimeout(), new TaskLog(config.identity()));
             GridPlacementReader placement = new HazelcastGridPlacementReader(connections.hazelcast());
@@ -66,8 +65,7 @@ public final class QueryFactory {
         }
         MongoBatchLoader batchLoader = new MongoBatchLoader(connections.database());
         SnapshotRefresher snapshots = new SnapshotRefresher(
-                published, new MongoMetadataReader(connections.database()), batchLoader,
-                GridHealth.NONE, snapshotLog, Clock.systemUTC());
+                published, batchLoader, snapshotLog, Clock.systemUTC());
         PostingsReader postings = new LocalPostingsReader(
                 snapshots::localCopy, config.identity(), new TaskLog(config.identity()));
         MetadataReader metadata = new LocalMetadataReader(snapshots::localCopy);
