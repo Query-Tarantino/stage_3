@@ -18,13 +18,17 @@ public interface PostingsReader {
     List<TermPostings> postings(int generation, Collection<String> terms, Collection<String> batchIds);
 
     /**
-     * Fetches one or more posting entries per term with request tracing metadata and returns the distinct, ascending
-     * workers that executed postings tasks (SPEC §4.8 and §6.3).
+     * This reader over {@code copy} only, so one search reads the copy it started with even if the refresher swaps in the
+     * next one meanwhile (SPEC §11.2); a reader that keeps no local copy returns itself.
      */
     default PostingsReader pinned(LocalIndexCopy copy) {
         return this;
     }
 
+    /**
+     * Fetches one or more posting entries per term with request tracing metadata and returns the distinct, ascending
+     * workers that executed postings tasks (SPEC §4.8 and §6.3).
+     */
     default PostingsFetch fetch(
             int generation,
             Collection<String> terms,

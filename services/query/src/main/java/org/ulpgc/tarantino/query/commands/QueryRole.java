@@ -226,17 +226,17 @@ public class QueryRole implements Role {
     }
 
     public SearchOutcome search(SearchQuery query, SearchContext context) {
-        var loaded = requireServeableState();
-        return search.pinned(loaded.localCopy()).execute(loaded.snapshot(), query, context, identity.workerId());
+        SnapshotRefresher.LoadedState loaded = requireServeableState();
+        return search.pinned(loaded.loadedCopy()).execute(loaded.snapshot(), query, context, identity.workerId());
     }
 
     public BookLookup book(int bookId) {
-        var loaded = requireServeableState();
+        SnapshotRefresher.LoadedState loaded = requireServeableState();
         Snapshot snapshot = loaded.snapshot();
         if (!snapshot.bookIds().contains(bookId)) {
             return new BookLookup(snapshot.indexVersion(), Optional.empty());
         }
-        MetadataReader reader = loaded.localCopy() == null ? metadata : metadata.pinned(loaded.localCopy());
+        MetadataReader reader = loaded.loadedCopy().map(metadata::pinned).orElse(metadata);
         Optional<BookDetails> details = reader.bookDetails(snapshot.generation(), bookId);
         if (details.isEmpty()) {
             throw new IndexUnavailableException("metadata for book " + bookId + " is missing from the index");

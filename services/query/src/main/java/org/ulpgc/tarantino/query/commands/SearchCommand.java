@@ -1,9 +1,9 @@
 package org.ulpgc.tarantino.query.commands;
 
-import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.PostingsFetch;
 import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchOutcome;
@@ -47,8 +47,9 @@ public class SearchCommand {
         this.tokenizer = tokenizer;
     }
 
-    public SearchCommand pinned(LocalIndexCopy copy) {
-        return copy == null ? this : new SearchCommand(postings.pinned(copy), metadata.pinned(copy), tokenizer);
+    /** This search over {@code copy} only, when the design keeps one (SPEC §11.2). */
+    public SearchCommand pinned(Optional<LocalIndexCopy> copy) {
+        return copy.map(loaded -> new SearchCommand(postings.pinned(loaded), metadata.pinned(loaded), tokenizer)).orElse(this);
     }
 
     public SearchResponse execute(Snapshot snapshot, SearchQuery query) {

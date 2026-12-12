@@ -76,8 +76,7 @@ public class SnapshotRefresher {
 
     /** Current immutable in-memory index copy in design {@code local}, or empty before load or in design {@code grid}. */
     public Optional<LocalIndexCopy> localCopy() {
-        LoadedState loaded = state.get();
-        return loaded == null ? Optional.empty() : Optional.ofNullable(loaded.localCopy());
+        return Optional.ofNullable(state.get()).flatMap(LoadedState::loadedCopy);
     }
 
     /** Atomic snapshot and local copy pair held by this refresher, or empty before the first load or after clear. */
@@ -306,6 +305,11 @@ public class SnapshotRefresher {
 
     /** Atomic pair of the published {@link Snapshot} and, in design {@code local}, its {@link LocalIndexCopy}. */
     public record LoadedState(Snapshot snapshot, LocalIndexCopy localCopy) {
+
+        /** The local copy of design {@code local}, or empty in design {@code grid}. */
+        public Optional<LocalIndexCopy> loadedCopy() {
+            return Optional.ofNullable(localCopy);
+        }
     }
 
     private record PendingKey(int generation, String batchId) {

@@ -10,14 +10,18 @@ import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
 import org.ulpgc.tarantino.query.model.BatchSegment;
 import org.ulpgc.tarantino.query.model.BatchSegment.CompactPostings;
 import org.ulpgc.tarantino.query.model.BookDetails;
+import org.ulpgc.tarantino.query.model.LocalIndexCopy;
+import org.ulpgc.tarantino.query.model.QueryNotReadyException;
 import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchOutcome;
 import org.ulpgc.tarantino.query.model.SearchQuery;
+import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.ports.BatchLoader;
 import org.ulpgc.tarantino.query.ports.GridHealth;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
+import org.ulpgc.tarantino.query.ports.PostingsReader;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
 
 import java.time.Clock;
@@ -30,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,6 +44,25 @@ class LocalIndexAdaptersTest {
 
     private static final WorkerIdentity WORKER = new WorkerIdentity("n1-w1", "n1");
     private static final MetadataReader NO_METADATA = (generation, bookIds) -> List.of();
+
+    @Test
+    void aReaderPinnedToACopyKeepsReadingItWhenTheNextGenerationIsSwappedIn() {
+        LocalIndexCopy first = LocalIndexCopy.empty(1).withBatches(Map.of("batch-1", new BatchSegment(
+                Map.of("pride", new CompactPostings(new int[] {1342}, new int[] {55})),
+                Map.of(1342, new BookDetails(1342, "Pride and Prejudice", "Jane Austen", "en", List.of("en"), 1998, 1813)),
+                Map.of(1342, new BookFilter(List.of("jane", "austen"), List.of("en"), 1998)))));
+        AtomicReference<LocalIndexCopy> served = new AtomicReference<>(first);
+        LocalPostingsReader postings = new LocalPostingsReader(() -> Optional.of(served.get()), WORKER, new TaskLog(WORKER));
+        LocalMetadataReader metadata = new LocalMetadataReader(() -> Optional.of(served.get()));
+        PostingsReader pinnedPostings = postings.pinned(first);
+        MetadataReader pinnedMetadata = metadata.pinned(first);
+
+        served.set(LocalIndexCopy.empty(2));
+
+        assertEquals(List.of(1342), pinnedPostings.postings(1, List.of("pride"), List.of("batch-1")).getFirst().bookIds());
+        assertEquals(List.of(1342), pinnedMetadata.results(1, List.of(1342)).stream().map(SearchResult::bookId).toList());
+        assertThrows(QueryNotReadyException.class, () -> metadata.results(1, List.of(1342)));
+    }
 
     @Test
     void loadsBatchesAtomicallyAndServesSearchesPurelyFromMemory() {
