@@ -125,16 +125,6 @@ public final class RequestCorrelator {
             duplicateRecords = List.copyOf(Objects.requireNonNull(duplicateRecords, "duplicateRecords must not be null"));
         }
 
-        /** Returns all correlated client load observations. */
-        public List<LoadObservation> correlatedLoads() {
-            return correlatedRequests.stream().map(CorrelatedRequest::load).toList();
-        }
-
-        /** Returns all correlated gateway access entries. */
-        public List<GatewayAccessEntry> correlatedGatewayEntries() {
-            return correlatedRequests.stream().map(CorrelatedRequest::gateway).toList();
-        }
-
         /** Returns correlated requests where nginx performed a consistent upstream retry (counted once per request). */
         public List<CorrelatedRequest> retriedRequests() {
             return correlatedRequests.stream().filter(CorrelatedRequest::isGatewayRetried).toList();

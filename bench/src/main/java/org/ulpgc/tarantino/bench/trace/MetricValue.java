@@ -38,11 +38,6 @@ public record MetricValue<T>(Optional<T> value, Optional<UnavailableReason> unav
         return new MetricValue<>(Optional.empty(), Optional.of(Objects.requireNonNull(reason, "reason must not be null")));
     }
 
-    /** {@code true} when this metric holds a calculated value. */
-    public boolean isCalculated() {
-        return value.isPresent();
-    }
-
     /** {@code true} when this metric could not be calculated. */
     public boolean isUnavailable() {
         return unavailableReason.isPresent();
