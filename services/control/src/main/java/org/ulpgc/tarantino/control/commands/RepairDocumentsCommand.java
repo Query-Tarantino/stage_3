@@ -34,6 +34,7 @@ public class RepairDocumentsCommand {
     static final int MOST_BOOKS_PER_PASS = 200;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RepairDocumentsCommand.class);
+    private static final int BEFORE_EVERY_BOOK = 0;
 
     private final DocumentCopies copies;
     private final NodeWorkers workers;
@@ -42,8 +43,6 @@ public class RepairDocumentsCommand {
     private final int documentReplicas;
     private final Clock clock;
     private final Duration budget;
-    private static final int BEFORE_EVERY_BOOK = 0;
-
     private int lastBook = BEFORE_EVERY_BOOK;
 
     public RepairDocumentsCommand(DocumentCopies copies, NodeWorkers workers, DocumentReplicator replicator,

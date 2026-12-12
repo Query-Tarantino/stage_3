@@ -103,10 +103,10 @@ public final class Worker implements AutoCloseable {
     }
 
     /**
-     * Ends its maintenance thread, deregisters its services from Consul, so the gateways stop sending it requests (SPEC §12.1), stops assigning, so no
-     * beat starts a role again, and stops the roles, waiting at most {@code TARANTINO_LEASE_SECONDS} for them. A last beat
-     * on the thread {@code assignment} reports them stopped and writes their lines, and that thread ends; then the port
-     * closes and the member leaves the cluster.
+     * Ends its maintenance thread, deregisters its services from Consul, so the gateways stop sending it requests
+     * (SPEC §12.1), stops assigning, so no beat starts a role again, and stops the roles, waiting at most
+     * {@code TARANTINO_LEASE_SECONDS} for them. A last beat on the thread {@code assignment} reports them stopped and
+     * writes their lines, and that thread ends; then the port closes and the member leaves the cluster.
      */
     @Override
     public void close() {
