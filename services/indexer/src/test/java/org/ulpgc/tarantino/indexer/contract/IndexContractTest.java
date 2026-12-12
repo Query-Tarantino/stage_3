@@ -6,6 +6,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.ulpgc.tarantino.common.hazelcast.TwoMembers;
+import org.ulpgc.tarantino.common.http.ProblemException;
+import org.ulpgc.tarantino.common.model.ProblemCode;
 import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.mongo.MongoDatabases;
 import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
@@ -43,6 +45,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The index contract of {@code SPEC.md} §9: for the same batches, what each design's {@link IndexWriter} writes, that
@@ -73,6 +76,7 @@ class IndexContractTest {
             84, Map.of("pride", 6, "monster", 31));
     private static final Map<Integer, Map<String, Integer>> SECOND_FREQUENCIES = Map.of(
             2600, Map.of("pride", 30, "war", 290));
+    private static final int UNWRITTEN_BOOK = 11;
     private static final List<String> TERMS = List.of("pride", "prejudice", "elizabeth", "monster", "war", "unwritten");
 
     @RegisterExtension
@@ -123,7 +127,20 @@ class IndexContractTest {
                     bookIds.stream().map(bookId -> design.metadata(GENERATION).bookDetails(GENERATION, bookId)).toList());
             assertEquals(books.stream().collect(Collectors.toMap(BookMetadata::bookId, IndexContractTest::filter)),
                     design.filters(GENERATION, bookIds));
-            assertEquals(Optional.empty(), design.metadata(GENERATION).bookDetails(GENERATION, 11));
+            assertEquals(Optional.empty(), design.metadata(GENERATION).bookDetails(GENERATION, UNWRITTEN_BOOK));
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("designs")
+    void answersNoPartOfAPageWithABookWithoutMetadata(DesignUnderTest designUnderTest) throws IOException {
+        try (Design design = designUnderTest.open(mongo)) {
+            design.publish(FIRST, FIRST_BOOKS, FIRST_FREQUENCIES);
+
+            ProblemException unavailable = assertThrows(ProblemException.class,
+                    () -> design.metadata(GENERATION).results(GENERATION, List.of(1342, UNWRITTEN_BOOK)));
+
+            assertEquals(ProblemCode.DEPENDENCY_UNAVAILABLE, unavailable.code());
         }
     }
 
