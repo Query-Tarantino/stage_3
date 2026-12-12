@@ -49,10 +49,6 @@ public class SnapshotRefresher {
     private volatile Integer degradedGeneration;
     private volatile Integer degradedReportedGeneration;
 
-    public SnapshotRefresher(PublishedBatches batches, MetadataReader metadata, SnapshotLog log) {
-        this(batches, metadata, null, GridHealth.NONE, log, Clock.systemUTC());
-    }
-
     public SnapshotRefresher(
             PublishedBatches batches,
             MetadataReader metadata,

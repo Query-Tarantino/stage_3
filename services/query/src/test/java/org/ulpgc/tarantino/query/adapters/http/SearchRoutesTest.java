@@ -23,6 +23,7 @@ import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.model.TermPostings;
+import org.ulpgc.tarantino.query.ports.GridHealth;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
 import org.ulpgc.tarantino.query.ports.PostingsReader;
 import org.ulpgc.tarantino.query.ports.PublishedBatches;
@@ -33,6 +34,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
@@ -65,6 +67,8 @@ class SearchRoutesTest {
             return Map.of(BATCH, List.of(1342, 84));
         }
     };
+    private static final Duration READY_WITHIN = Duration.ofSeconds(5);
+    private static final Duration READY_POLL = Duration.ofMillis(15);
     private static final MetadataReader FAKE_METADATA = new MetadataReader() {
         @Override
         public List<SearchResult> results(int generation, Collection<Integer> bookIds) {
@@ -95,19 +99,21 @@ class SearchRoutesTest {
     };
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA,
-            new SnapshotLog(new WorkerIdentity("n1-w1", "n1")));
+    private final SnapshotRefresher snapshots = new SnapshotRefresher(ONE_BATCH, FAKE_METADATA, null, GridHealth.NONE,
+            new SnapshotLog(new WorkerIdentity("n1-w1", "n1")), Clock.systemUTC());
     private Javalin app;
+    private QueryRole role;
 
     @AfterEach
     void stop() {
+        role.stop();
         app.stop();
         client.close();
     }
 
     @Test
     void answersUnavailableUntilThereIsASnapshot() throws IOException, InterruptedException {
-        start();
+        startWithRole(defaultPostingsReader());
         HttpResponse<String> response = get("/search?q=pride");
         assertEquals(503, response.statusCode());
         assertEquals("application/problem+json", response.headers().firstValue("Content-Type").orElseThrow());
@@ -115,8 +121,7 @@ class SearchRoutesTest {
 
     @Test
     void answersTheSearchOfTheSnapshotInSnakeCase() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/search?q=pride%20prejudice");
         assertEquals(200, response.statusCode());
         assertEquals("{\"query\":\"pride prejudice\",\"filters\":{},\"total\":1,\"offset\":0,\"limit\":20,\"results\":"
@@ -126,8 +131,7 @@ class SearchRoutesTest {
 
     @Test
     void answersSearchWithFilters() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/search?q=pride&author=Austen&language=en&year=1998");
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("\"filters\":{\"author\":\"Austen\",\"language\":\"en\",\"year\":1998}"));
@@ -135,8 +139,7 @@ class SearchRoutesTest {
 
     @Test
     void answersBookDetailsWhenFoundInSnapshot() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/books/1342");
         assertEquals(200, response.statusCode());
         assertEquals("{\"book_id\":1342,\"title\":\"Pride and Prejudice\",\"author\":\"Jane Austen\",\"language\":\"en\","
@@ -145,16 +148,14 @@ class SearchRoutesTest {
 
     @Test
     void answersNotFoundWhenBookIsNotInSnapshot() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/books/999");
         assertEquals(404, response.statusCode());
     }
 
     @Test
     void rejectsInvalidBookId() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         assertEquals(400, get("/books/0").statusCode());
         assertEquals(400, get("/books/-1").statusCode());
         assertEquals(400, get("/books/-5").statusCode());
@@ -167,8 +168,7 @@ class SearchRoutesTest {
 
     @Test
     void answersFilterSummary() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/search/filters");
         assertEquals(200, response.statusCode());
         assertEquals("{\"languages\":[{\"code\":\"en\",\"name\":\"English\",\"books\":2}],\"years\":{\"min\":1818,\"max\":1998},\"total_books\":2}",
@@ -177,15 +177,14 @@ class SearchRoutesTest {
 
     @Test
     void validatesTheParametersBeforeLookingAtTheSnapshot() throws IOException, InterruptedException {
-        start();
+        startWithRole(defaultPostingsReader());
         assertEquals(400, get("/search?q=").statusCode());
         assertEquals(400, get("/search?q=pride&limit=101").statusCode());
     }
 
     @Test
     void setsCorsHeaderFromConfig() throws IOException, InterruptedException {
-        start();
-        snapshots.refresh();
+        startServing();
         HttpResponse<String> response = get("/search?q=pride");
         assertEquals(200, response.statusCode());
         assertEquals("*", response.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
@@ -193,7 +192,7 @@ class SearchRoutesTest {
 
     @Test
     void handlesOptionsPreflight() throws IOException, InterruptedException {
-        start();
+        startWithRole(defaultPostingsReader());
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + app.port() + "/search"))
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                 .build();
@@ -404,6 +403,7 @@ class SearchRoutesTest {
                 "TARANTINO_PORT", String.valueOf(freePort()),
                 "TARANTINO_CORS_ORIGIN", "*"), TarantinoService.QUERY);
         app = TarantinoServer.start(config, List.of(), new SearchRoutes(role, tokenizer, "*")::register);
+        this.role = role;
         return role;
     }
 
@@ -413,14 +413,13 @@ class SearchRoutesTest {
                 .toList();
     }
 
-    private void start() throws IOException {
-        Tokenizer tokenizer = new Tokenizer(Set.of());
-        SearchCommand search = new SearchCommand(defaultPostingsReader(), FAKE_METADATA, tokenizer);
-        TarantinoConfig config = TarantinoConfig.from(Map.of(
-                "TARANTINO_PORT", String.valueOf(freePort()),
-                "TARANTINO_CORS_ORIGIN", "*"), TarantinoService.QUERY);
-        app = TarantinoServer.start(
-                config, List.of(), new SearchRoutes(snapshots, search, FAKE_METADATA, tokenizer, "*")::register);
+    private void startServing() throws IOException, InterruptedException {
+        QueryRole serving = startWithRole(defaultPostingsReader());
+        serving.start();
+        long deadline = System.nanoTime() + READY_WITHIN.toNanos();
+        while (!serving.readiness().ready() && System.nanoTime() < deadline) {
+            Thread.sleep(READY_POLL);
+        }
     }
 
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {

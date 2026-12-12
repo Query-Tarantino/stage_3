@@ -19,7 +19,6 @@ import org.ulpgc.tarantino.query.adapters.local.LocalMetadataReader;
 import org.ulpgc.tarantino.query.adapters.local.LocalPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoBatchLoader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoMetadataReader;
-import org.ulpgc.tarantino.query.adapters.mongo.MongoPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPublishedBatches;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.ReportPartitionLossCommand;
@@ -110,18 +109,6 @@ public final class QueryFactory {
         ReportPartitionLossCommand report = new ReportPartitionLossCommand(new HazelcastPartitionLosses(connections.hazelcast()),
                 new MongoPublishedBatches(connections.database()));
         return Optional.of(report::execute);
-    }
-
-    public static SnapshotRefresher snapshotRefresher(TarantinoConfig config, Connections connections) {
-        return new SnapshotRefresher(new MongoPublishedBatches(connections.database()),
-                new MongoMetadataReader(connections.database()), new SnapshotLog(config.identity()));
-    }
-
-    public static SearchRoutes searchRoutes(TarantinoConfig config, Connections connections, SnapshotRefresher snapshots) {
-        Tokenizer tokenizer = tokenizer(config);
-        MetadataReader metadata = new MongoMetadataReader(connections.database());
-        SearchCommand search = new SearchCommand(new MongoPostingsReader(connections.database()), metadata, tokenizer);
-        return new SearchRoutes(snapshots, search, metadata, tokenizer, config.corsOrigin());
     }
 
     private static Tokenizer tokenizer(TarantinoConfig config) {
