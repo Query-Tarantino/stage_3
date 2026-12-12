@@ -49,10 +49,6 @@ public class SnapshotRefresher {
     private volatile Integer degradedGeneration;
     private volatile Integer degradedReportedGeneration;
 
-    public SnapshotRefresher(PublishedBatches batches, MetadataReader metadata, SnapshotLog log) {
-        this(batches, metadata, null, GridHealth.NONE, log, Clock.systemUTC());
-    }
-
     public SnapshotRefresher(
             PublishedBatches batches,
             MetadataReader metadata,
@@ -216,6 +212,7 @@ public class SnapshotRefresher {
                 long batchStarted = System.nanoTime();
                 List<Integer> bookIds = newBooks.getOrDefault(batchId, List.of());
                 BatchSegment segment = batchLoader.load(generation, batchId, bookIds);
+                requireWhole(batchId, bookIds, segment);
                 loadedSegments.put(batchId, segment);
                 newFilters.putAll(segment.filters());
                 batchLoadMillis.put(batchId, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - batchStarted));
@@ -248,6 +245,17 @@ public class SnapshotRefresher {
         checkGridCompleteness(next, pointer.degraded());
         newBatches.forEach(batchId -> log.write(
                 batchId, generation, next.indexVersion(), batchLoadMillis.getOrDefault(batchId, loadMillis)));
+    }
+
+    /**
+     * A batch is shown once it is loaded whole, never a part (SPEC §11.2): one that lacks the metadata of a book of its
+     * {@code book_ids} fails the refresh, which keeps the previous state and leaves the batch pending.
+     */
+    private static void requireWhole(String batchId, List<Integer> bookIds, BatchSegment segment) {
+        List<Integer> withoutMetadata = bookIds.stream().filter(bookId -> !segment.books().containsKey(bookId)).toList();
+        if (!withoutMetadata.isEmpty()) {
+            throw new IllegalStateException("Batch " + batchId + " lacks the metadata of books " + withoutMetadata);
+        }
     }
 
     /** A refresh that keeps the previous snapshot on transient MongoDB or Hazelcast errors (SPEC §11.3 and §12.2). */

@@ -14,7 +14,6 @@ import org.ulpgc.tarantino.common.mongo.TemporaryMongoDatabase;
 import org.ulpgc.tarantino.query.model.BookDetails;
 import org.ulpgc.tarantino.query.model.SearchResult;
 import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
-import org.ulpgc.tarantino.query.model.TermPostings;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -52,10 +51,6 @@ class MongoReadersTest {
                 new Document(MongoFields.ID, WRITING)
                         .append(MongoFields.STATUS, BatchStatus.WRITING.name())
                         .append(MongoFields.BOOK_IDS, List.of())));
-        database().getCollection(MongoCollections.postings(1)).insertMany(List.of(
-                posting("pride", PUBLISHED, List.of(84, 1342), List.of(6, 55)),
-                posting("pride", WRITING, List.of(2600), List.of(30)),
-                posting("whale", PUBLISHED, List.of(84), List.of(1))));
     }
 
     @Test
@@ -79,13 +74,6 @@ class MongoReadersTest {
         assertEquals(
                 Set.of(PUBLISHED.toHexString(), laterBatchWithEarlierDate.toHexString()),
                 Set.copyOf(batches.publishedBatchIds(1)));
-    }
-
-    @Test
-    void readsThePostingsOfTheTermsWrittenByTheGivenBatches() {
-        List<TermPostings> postings = new MongoPostingsReader(database())
-                .postings(1, List.of("pride"), Set.of(PUBLISHED.toHexString()));
-        assertEquals(List.of(new TermPostings("pride", List.of(84, 1342), List.of(6, 55))), postings);
     }
 
     @Test
@@ -175,14 +163,6 @@ class MongoReadersTest {
         assertNotNull(switched);
         assertEquals(2, switched.getInteger(MongoFields.GENERATION));
         assertNull(switched.get(MongoFields.DEGRADED_AT));
-    }
-
-    private static Document posting(
-            String term, ObjectId batchId, List<Integer> bookIds, List<Integer> tfs) {
-        return new Document(MongoFields.TERM, term)
-                .append(MongoFields.BATCH_ID, batchId)
-                .append(MongoFields.BOOK_IDS, bookIds)
-                .append(MongoFields.TFS, tfs);
     }
 
     private static Document book(

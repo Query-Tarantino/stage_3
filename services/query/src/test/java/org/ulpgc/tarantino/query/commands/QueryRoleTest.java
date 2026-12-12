@@ -96,7 +96,7 @@ class QueryRoleTest {
     @Test
     void retriesWhenTheInitialSubscriptionFails() throws InterruptedException {
         FakeBatches batches = new FakeBatches();
-        SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, SNAPSHOT_LOG);
+        SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, null, GridHealth.NONE, SNAPSHOT_LOG, Clock.systemUTC());
         SearchCommand search = new SearchCommand((g, t, b) -> List.of(), NO_METADATA, new Tokenizer(Set.of()));
         AtomicInteger attempts = new AtomicInteger();
         QueryRole role = new QueryRole(WORKER, IndexDesign.LOCAL, Duration.ofMillis(40), Duration.ofSeconds(10),

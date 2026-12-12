@@ -44,7 +44,7 @@ class SnapshotRefresherTest {
     private final FakeBatches batches = new FakeBatches();
     private static final SnapshotLog SNAPSHOT_LOG = new SnapshotLog(new WorkerIdentity("n1-w1", "n1"));
 
-    private final SnapshotRefresher refresher = new SnapshotRefresher(batches, NO_METADATA, SNAPSHOT_LOG);
+    private final SnapshotRefresher refresher = withoutGrid(batches, NO_METADATA, SNAPSHOT_LOG);
 
     @Test
     void hasNoSnapshotUntilItsFirstRefresh() {
@@ -83,7 +83,7 @@ class SnapshotRefresherTest {
                         84, new BookFilter(List.of("en", "de"), 1818));
             }
         };
-        SnapshotRefresher customRefresher = new SnapshotRefresher(batches, metadata, SNAPSHOT_LOG);
+        SnapshotRefresher customRefresher = withoutGrid(batches, metadata, SNAPSHOT_LOG);
         batches.publish(1, "a", List.of(1342, 84));
 
         customRefresher.refresh();
@@ -112,7 +112,7 @@ class SnapshotRefresherTest {
     @Test
     void logsEachBatchOnceWhenItEntersTheSnapshotAndAllOfANewGeneration() {
         List<String> logged = new ArrayList<>();
-        SnapshotRefresher logging = new SnapshotRefresher(batches, NO_METADATA, new SnapshotLog(new WorkerIdentity("n1-w1", "n1")) {
+        SnapshotRefresher logging = withoutGrid(batches, NO_METADATA, new SnapshotLog(new WorkerIdentity("n1-w1", "n1")) {
             @Override
             public void write(String batchId, int generation, String indexVersion, long loadMillis) {
                 logged.add(batchId + "@" + indexVersion);
@@ -330,6 +330,10 @@ class SnapshotRefresherTest {
                 return true;
             }
         };
+    }
+
+    private static SnapshotRefresher withoutGrid(PublishedBatches publishedBatches, MetadataReader metadata, SnapshotLog log) {
+        return new SnapshotRefresher(publishedBatches, metadata, null, GridHealth.NONE, log, Clock.systemUTC());
     }
 
     private static void awaitBarrier(CyclicBarrier barrier) {

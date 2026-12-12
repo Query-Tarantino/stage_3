@@ -4,18 +4,14 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.Header;
 import io.javalin.http.HttpStatus;
-import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.http.BookIds;
 import org.ulpgc.tarantino.common.http.ProblemException;
 import org.ulpgc.tarantino.common.http.SearchHeaders;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 import org.ulpgc.tarantino.common.model.ProblemCode;
-import org.ulpgc.tarantino.common.model.WorkerIdentity;
 import org.ulpgc.tarantino.common.terms.Tokenizer;
 import org.ulpgc.tarantino.query.commands.QueryRole;
 import org.ulpgc.tarantino.query.commands.QueryRole.BookLookup;
-import org.ulpgc.tarantino.query.commands.SearchCommand;
-import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
 import org.ulpgc.tarantino.query.model.IndexUnavailableException;
 import org.ulpgc.tarantino.query.model.QueryNotReadyException;
 import org.ulpgc.tarantino.query.model.ReadinessStatus;
@@ -23,11 +19,7 @@ import org.ulpgc.tarantino.query.model.SearchContext;
 import org.ulpgc.tarantino.query.model.SearchOutcome;
 import org.ulpgc.tarantino.query.model.SearchQuery;
 import org.ulpgc.tarantino.query.model.Snapshot;
-import org.ulpgc.tarantino.query.ports.MetadataReader;
 
-import java.time.Duration;
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,46 +35,16 @@ public class SearchRoutes {
     private static final String READY_PATH = "/ready/query";
     private static final String ALLOWED_METHODS = "GET, OPTIONS";
     private static final String ANY_HEADER = "*";
-    private static final String ANY_ORIGIN = "*";
     private static final String JSON_CONTENT_TYPE = "application/json";
-    private static final WorkerIdentity DEFAULT_IDENTITY = new WorkerIdentity("n1-w1", "n1");
 
     private final QueryRole role;
     private final Tokenizer tokenizer;
     private final String corsOrigin;
-    private final boolean enforceActiveRole;
-    private final SnapshotRefresher directSnapshots;
-    private final SearchCommand directSearch;
-    private final MetadataReader directMetadata;
 
     public SearchRoutes(QueryRole role, Tokenizer tokenizer, String corsOrigin) {
         this.role = role;
         this.tokenizer = tokenizer;
         this.corsOrigin = corsOrigin;
-        this.enforceActiveRole = true;
-        this.directSnapshots = null;
-        this.directSearch = null;
-        this.directMetadata = null;
-    }
-
-    public SearchRoutes(SnapshotRefresher snapshots, SearchCommand search) {
-        this(snapshots, search, (generation, bookIds) -> List.of(), new Tokenizer(Set.of()), ANY_ORIGIN);
-    }
-
-    public SearchRoutes(
-            SnapshotRefresher snapshots,
-            SearchCommand search,
-            MetadataReader metadata,
-            Tokenizer tokenizer,
-            String corsOrigin) {
-        this.role = new QueryRole(DEFAULT_IDENTITY, IndexDesign.LOCAL, Duration.ofSeconds(5), Duration.ofSeconds(25),
-                snapshots, search, metadata, listener -> { });
-        this.tokenizer = tokenizer;
-        this.corsOrigin = corsOrigin;
-        this.enforceActiveRole = false;
-        this.directSnapshots = snapshots;
-        this.directSearch = search;
-        this.directMetadata = metadata;
     }
 
     public void register(Javalin app) {
@@ -172,11 +134,7 @@ public class SearchRoutes {
 
     private SearchOutcome executeSearch(SearchQuery query, SearchContext context) {
         try {
-            if (enforceActiveRole) {
-                return role.search(query, context);
-            }
-            Snapshot snapshot = requireDirectSnapshot();
-            return directSearch.execute(snapshot, query, context, role.identity().workerId());
+            return role.search(query, context);
         } catch (QueryNotReadyException notReady) {
             throw new ProblemException(ProblemCode.NOT_READY, notReady.getMessage());
         } catch (IndexUnavailableException unavailable) {
@@ -186,14 +144,7 @@ public class SearchRoutes {
 
     private BookLookup executeBookLookup(int bookId) {
         try {
-            if (enforceActiveRole) {
-                return role.book(bookId);
-            }
-            Snapshot snapshot = requireDirectSnapshot();
-            if (!snapshot.bookIds().contains(bookId)) {
-                return new BookLookup(snapshot.indexVersion(), java.util.Optional.empty());
-            }
-            return new BookLookup(snapshot.indexVersion(), directMetadata.bookDetails(snapshot.generation(), bookId));
+            return role.book(bookId);
         } catch (QueryNotReadyException notReady) {
             throw new ProblemException(ProblemCode.NOT_READY, notReady.getMessage());
         } catch (IndexUnavailableException unavailable) {
@@ -203,14 +154,10 @@ public class SearchRoutes {
 
     private Snapshot requireSnapshot() {
         try {
-            return enforceActiveRole ? role.requireServeableSnapshot() : requireDirectSnapshot();
+            return role.requireServeableSnapshot();
         } catch (QueryNotReadyException notReady) {
             throw new ProblemException(ProblemCode.NOT_READY, notReady.getMessage());
         }
-    }
-
-    private Snapshot requireDirectSnapshot() {
-        return directSnapshots.current().orElseThrow(() -> new QueryNotReadyException("query has no index state yet"));
     }
 
     private static SearchContext searchContext(Context context) {
