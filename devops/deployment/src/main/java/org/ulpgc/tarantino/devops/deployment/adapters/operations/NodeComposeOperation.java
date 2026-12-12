@@ -17,7 +17,8 @@ import java.util.stream.Stream;
 /**
  * A node operation of SPEC §14.7 run on this computer's node: it says {@code <verb> <node> at <instant>}, or
  * {@code <verb> <process> on <node> at <instant>}, as the chaos scripts did for the fault timelines (§8.3), then runs
- * its {@code docker compose} command.
+ * its {@code docker compose} command. One that stops the seat reports it {@code STOPPED} once it succeeded; if the
+ * registry cannot be told, it says so and the operation still succeeds, because the node is down all the same.
  */
 public final class NodeComposeOperation implements Operation {
 
@@ -28,18 +29,15 @@ public final class NodeComposeOperation implements Operation {
     private final NodeEngine engine;
     private final Supplier<Optional<String>> node;
     private final Clock clock;
-    private final Runnable stopped;
+    private final Runnable reportSeatStopped;
 
-    public NodeComposeOperation(NodeAction action, NodeEngine engine, Supplier<Optional<String>> node, Clock clock) {
-        this(action, engine, node, clock, () -> {});
-    }
-
-    public NodeComposeOperation(NodeAction action, NodeEngine engine, Supplier<Optional<String>> node, Clock clock, Runnable stopped) {
-        this.stopped = stopped;
+    public NodeComposeOperation(NodeAction action, NodeEngine engine, Supplier<Optional<String>> node, Clock clock,
+                                Runnable reportSeatStopped) {
         this.action = action;
         this.engine = engine;
         this.node = node;
         this.clock = clock;
+        this.reportSeatStopped = reportSeatStopped;
     }
 
     @Override
@@ -62,7 +60,9 @@ public final class NodeComposeOperation implements Operation {
         Optional<String> thisNode = node.get();
         if (thisNode.isEmpty() || !engine.hasEnvironment()) {
             output.line("This computer runs no node: " + action.name() + " has nothing to act on");
-            if (thisNode.isPresent() && action.doneWithoutNode()) stopped.run();
+            if (thisNode.isPresent()) {
+                seatStopped(output);
+            }
             return action.doneWithoutNode() ? 0 : WRONG_USAGE;
         }
         if (arguments.size() != (action.onProcess() ? 1 : 0) || action.onProcess() && !NodeAction.PROCESSES.contains(arguments.getFirst())) {
@@ -74,7 +74,20 @@ public final class NodeComposeOperation implements Operation {
             output.line(action.verb() + " " + target + " at " + INSTANT.format(clock.instant()));
         }
         int result = engine.compose(Stream.concat(action.composeArguments().stream(), arguments.stream()).toList(), output::line);
-        if (result == 0 && action.doneWithoutNode()) stopped.run();
+        if (result == 0) {
+            seatStopped(output);
+        }
         return result;
+    }
+
+    private void seatStopped(OperationOutput output) {
+        if (!action.stopsSeat()) {
+            return;
+        }
+        try {
+            reportSeatStopped.run();
+        } catch (RuntimeException e) {
+            output.line("The registry was not told this seat is STOPPED: " + e.getMessage());
+        }
     }
 }

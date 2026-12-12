@@ -7,6 +7,8 @@ import org.ulpgc.tarantino.devops.deployment.model.deploy.DockerMode;
 import org.ulpgc.tarantino.devops.deployment.model.node.NodeAction;
 import org.ulpgc.tarantino.devops.deployment.ports.NodeEngine;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -24,6 +26,8 @@ class NodeComposeOperationTest {
 
     private final List<String> lines = new ArrayList<>();
     private final List<List<String>> commands = new ArrayList<>();
+    private final List<String> reports = new ArrayList<>();
+    private Runnable reportSeatStopped = () -> reports.add("STOPPED");
 
     @Test
     void killsOneProcessAndSaysWhenAsTheChaosScriptsDid() {
@@ -42,9 +46,31 @@ class NodeComposeOperationTest {
         assertEquals(List.of(), commands);
     }
 
+    @Test
+    void reportsTheSeatStoppedOnlyAfterATeardownOfANode() {
+        operation("deployment.node-teardown", true, Optional.of("n1")).run(List.of(), output());
+        operation("deployment.node-teardown", false, Optional.of("n2")).run(List.of(), output());
+        operation("deployment.node-teardown", false, Optional.empty()).run(List.of(), output());
+        operation("deployment.node-stop", true, Optional.of("n1")).run(List.of(), output());
+
+        assertEquals(List.of("STOPPED", "STOPPED"), reports);
+    }
+
+    @Test
+    void aTeardownSucceedsEvenWhenTheRegistryCannotBeTold() {
+        reportSeatStopped = () -> {
+            throw new UncheckedIOException(new IOException("registry down"));
+        };
+
+        int exit = operation("deployment.node-teardown", true, Optional.of("n1")).run(List.of(), output());
+
+        assertEquals(0, exit);
+        assertEquals("The registry was not told this seat is STOPPED: java.io.IOException: registry down", lines.getLast());
+    }
+
     private NodeComposeOperation operation(String name, boolean hasEnvironment, Optional<String> node) {
         NodeAction action = NodeAction.DEPLOYMENT.stream().filter(candidate -> candidate.name().equals(OperationName.parse(name))).findFirst().orElseThrow();
-        return new NodeComposeOperation(action, engine(hasEnvironment), () -> node, CLOCK);
+        return new NodeComposeOperation(action, engine(hasEnvironment), () -> node, CLOCK, reportSeatStopped);
     }
 
     private OperationOutput output() {
