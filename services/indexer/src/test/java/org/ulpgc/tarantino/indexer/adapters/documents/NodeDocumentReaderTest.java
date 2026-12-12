@@ -20,7 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ class NodeDocumentReaderTest {
     private static final int BOOK = 1342;
     private static final BookText TEXT = new BookText(BOOK, "Title: Pride and Prejudice\n", "It is a truth universally acknowledged");
     private static final BookText TAMPERED = new BookText(BOOK, TEXT.header(), TEXT.body() + ".");
+    private static final BookText TORN = new BookText(BOOK, "Title: Pride and Prejudice, revised\n", TEXT.body());
     private static final String SHA256 = DocumentDigest.of(TEXT.header(), TEXT.body());
     private static final Duration SILENCE = Duration.ofSeconds(10);
 
@@ -44,6 +47,7 @@ class NodeDocumentReaderTest {
     private final Map<String, DocumentAnswer> answers = new HashMap<>();
     private final Map<String, DocumentAnswer> workerAnswers = new HashMap<>();
     private final List<String> asked = new ArrayList<>();
+    private final Deque<DocumentAnswer> nextAnswers = new ArrayDeque<>();
     private final MutableClock clock = new MutableClock();
 
     @Test
@@ -72,7 +76,16 @@ class NodeDocumentReaderTest {
         answers.put("n3", new DocumentAnswer.Copy(TEXT));
 
         assertEquals(new BookLookup.Found(TEXT), reader().lookup(BOOK));
-        assertEquals(List.of("n1", "n3"), asked);
+        assertEquals(List.of("n1", "n1", "n3"), asked);
+    }
+
+    @Test
+    void readsACopyOnceMoreWhenItsHeaderAndBodyWereReadBetweenTwoRenames() {
+        locatedOn("n1", "n3");
+        nextAnswers.addAll(List.of(new DocumentAnswer.Copy(TORN), new DocumentAnswer.Copy(TEXT)));
+
+        assertEquals(new BookLookup.Found(TEXT), reader().lookup(BOOK));
+        assertEquals(List.of("n1", "n1"), asked);
     }
 
     @Test
@@ -171,6 +184,9 @@ class NodeDocumentReaderTest {
     private NodeDocumentReader reader() {
         PeerDocuments peers = (worker, bookId) -> {
             asked.add(worker.node());
+            if (!nextAnswers.isEmpty()) {
+                return nextAnswers.remove();
+            }
             return workerAnswers.getOrDefault(worker.workerId(), answers.getOrDefault(worker.node(), new DocumentAnswer.NotHere()));
         };
         return new NodeDocumentReader("n2", new BatchBasedDatalakeReader(datalake), bookId -> Optional.ofNullable(stored.get(bookId)),

@@ -27,7 +27,9 @@ import java.util.stream.Stream;
  * Reads a book from wherever a copy is (SPEC §4.6): from this node's files when this node is in its {@code locations},
  * and otherwise from an alive worker of each other node of {@code locations}, in their order. Only a copy whose digest
  * is the book's {@code sha256} counts. With no such copy, the book is lost only if every node of {@code locations} is
- * alive and answered, and unavailable otherwise. A node whose workers could not be reached is not asked again for
+ * alive and answered, and unavailable otherwise. A copy with another digest is read once more before it counts as
+ * wrong: its header and body are two files renamed one after the other (SPEC §4.6), so a read that falls between the two
+ * renames sees one file of each version. A node whose workers could not be reached is not asked again for
  * {@code TARANTINO_WORKER_TIMEOUT_SECONDS}, so a frozen node costs one timeout and not one per book. It keeps nothing it
  * fetched.
  */
@@ -64,7 +66,7 @@ public class NodeDocumentReader implements DatalakeReader {
                 .collect(Collectors.groupingBy(WorkerAddress::node));
         boolean everyNodeAnswered = true;
         for (String location : readingOrder(stored.get().locations())) {
-            DocumentAnswer answer = ask(location, aliveByNode.getOrDefault(location, List.of()), bookId);
+            DocumentAnswer answer = askAgainIfTorn(location, aliveByNode.getOrDefault(location, List.of()), bookId, stored.get().sha256());
             if (answer instanceof DocumentAnswer.Copy(BookText text) && hasDigest(text, stored.get().sha256())) {
                 return new BookLookup.Found(text);
             }
@@ -76,6 +78,11 @@ public class NodeDocumentReader implements DatalakeReader {
     private List<String> readingOrder(List<String> locations) {
         Stream<String> here = locations.contains(node) ? Stream.of(node) : Stream.empty();
         return Stream.concat(here, locations.stream().filter(location -> !location.equals(node))).toList();
+    }
+
+    private DocumentAnswer askAgainIfTorn(String location, List<WorkerAddress> workers, int bookId, String sha256) {
+        DocumentAnswer answer = ask(location, workers, bookId);
+        return answer instanceof DocumentAnswer.Copy(BookText text) && !hasDigest(text, sha256) ? ask(location, workers, bookId) : answer;
     }
 
     private DocumentAnswer ask(String location, List<WorkerAddress> workers, int bookId) {
