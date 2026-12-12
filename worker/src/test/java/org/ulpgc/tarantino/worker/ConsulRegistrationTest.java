@@ -94,13 +94,24 @@ class ConsulRegistrationTest {
     }
 
     @Test
+    void registersAgainOnlyTheServiceTheAgentNoLongerLists() throws IOException {
+        List<Call> calls = fakeAgentListing("""
+                {"n3-w1": {"ID": "n3-w1", "Service": "tarantino-worker"}}""");
+
+        ConsulRegistration.of(config(Optional.of(agentUrl()))).orElseThrow().restoreMissing();
+
+        assertEquals(List.of("GET /v1/agent/services", "PUT /v1/agent/service/register n3-w1-query"),
+                calls.stream().map(ConsulRegistrationTest::request).toList());
+    }
+
+    @Test
     void registersNothingWithoutAnAgent() {
         assertTrue(ConsulRegistration.of(config(Optional.empty())).isEmpty());
     }
 
     @Test
     @Timeout(AT_MOST_SECONDS)
-    void thePinnedConsulAgentListsBothServicesAndForgetsThemOnDeregistration() throws Exception {
+    void thePinnedConsulAgentListsBothServicesGetsADroppedOneBackAndForgetsThemOnDeregistration() throws Exception {
         try (GenericContainer<?> consul = new GenericContainer<>(DockerImageName.parse(CONSUL_IMAGE))
                 .withCommand("agent", "-dev", "-client=0.0.0.0")
                 .withExposedPorts(CONSUL_PORT)
@@ -111,6 +122,8 @@ class ConsulRegistrationTest {
             ConsulRegistration registration = ConsulRegistration.of(config).orElseThrow();
 
             registration.register();
+            put(agentUri, "/v1/agent/service/deregister/n3-w1-query");
+            registration.restoreMissing();
             JsonNode services = get(agentUri, "/v1/agent/services");
             JsonNode checks = get(agentUri, "/v1/agent/checks");
             registration.deregister();
@@ -134,11 +147,34 @@ class ConsulRegistrationTest {
         return calls;
     }
 
+    private List<Call> fakeAgentListing(String registered) throws IOException {
+        List<Call> calls = new CopyOnWriteArrayList<>();
+        agent = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), ANY_PORT), NO_BACKLOG);
+        agent.createContext("/", exchange -> {
+            if (exchange.getRequestMethod().equals("GET")) {
+                calls.add(new Call("GET", exchange.getRequestURI().getPath(), null));
+                byte[] listing = registered.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(OK, listing.length);
+                exchange.getResponseBody().write(listing);
+                exchange.close();
+                return;
+            }
+            answer(exchange, calls, new AtomicInteger());
+        });
+        agent.start();
+        return calls;
+    }
+
     private static void answer(HttpExchange exchange, List<Call> calls, AtomicInteger failuresLeft) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         calls.add(new Call(exchange.getRequestMethod(), exchange.getRequestURI().getPath(), body.isEmpty() ? null : json(body)));
         exchange.sendResponseHeaders(failuresLeft.getAndDecrement() > 0 ? UNAVAILABLE : OK, NO_BODY);
         exchange.close();
+    }
+
+    private static String request(Call call) {
+        String request = call.method() + " " + call.path();
+        return call.body() == null ? request : request + " " + call.body().get("ID").asText();
     }
 
     private String agentUrl() {
@@ -149,6 +185,13 @@ class ConsulRegistrationTest {
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder(agentUri.resolve(path)).build();
             return json(client.send(request, HttpResponse.BodyHandlers.ofString()).body());
+        }
+    }
+
+    private static void put(URI agentUri, String path) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            client.send(HttpRequest.newBuilder(agentUri.resolve(path)).PUT(HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.discarding());
         }
     }
 

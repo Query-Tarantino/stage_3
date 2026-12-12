@@ -1,7 +1,7 @@
 package org.ulpgc.tarantino.worker;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
@@ -22,7 +22,8 @@ import java.util.Optional;
 /**
  * The two services of this worker in the Consul agent of its node (SPEC §12.1): {@code tarantino-worker}, checked on
  * {@code /health}, and {@code tarantino-query}, checked on {@code /ready/query}, each at {@code TARANTINO_ADVERTISE_HOST}
- * and its port, with its {@code worker_id}, {@code node} and {@code design}. It only writes to the agent, never reads.
+ * and its port, with its {@code worker_id}, {@code node} and {@code design}. It only reads its own services from the
+ * agent, to register again one the agent dropped, and never asks it who else exists.
  */
 final class ConsulRegistration {
 
@@ -34,6 +35,7 @@ final class ConsulRegistration {
     private static final String HEALTH_PATH = "/health";
     private static final String READY_QUERY_PATH = "/ready/query";
     private static final String REGISTER_PATH = "/v1/agent/service/register";
+    private static final String SERVICES_PATH = "/v1/agent/services";
     private static final String DEREGISTER_PATH = "/v1/agent/service/deregister/";
     private static final String CHECK_URL = "http://%s:%d%s";
     private static final String CHECK_TIMEOUT = "1s";
@@ -72,23 +74,25 @@ final class ConsulRegistration {
 
     /** Registers both services, each retried until the agent answers (SPEC §12.1). */
     void register() {
-        services.forEach(service -> Startup.retry("register " + service.id() + " in Consul",
-                () -> send(HttpRequest.newBuilder(agent.resolve(REGISTER_PATH))
-                        .PUT(HttpRequest.BodyPublishers.ofString(TarantinoJson.write(service))))));
+        services.forEach(service -> Startup.retry("register " + service.id() + " in Consul", () -> register(service)));
         LOGGER.info("Registered {} in the Consul agent {}", services.stream().map(Service::id).toList(), agent);
     }
 
-    /** Recreates missing registrations without resetting existing checks. */
+    /**
+     * Registers again each of its services the agent no longer lists, leaving the ones it lists and their checks as they
+     * are (SPEC §12.1). A failure is only logged: the next call tries again.
+     */
     synchronized void restoreMissing() {
         try {
-            var registered = TarantinoJson.read(send(HttpRequest.newBuilder(agent.resolve("/v1/agent/services")).GET()),
-                    JsonNode.class);
-            services.stream().filter(service -> !registered.has(service.id())).forEach(service ->
-                    send(HttpRequest.newBuilder(agent.resolve(REGISTER_PATH))
-                            .PUT(HttpRequest.BodyPublishers.ofString(TarantinoJson.write(service)))));
-        } catch (RuntimeException failure) {
-            LOGGER.warn("Could not reconcile Consul registrations at {}: {}", agent, failure.getMessage());
+            JsonNode registered = TarantinoJson.read(send(HttpRequest.newBuilder(agent.resolve(SERVICES_PATH)).GET()), JsonNode.class);
+            services.stream().filter(service -> !registered.has(service.id())).forEach(this::register);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Could not restore the services of this worker in the Consul agent {}: {}", agent, e.getMessage());
         }
+    }
+
+    private void register(Service service) {
+        send(HttpRequest.newBuilder(agent.resolve(REGISTER_PATH)).PUT(HttpRequest.BodyPublishers.ofString(TarantinoJson.write(service))));
     }
 
     /** Deregisters both services, as a worker that stops in order does (SPEC §12.1). A failure is only logged. */
