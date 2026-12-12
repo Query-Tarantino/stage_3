@@ -265,3 +265,10 @@ lost. Three things remain single points: the gateway a client chose, for that cl
 address; the majority of \code{n1}, \code{n2} and \code{n3}, which both MongoDB and Consul need, so losing two of them
 stops every write to MongoDB; and the lab network itself. Every scenario beyond one node is a limit test, and
 Section~\ref{sec:results-faults} reports its outage or data loss as a result.
+
+The cluster also trusts the lab network (\spec{1}). MongoDB, Hazelcast and Consul run without credentials; the
+workers' internal routes, the operational port 8081 and joining a desktop group ask for none; and a node runs a node
+operation for the address that holds its group's operator seat. Any computer of the lab could therefore overwrite a
+node's copy of a document, which readers then reject by its digest, so that replica is lost, or reassign roles and tear
+a node down. Port 80 serves only searches. Authenticating those paths is beyond a cluster that lives for one lab
+session, and it would be the first change on any other network.
