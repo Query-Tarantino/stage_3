@@ -67,6 +67,7 @@ public class IndexState {
         return current().generation();
     }
 
+    /** “Mark the index degraded” (SPEC §5.1): whether this call set {@code degraded_at} of {@code generation}. */
     public boolean markDegraded(int generation) {
         var filter = Filters.and(Filters.eq(ID, MongoCollections.CURRENT), Filters.eq(GENERATION, generation),
                 Filters.eq(DEGRADED_AT, null));

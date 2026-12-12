@@ -3,8 +3,8 @@ package org.ulpgc.tarantino.query.adapters.grid;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.MapPartitionLostEvent;
 import com.hazelcast.map.listener.MapPartitionLostListener;
-import org.ulpgc.tarantino.common.grid.GridEventLog;
 import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.query.ports.GridHealth;
 
 import java.util.Map;
@@ -58,7 +58,7 @@ public class HazelcastGridHealth implements GridHealth {
     public boolean partitionLost(int generation) {
         watch(generation);
         return lostGenerations.contains(generation)
-                || GridEventLog.lostGeneration(hazelcast.get(), generation);
+                || GridPartitionLosses.of(hazelcast.get()).lost(generation);
     }
 
     /**

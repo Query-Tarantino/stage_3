@@ -3,6 +3,7 @@ package org.ulpgc.tarantino.query;
 import io.javalin.Javalin;
 import org.ulpgc.tarantino.common.config.IndexDesign;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
+import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
 import org.ulpgc.tarantino.common.operations.TaskLog;
 import org.ulpgc.tarantino.common.startup.Connections;
@@ -21,6 +22,7 @@ import org.ulpgc.tarantino.query.adapters.mongo.MongoMetadataReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPostingsReader;
 import org.ulpgc.tarantino.query.adapters.mongo.MongoPublishedBatches;
 import org.ulpgc.tarantino.query.commands.QueryRole;
+import org.ulpgc.tarantino.query.commands.ReportPartitionLossCommand;
 import org.ulpgc.tarantino.query.commands.SearchCommand;
 import org.ulpgc.tarantino.query.commands.SnapshotRefresher;
 import org.ulpgc.tarantino.query.model.QueryPlacement;
@@ -95,6 +97,19 @@ public final class QueryFactory {
         }
         HazelcastGridPlacementReader reader = new HazelcastGridPlacementReader(connections.hazelcast());
         return reader::termPlacement;
+    }
+
+    /**
+     * “Mark the index degraded” for a worker of design {@code grid}, with or without the role {@code query}, to run on
+     * every beat (SPEC §5.1 and §11.3); nothing in design {@code local}.
+     */
+    public static Optional<Runnable> partitionLossReport(TarantinoConfig config, Connections connections) {
+        if (config.indexDesign() != IndexDesign.GRID) {
+            return Optional.empty();
+        }
+        ReportPartitionLossCommand report = new ReportPartitionLossCommand(() -> GridPartitionLosses.of(connections.hazelcast().get()),
+                new MongoPublishedBatches(connections.database()));
+        return Optional.of(report::execute);
     }
 
     public static SnapshotRefresher snapshotRefresher(TarantinoConfig config, Connections connections) {

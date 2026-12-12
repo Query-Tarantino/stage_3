@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.ulpgc.tarantino.common.config.TarantinoConfig;
 import org.ulpgc.tarantino.common.grid.GridContracts;
+import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.common.grid.PostingKey;
 import org.ulpgc.tarantino.common.grid.PostingSegment;
 import org.ulpgc.tarantino.common.operations.GridLog;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The {@code migration} and {@code partition-lost} lines that the members of design {@code grid} write (SPEC §4.8 and §9). */
@@ -39,7 +41,7 @@ class GridEventsTest {
     }
 
     @Test
-    void theMemberLeftWritesEachPartitionOfAMapThatLostItsOwnerAndEveryBackup() throws Exception {
+    void theMemberLeftWritesAndRecordsEachPartitionOfAMapThatLostItsOwnerAndEveryBackup() throws Exception {
         members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid", "TARANTINO_GRID_BACKUPS", "0"), this::recording);
         IMap<PostingKey, PostingSegment> postings = members.first().getMap(GridContracts.postings(1));
         postings.putAll(IntStream.range(0, 500).boxed()
@@ -51,6 +53,8 @@ class GridEventsTest {
         assertEquals(Set.of("partition-lost n2 " + GridContracts.postings(1)), lines.stream()
                 .filter(line -> line.startsWith("partition-lost"))
                 .collect(Collectors.toSet()));
+        assertTrue(GridPartitionLosses.of(members.second()).lost(1));
+        assertFalse(GridPartitionLosses.of(members.second()).lost(2));
     }
 
     @Test

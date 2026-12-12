@@ -1,0 +1,116 @@
+package org.ulpgc.tarantino.query.commands;
+
+import org.junit.jupiter.api.Test;
+import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
+import org.ulpgc.tarantino.query.ports.PublishedBatches;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ReportPartitionLossCommandTest {
+
+    private final GridPartitionLosses losses = new GridPartitionLosses();
+    private final Pointer pointer = new Pointer();
+    private final ReportPartitionLossCommand report = new ReportPartitionLossCommand(() -> losses, pointer);
+
+    @Test
+    void marksTheCurrentGenerationDegradedOnceItsMemberLostAPartitionOfIt() {
+        losses.record(2);
+        pointer.generation = 2;
+
+        report.execute();
+
+        assertEquals(List.of(2), pointer.marked);
+    }
+
+    @Test
+    void readsNothingFromMongoWhileTheMemberLostNothing() {
+        pointer.failing = true;
+
+        report.execute();
+
+        assertEquals(0, pointer.reads);
+    }
+
+    @Test
+    void forgetsALossOfAnEarlierGenerationWithoutMarkingTheCurrentOne() {
+        losses.record(1);
+        pointer.generation = 2;
+
+        report.execute();
+
+        assertEquals(List.of(), pointer.marked);
+        assertFalse(losses.any());
+    }
+
+    @Test
+    void leavesAPointerAlreadyMarkedAsItIs() {
+        losses.record(2);
+        pointer.generation = 2;
+        pointer.degraded = true;
+
+        report.execute();
+
+        assertEquals(List.of(), pointer.marked);
+    }
+
+    @Test
+    void keepsTheLossForTheNextBeatWhenMongoDoesNotAnswer() {
+        losses.record(2);
+        pointer.generation = 2;
+        pointer.failing = true;
+
+        report.execute();
+        pointer.failing = false;
+        report.execute();
+
+        assertTrue(losses.lost(2));
+        assertEquals(List.of(2), pointer.marked);
+    }
+
+    private static final class Pointer implements PublishedBatches {
+
+        private final List<Integer> marked = new ArrayList<>();
+        private int generation = 1;
+        private boolean degraded;
+        private boolean failing;
+        private int reads;
+
+        @Override
+        public int currentGeneration() {
+            return currentState().generation();
+        }
+
+        @Override
+        public CurrentIndexState currentState() {
+            reads++;
+            if (failing) {
+                throw new IllegalStateException("MongoDB does not answer");
+            }
+            return new CurrentIndexState(generation, degraded);
+        }
+
+        @Override
+        public boolean markDegraded(int degradedGeneration) {
+            marked.add(degradedGeneration);
+            degraded = true;
+            return true;
+        }
+
+        @Override
+        public List<String> publishedBatchIds(int batchGeneration) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Map<String, List<Integer>> bookIds(int batchGeneration, Collection<String> batchIds) {
+            throw new UnsupportedOperationException();
+        }
+    }
+}
