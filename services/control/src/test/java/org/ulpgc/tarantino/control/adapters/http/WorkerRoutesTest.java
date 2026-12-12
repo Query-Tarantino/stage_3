@@ -19,11 +19,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,7 +45,7 @@ class WorkerRoutesTest {
         threads.put("grid_executor", 8);
         return threads;
     }
-    private final List<String> assigned = new ArrayList<>();
+    private final List<String> assigned = new CopyOnWriteArrayList<>();
     private Javalin app;
 
     @BeforeEach

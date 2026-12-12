@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,7 +48,7 @@ class DocumentRoutesTest {
     Path root;
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final List<WorkerAddress> alive = new ArrayList<>();
+    private final List<WorkerAddress> alive = new CopyOnWriteArrayList<>();
     private final List<Javalin> servers = new ArrayList<>();
     private DatalakeStorage datalake;
     private Javalin app;

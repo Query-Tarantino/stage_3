@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,7 +43,7 @@ class PeerBenchmarksApiTest {
     Path root;
 
     private final List<Javalin> servers = new ArrayList<>();
-    private final List<List<String>> ran = new ArrayList<>();
+    private final List<List<String>> ran = new CopyOnWriteArrayList<>();
     private final HttpClient http = HttpClient.newHttpClient();
     private String groupId;
 
