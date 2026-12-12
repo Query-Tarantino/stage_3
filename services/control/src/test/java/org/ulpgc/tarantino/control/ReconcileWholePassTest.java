@@ -131,7 +131,8 @@ class ReconcileWholePassTest {
                 set(new Document(MongoFields.SWITCHED_AT, nowPlus(LONG_AGO))));
         reconcile.execute();
 
-        assertEquals(Set.of(MongoCollections.BOOK_STATES, MongoCollections.INDEX_STATE, MongoCollections.WORKERS, MongoCollections.batches(2)),
+        assertEquals(Set.of(MongoCollections.BOOK_STATES, MongoCollections.INDEX_STATE, MongoCollections.WORKERS,
+                        MongoCollections.CLUSTER_STATE, MongoCollections.batches(2)),
                 collections());
     }
 
