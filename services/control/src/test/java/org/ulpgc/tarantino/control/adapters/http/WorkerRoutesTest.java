@@ -35,7 +35,7 @@ class WorkerRoutesTest {
             List.of("crawler", "indexer", "query"), List.of("crawler", "indexer", "query"), 1,
             Instant.parse("2026-11-21T10:00:00Z"), Instant.parse("2026-11-21T10:06:31Z"));
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     private static Map<String, Integer> threads() {
         Map<String, Integer> threads = new LinkedHashMap<>();
