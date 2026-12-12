@@ -9,6 +9,8 @@ import org.ulpgc.tarantino.devops.deployment.model.group.Seat;
 import org.ulpgc.tarantino.devops.deployment.model.group.SeatState;
 import org.ulpgc.tarantino.devops.deployment.ports.RegistryStore;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,9 +118,15 @@ public final class HostedGroupRegistry {
     }
 
     private static void authenticate(HostedRegistry hosted, String machineId, String key) {
-        if (key == null || !key.equals(hosted.keys().get(machineId))) {
+        if (!sameKey(key, hosted.keys().get(machineId))) {
             throw new EnrollmentException(Reason.NOT_A_MEMBER, "Not a member of group " + hosted.group().name(), hosted.group());
         }
+    }
+
+    /** Compares the whole of both keys whatever their first difference, so the answer's time tells nothing about the key. */
+    private static boolean sameKey(String given, String kept) {
+        return given != null && kept != null
+                && MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8), kept.getBytes(StandardCharsets.UTF_8));
     }
 
     private Group save(HostedRegistry hosted, Group next, Map<String, String> newKeys) {
