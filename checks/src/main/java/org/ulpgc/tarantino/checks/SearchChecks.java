@@ -17,10 +17,8 @@ import static org.ulpgc.tarantino.checks.ApiNames.DOCUMENTS_PATH;
 import static org.ulpgc.tarantino.checks.ApiNames.LANGUAGE;
 import static org.ulpgc.tarantino.checks.ApiNames.LANGUAGES;
 import static org.ulpgc.tarantino.checks.ApiNames.QUERY;
-import static org.ulpgc.tarantino.checks.ApiNames.RESULTS;
 import static org.ulpgc.tarantino.checks.ApiNames.SEARCH;
 import static org.ulpgc.tarantino.checks.ApiNames.SEARCH_FILTERS;
-import static org.ulpgc.tarantino.checks.ApiNames.TOTAL;
 import static org.ulpgc.tarantino.checks.ApiNames.TOTAL_BOOKS;
 import static org.ulpgc.tarantino.checks.ApiNames.TRACE_ENABLED;
 import static org.ulpgc.tarantino.checks.ApiNames.TRACE_HEADER;
@@ -132,9 +130,7 @@ final class SearchChecks {
         }
         int bookId = book.get().get(BOOK_ID).asInt();
         String path = SEARCH + "?q=" + terms.termOf(book.get()) + "&language=" + language;
-        JsonNode answer = answers.answer(path);
+        JsonNode answer = answers.finds(path, bookId);
         assertFilter(path, answer, LANGUAGE, language);
-        assertTrue(answer.get(TOTAL).asInt() >= 1, path + " finds at least one book");
-        assertTrue(SearchResults.containsBook(answer.get(RESULTS), bookId), path + " finds book " + bookId);
     }
 }
