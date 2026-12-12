@@ -1,6 +1,7 @@
 package org.ulpgc.tarantino.bench.roles;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.ulpgc.tarantino.common.http.SearchHeaders;
 import org.ulpgc.tarantino.common.json.TarantinoJson;
 
 import java.io.IOException;
@@ -22,7 +23,8 @@ import java.util.stream.StreamSupport;
 /**
  * What {@code role-rotation} asks the cluster (SPEC §6.1, §6.5 and §13.4): the workers of {@code GET /control/workers},
  * {@code PUT /control/workers/{worker_id}/roles} and {@code POST /ingest/{book_id}} through the operations port of a
- * gateway, and {@code GET /documents/{words}} with {@code X-Tarantino-Trace: 1} through its public port.
+ * gateway, {@code GET /index/status} for the published index version, and {@code GET /documents/{words}} through its
+ * public port, with {@code X-Tarantino-Trace: 1} for the searches that count.
  */
 final class ClusterRoles {
 
@@ -32,6 +34,8 @@ final class ClusterRoles {
     private static final int OK = 200;
     private static final Set<Integer> INGEST_ACCEPTED = Set.of(200, 202);
     private static final String CONTROL_WORKERS = "/control/workers";
+    private static final String INDEX_STATUS = "/index/status";
+    private static final String INDEX_VERSION_FIELD = "index_version";
     private static final String ROLES = "/roles";
     private static final String INGEST = "/ingest/";
     private static final String DOCUMENTS = "/documents/";
@@ -79,10 +83,29 @@ final class ClusterRoles {
 
     /** The status of the traced search for these words, joined with {@code +} as the load generator sends them. */
     int search(String query) {
-        String words = Arrays.stream(query.strip().split("\\s+"))
+        return send(HttpRequest.newBuilder(publicApi.resolve(DOCUMENTS + words(query))).header(TRACE_HEADER, TRACE_ON).GET()).statusCode();
+    }
+
+    /** The {@code index_version} of {@code GET /index/status}: what every instance serves once it loaded the published batches. */
+    String publishedIndexVersion() {
+        return body(requireStatus(send(HttpRequest.newBuilder(operations.resolve(INDEX_STATUS)).GET()), Set.of(OK))).path(INDEX_VERSION_FIELD).asText();
+    }
+
+    /**
+     * Whether an untraced search for these words, which leaves no evidence in the matrix, answers {@code 200} from
+     * {@code workerId} on {@code indexVersion} through the gateway (SPEC §6.3).
+     */
+    boolean servedBy(String query, String workerId, String indexVersion) {
+        HttpResponse<String> answer = send(HttpRequest.newBuilder(publicApi.resolve(DOCUMENTS + words(query))).GET());
+        return answer.statusCode() == OK
+                && answer.headers().firstValue(SearchHeaders.WORKER).filter(workerId::equals).isPresent()
+                && answer.headers().firstValue(SearchHeaders.INDEX_VERSION).filter(indexVersion::equals).isPresent();
+    }
+
+    private static String words(String query) {
+        return Arrays.stream(query.strip().split("\\s+"))
                 .map(word -> URLEncoder.encode(word, StandardCharsets.UTF_8))
                 .collect(Collectors.joining(WORDS_SEPARATOR));
-        return send(HttpRequest.newBuilder(publicApi.resolve(DOCUMENTS + words)).header(TRACE_HEADER, TRACE_ON).GET()).statusCode();
     }
 
     private HttpResponse<String> send(HttpRequest.Builder request) {
