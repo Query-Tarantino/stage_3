@@ -192,17 +192,21 @@ final class DocumentsCommand {
         return SEARCH + "?q=" + words;
     }
 
+    /**
+     * Reads the access lines of one gateway log from their first brace, so the service and instant that
+     * {@code docker compose logs --timestamps} puts before each line, as the collected logs carry them, are skipped.
+     */
     private static void readDocumentPathsFromLog(Path logFile, Set<String> out) throws IOException {
         try (BufferedReader reader = openLogReader(logFile)) {
             String line;
             while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim();
-                if (!trimmed.startsWith("{")) {
+                int json = line.indexOf('{');
+                if (json < 0) {
                     continue;
                 }
                 JsonNode node;
                 try {
-                    node = MAPPER.readTree(trimmed);
+                    node = MAPPER.readTree(line.substring(json));
                 } catch (IOException ignored) {
                     continue;
                 }

@@ -374,6 +374,22 @@ class EquivalenceAndDocumentsCliTest {
     }
 
     @Test
+    void documentsReadsGatewayLinesWithTheServiceAndInstantDockerComposeLogsPutBeforeThem() throws Exception {
+        Path runDir = tempDir.resolve("run-collected");
+        Path gatewayDir = runDir.resolve("gateway");
+        Files.createDirectories(gatewayDir);
+        try (OutputStream fileOut = Files.newOutputStream(gatewayDir.resolve("n1.log.gz"));
+             GZIPOutputStream gzip = new GZIPOutputStream(fileOut)) {
+            String collected = "gateway-1  | 2026-12-11T14:48:43.123456789Z routing upstream=query_ready members=10.0.0.1:7000 at=2026-12-11T14:48:43Z gateway=n1\n"
+                    + "gateway-1  | 2026-12-11T14:49:01.000000001Z {\"time\":1.0,\"request_id\":\"r1\",\"method\":\"GET\",\"uri\":\"/documents/pride+prejudice\",\"status\":200}\n"
+                    + "2026-12-11T14:49:02.000000001Z {\"time\":2.0,\"request_id\":\"r2\",\"method\":\"GET\",\"uri\":\"/documents/whale\",\"status\":200}\n";
+            gzip.write(collected.getBytes(StandardCharsets.UTF_8));
+        }
+
+        assertEquals(List.of("/documents/pride+prejudice", "/documents/whale"), DocumentsCommand.extractDocumentPaths(runDir));
+    }
+
+    @Test
     void documentsCliExtractsGzipAndPlainGatewayLogsAndVerifiesEquality() throws Exception {
         Path runDir = tempDir.resolve("run-course-client");
         Path gatewayDir = runDir.resolve("gateway");
