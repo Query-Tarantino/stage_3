@@ -4,10 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.ulpgc.tarantino.common.model.BatchPublished;
 import org.ulpgc.tarantino.common.operations.SnapshotLog;
-import org.ulpgc.tarantino.query.model.BatchSegment;
 import org.ulpgc.tarantino.query.model.LocalIndexCopy;
 import org.ulpgc.tarantino.query.model.Snapshot;
-import org.ulpgc.tarantino.query.model.Snapshot.BookFilter;
 import org.ulpgc.tarantino.query.ports.BatchLoader;
 import org.ulpgc.tarantino.query.ports.GridHealth;
 import org.ulpgc.tarantino.query.ports.MetadataReader;
@@ -17,13 +15,10 @@ import org.ulpgc.tarantino.query.ports.PublishedBatches.CurrentIndexState;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -36,8 +31,7 @@ public class SnapshotRefresher {
     private static final Logger LOGGER = LoggerFactory.getLogger(SnapshotRefresher.class);
 
     private final PublishedBatches batches;
-    private final MetadataReader metadata;
-    private final BatchLoader batchLoader;
+    private final BatchIntake intake;
     private final GridHealth gridHealth;
     private final SnapshotLog log;
     private final Clock clock;
@@ -51,24 +45,22 @@ public class SnapshotRefresher {
 
     /** Design {@code local}: each new batch is loaded whole by {@code batchLoader} into the copy in memory (SPEC §11.2). */
     public SnapshotRefresher(PublishedBatches batches, BatchLoader batchLoader, SnapshotLog log, Clock clock) {
-        this(batches, null, batchLoader, GridHealth.NONE, log, clock);
+        this(batches, new LocalBatchIntake(batchLoader), GridHealth.NONE, log, clock);
     }
 
     /** Design {@code grid}: the filter fields of each new batch's books are read through {@code metadata} (SPEC §11.3). */
     public SnapshotRefresher(PublishedBatches batches, MetadataReader metadata, GridHealth gridHealth, SnapshotLog log, Clock clock) {
-        this(batches, metadata, null, gridHealth, log, clock);
+        this(batches, new GridBatchIntake(metadata, gridHealth), gridHealth, log, clock);
     }
 
     private SnapshotRefresher(
             PublishedBatches batches,
-            MetadataReader metadata,
-            BatchLoader batchLoader,
+            BatchIntake intake,
             GridHealth gridHealth,
             SnapshotLog log,
             Clock clock) {
         this.batches = batches;
-        this.metadata = metadata;
-        this.batchLoader = batchLoader;
+        this.intake = intake;
         this.gridHealth = gridHealth;
         this.log = log;
         this.clock = clock;
@@ -205,67 +197,27 @@ public class SnapshotRefresher {
             return;
         }
 
-        long loadStarted = System.nanoTime();
         Map<String, List<Integer>> newBooks = newBatches.isEmpty() ? Map.of() : batches.bookIds(generation, newBatches);
-        Snapshot next;
-        LocalIndexCopy nextCopy = null;
-        Map<String, Long> batchLoadMillis = new LinkedHashMap<>();
-        long loadMillis;
-        if (batchLoader != null) {
-            LocalIndexCopy baseCopy = existingState != null && existingState.localCopy() != null
-                    && existingState.localCopy().generation() == generation
-                    ? existingState.localCopy()
-                    : LocalIndexCopy.empty(generation);
-            Map<String, BatchSegment> loadedSegments = new LinkedHashMap<>();
-            Map<Integer, BookFilter> newFilters = new HashMap<>();
-            for (String batchId : newBatches) {
-                long batchStarted = System.nanoTime();
-                List<Integer> bookIds = newBooks.getOrDefault(batchId, List.of());
-                BatchSegment segment = batchLoader.load(generation, batchId, bookIds);
-                requireWhole(batchId, bookIds, segment);
-                loadedSegments.put(batchId, segment);
-                newFilters.putAll(segment.filters());
-                batchLoadMillis.put(batchId, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - batchStarted));
-            }
-            nextCopy = baseCopy.withBatches(loadedSegments);
-            next = base.with(newBooks, newFilters);
-            loadMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
-        } else {
-            List<Integer> allNewBookIds = newBooks.values().stream().flatMap(List::stream).distinct().toList();
-            Map<Integer, BookFilter> newFilters = allNewBookIds.isEmpty() ? Map.of() : metadata.filters(generation, allNewBookIds);
-            if (gridHealth.enabled() && newFilters.size() < allNewBookIds.size()) {
-                if (gridHealth.clusterSafe()) {
-                    markDegradedSafely(generation, pointer.degraded());
-                    return;
-                }
-                throw new IllegalStateException("Incomplete grid metadata for generation " + generation);
-            }
-            next = base.with(newBooks, newFilters);
-            loadMillis = gridHealth.enabled() ? 0L : TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStarted);
+        Optional<LocalIndexCopy> currentCopy = Optional.ofNullable(existingState).flatMap(LoadedState::loadedCopy)
+                .filter(copy -> copy.generation() == generation);
+        Optional<BatchIntake.Intake> taken = intake.take(base, currentCopy, newBatches, newBooks);
+        if (taken.isEmpty()) {
+            markDegradedSafely(generation, pointer.degraded());
+            return;
         }
+        Snapshot next = taken.get().snapshot();
 
         synchronized (degradationLock) {
             if (generation < highestGeneration) {
                 return;
             }
-            state.set(new LoadedState(next, nextCopy));
+            state.set(new LoadedState(next, taken.get().copy().orElse(null)));
         }
 
         pendingBatches.keySet().removeIf(key -> key.generation() != generation || next.batchIds().contains(key.batchId()));
         checkGridCompleteness(next, pointer.degraded());
-        newBatches.forEach(batchId -> log.write(
-                batchId, generation, next.indexVersion(), batchLoadMillis.getOrDefault(batchId, loadMillis)));
-    }
-
-    /**
-     * A batch is shown once it is loaded whole, never a part (SPEC §11.2): one that lacks the metadata of a book of its
-     * {@code book_ids} fails the refresh, which keeps the previous state and leaves the batch pending.
-     */
-    private static void requireWhole(String batchId, List<Integer> bookIds, BatchSegment segment) {
-        List<Integer> withoutMetadata = bookIds.stream().filter(bookId -> !segment.books().containsKey(bookId)).toList();
-        if (!withoutMetadata.isEmpty()) {
-            throw new IllegalStateException("Batch " + batchId + " lacks the metadata of books " + withoutMetadata);
-        }
+        Map<String, Long> loadMillis = taken.get().loadMillis();
+        newBatches.forEach(batchId -> log.write(batchId, generation, next.indexVersion(), loadMillis.get(batchId)));
     }
 
     /** A refresh that keeps the previous snapshot on transient MongoDB or Hazelcast errors (SPEC §11.3 and §12.2). */
