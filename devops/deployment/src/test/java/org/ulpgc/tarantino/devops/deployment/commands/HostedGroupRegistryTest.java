@@ -97,6 +97,15 @@ class HostedGroupRegistryTest {
     }
 
     @Test
+    void refusesAMissingKeyAndAComputerItDoesNotKnow() {
+        HostedGroupRegistry registry = registry();
+        Group group = registry.create("A", member("pc-0"), "key-0");
+
+        assertEquals(Reason.NOT_A_MEMBER, refused(() -> registry.claim(group.groupId(), "pc-0", null, Seat.N1)));
+        assertEquals(Reason.NOT_A_MEMBER, refused(() -> registry.claim(group.groupId(), "pc-9", "key-0", Seat.N1)));
+    }
+
+    @Test
     void letsOnlyTheOperatorMachineChangeTheDesign() {
         HostedGroupRegistry registry = registry();
         Group group = registry.create("A", member("pc-1"), "key-1");

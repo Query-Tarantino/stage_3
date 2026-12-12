@@ -27,11 +27,11 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,9 +43,9 @@ class IngestRoutesTest {
     private static final Instant NOW = Instant.parse("2026-10-21T10:06:00Z");
 
     private final HttpClient client = HttpClient.newHttpClient();
-    private final Map<Integer, BookState> states = new HashMap<>();
-    private final List<BookTask> enqueued = new ArrayList<>();
-    private boolean hazelcastDown;
+    private final Map<Integer, BookState> states = new ConcurrentHashMap<>();
+    private final List<BookTask> enqueued = new CopyOnWriteArrayList<>();
+    private volatile boolean hazelcastDown;
     private Javalin app;
 
     @BeforeEach
