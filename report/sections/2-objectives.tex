@@ -28,7 +28,21 @@ index designs are deployed, measured and compared under a rule fixed before the 
   (Section~\ref{sec:choice}).
 \end{enumerate}
 
-\textbf{[pending, F6: one line per objective saying whether it was met, with the run that shows it.]}
+All five were met on the lab on December~11, with the limits each section gives:
+
+\begin{enumerate}
+\item Met. In \code{role-rotation} every worker of \code{grid} ingested, indexed and searched in its round
+  (\code{20261211-142905}); in \code{local} one cell stayed empty, for a reason Section~\ref{sec:deployment-matrix}
+  gives (\code{20261211-152744}).
+\item Met. All 24 trials of \code{design-comparison} passed \code{checks equivalence} in both designs, on every instance
+  and through the gateway (\code{20261211-120717}, \code{-125431} and \code{-134133}).
+\item Met for one node. No \code{F1-one-node} run of either design lost a document, a state or acknowledged work, and
+  the limit tests beyond it lost nothing either (\code{20261211-140345} and \code{-140346} of \code{fault-summary}).
+\item Met. No search failed while an instance left \code{query_ready} in \code{routing-trace}, and no search failed in
+  any \code{F1-one-node} run (\code{20261211-144123} and \code{-142501}).
+\item Met. Every table and figure names its runs in \code{benchmarks/figures.csv}, and the rule chose \code{local}
+  at its third step (\code{20261212-211326-comparison-dffc4056}).
+\end{enumerate}
 
 \subsection{What changed from Stage 2}
 
@@ -70,17 +84,19 @@ Stage~3 did with each.
 \toprule
 Proposed in the Stage~2 report & What Stage~3 does \\
 \midrule
-Take each book inside a Hazelcast transaction committed after the claim and the job (\S7.3) & Specified in
-\spec{4.2}, to be measured by \code{queue-take} \textbf{[pending, F6: its gate and \code{run_id}]} \\
+Take each book inside a Hazelcast transaction committed after the claim and the job (\S7.3) & Done (\spec{4.2}): the
+default take. Continuous integration runs every process-failure row with it in both designs; \code{queue-take}, which
+was to measure it against the plain take on one computer (\spec{9}), was not run \\
 Requeue lost messages without waiting for their queue to empty (\S7.3) & Done: step~4 of \spec{5.3} \\
 Elect the \code{control} leader through a lease in MongoDB (\S7.3) & Done (\spec{5.3}) \\
 Repeat \code{coordination-variants} with \code{activemq-persistent} on the cluster, and switch to it if the
 transactional queue does not close the gap (\S7.3) & Not done: on the lab its broker would keep every message on one
 node's disk, with no shared storage to fail over to and nothing kept between sessions, a single point the cluster could
-not replicate. \code{queue-take} compares the transactional take with Stage~2's \code{activemq-persistent} run
-instead \\
-Batches of 250 books once the indexer has a larger heap (\S7.3) & \code{TARANTINO_INDEX_BATCH} 250 by default, to be
-checked on the cluster by \code{index-batch} \textbf{[pending, F6: its \code{run_id}]} \\
+not replicate. \code{queue-take} was to compare the transactional take with Stage~2's \code{activemq-persistent}
+run instead, and was not run \\
+Batches of 250 books once the indexer has a larger heap (\S7.3) & \code{TARANTINO_INDEX_BATCH} 250 by default, with a
+3\,GiB heap. \code{index-batch}, which was to check it on the cluster, was one of the cuts of \spec{9} and was not run,
+so 250 rests on Stage~2's measurement \\
 Postings sharded by term across a sharded MongoDB (\S7.2) & Replaced by design \code{grid}, whose postings are
 partitioned by term in the members' memory; design \code{local} keeps them in MongoDB, out of the request path \\
 Crawlers on several nodes, each with its own disk (\S7.2) & Done: documents on the nodes' disks, with their copies and
@@ -95,8 +111,8 @@ the 8,500 messages per second Hazelcast took in Stage~2 (\run{20261106-123534-br
 MongoDB as a replica set with majority writes (\S7.2) & Done (\spec{4.3}, \spec{5.1}) \\
 \bottomrule
 \end{tabularx}
-\caption{What the Stage~2 report proposed for Stage~3, and what was done (\spec{10}). \textbf{[pending, F6: each
-``Done'' confirmed against its gate.]}}
+\caption{What the Stage~2 report proposed for Stage~3, and what was done (\spec{10}). Each ``Done'' is in
+\code{4be05470}, the commit of the official runs.}
 \label{tab:stage2-promises}
 \end{table}
 
