@@ -141,7 +141,8 @@ The choice holds for what was measured, and these are its bounds:
 \item \textbf{Repeat what rests on one run.} Three runs of \code{index-freshness} and of \code{F2-two-nodes} per design
   would give steps 5 and 6 an interval, and \code{F3-three-nodes} the six-node bound.
 \item \textbf{Run what the session left out.} \code{index-batch}, \code{W2P4}, \code{F1p-one-node-paused},
-  \code{P1-worker-process} and \code{C1-cold-restart} were not run in the official session.
+  \code{P1-worker-process} and \code{C1-cold-restart} were not run in the official session, nor \code{queue-take},
+which needs one computer and would measure how fast the transactional take gives back a dead worker's messages.
 \item \textbf{Validate the desktop service on the lab.} Its Java operations replace the shell scripts the official runs
   used and pass continuous integration, but have not run on the lab cluster.
 \item \textbf{Write \code{local}'s postings faster.} \code{local} indexed 8.3 books/s with one worker, against the 20
