@@ -2,7 +2,7 @@
 
 Distributed search engine over [Project Gutenberg](https://www.gutenberg.org/) books in Java 25, with Javalin and Jackson, on a cluster of lab computers. One `worker` process per node can ingest, index and search: its roles `crawler`, `indexer` and `query` are assigned at run time. The workers coordinate through Hazelcast, the source of truth is a MongoDB replica set, and Consul with nginx sends each search to an instance that is ready to answer it. Two index designs are deployed and compared: `local`, a complete index copy in every search instance, and `grid`, one index partitioned in the memory of the workers.
 
-**Demonstration video:** to be linked here when it is uploaded, `[Stage 3] Search Engine Project – Query Tarantino (ULPGC)`.
+**Demonstration video:** [`[Stage 3] Search Engine Project – Query Tarantino (ULPGC)`](https://youtu.be/PlEThWG-huU), unlisted on YouTube. [docs/video.md](docs/video.md) gives the minute and the `run_id` of each scene.
 
 ## Documentation
 
@@ -47,7 +47,7 @@ flowchart TB
 
 ## Status
 
-Two lab sessions produced the runs in `benchmarks/runs/`: one on 2026-12-09 at commit `617bc7c` and the official one on 2026-12-11 at commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), both operated with the shell scripts of their commit (see [Reproducing the lab runs](#reproducing-the-lab-runs)). The Java operations of the desktop service, which replace those scripts on `dev`, pass CI and the development stack but have not run on the lab yet.
+Two lab sessions produced the runs in `benchmarks/runs/`: one on 2026-12-09 at commit `617bc7c` and the official one on 2026-12-11 at commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), both operated with the shell scripts of their commit (see [Reproducing the lab runs](#reproducing-the-lab-runs)). The Java operations of the desktop service, which replace those scripts on `dev`, pass CI.
 
 ## Prerequisites and versions
 
@@ -86,6 +86,22 @@ GitHub Actions runs on every push `mvn clean verify`; the functional checks on t
 ## Deploying a group
 
 On the lab machines, each design was deployed with `cluster/deploy.sh <design> <configuration>` of commit `4be05470`, as [Reproducing the lab runs](#reproducing-the-lab-runs) shows. On `dev`, the desktop service does the same through Java operations: install and open the desktop package on each computer. The operator chooses **Crear un grupo**, then each computer joins it, selects an available seat and assigns application roles. The **Clúster y roles** page shows readiness and the **Benchmark** page starts Java operations against the selected group. See [docs/deployment.md](docs/deployment.md) for the setup sequence.
+
+The desktop application on macOS must be launched from Terminal: opened from Finder it does not get the shell's `PATH` and cannot find `docker` ([docs/installation.md](docs/installation.md#launch-on-macos)).
+
+```bash
+"/Applications/Query Tarantino.app/Contents/MacOS/Query Tarantino"        # the installed .pkg
+"<folder>/Query Tarantino.app/Contents/MacOS/Query Tarantino"             # the extracted .zip
+```
+
+From a clone, at its root so that it finds `cluster/` and `workload/`:
+
+```bash
+mvn -DskipTests -pl services/front-end -am package
+java -jar services/front-end/target/front-end-1.0-SNAPSHOT.jar
+```
+
+It serves `http://127.0.0.1:7070/` and keeps its identity, group and seat in `TARANTINO_HOME`; give it an empty folder, as `TARANTINO_HOME=/tmp/tarantino-trial`, to see a computer's first enrollment again.
 
 ## Reproducing the lab runs
 

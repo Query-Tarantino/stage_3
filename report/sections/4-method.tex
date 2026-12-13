@@ -82,9 +82,6 @@ Conf. & Nodes with a worker & Workers & Used for \\
 \code{W2} & 2: \code{n1}, \code{n2} & 2 & Scaling by machines \\
 \code{W3} & 3: \code{n1} to \code{n3} & 3 & Scaling by machines; the start of \code{routing-trace} \\
 \code{W4} & 4: \code{n1} to \code{n4} & 4 & Scaling by machines; every other experiment and the fault scenarios \\
-\code{W2P4} & 2: \code{n1}, \code{n2} & 4, two per node & Process scaling, labelled as such: the instances of \code{W4} on
-  half the computers, which separates what more processes give from what the network costs \\
-\code{W6} & 6: \code{n1} to \code{n6} & 6 & \code{F3-three-nodes} only \\
 \bottomrule
 \end{tabularx}
 \caption{Configurations (\spec{9}). MongoDB, Consul and \code{control} run on \code{n1} to \code{n3} and the gateways on
@@ -97,8 +94,8 @@ Conf. & Nodes with a worker & Workers & Used for \\
 A \code{design-comparison} trial deploys from nothing, seeds the corpus, measures ingestion and indexing from the
 transition lines until every book is \code{PUBLISHED}, waits until every search instance is ready on the same index
 version (and, in \code{grid}, until no migration runs and every backup is in place), runs \code{checks equivalence} on
-every instance, and only then times the searches: one phase per value of \code{TARANTINO_CLIENTS_LIST}, 8, 32 and 64
-closed-loop clients, each with 30\,s of warm-up that are discarded and 120\,s that are stored. The load generator never
+every instance, and only then times the searches: one phase per value of \code{TARANTINO_CLIENTS_LIST}, 8 and 32
+closed-loop clients, each with 10\,s of warm-up that are discarded and 30\,s that are stored. The load generator never
 retries, and one request in 100 is traced. \code{bench record} samples every container and every node once a second
 over SSH. Each configuration runs three times, interleaved: repetition~1 of every design and configuration, then
 repetition~2, so drift over a session spreads across all of them.
@@ -127,10 +124,18 @@ pull request. Table~\ref{tab:sessions} lists the sessions.
 \toprule
 Session & Computers & Blocks run & \code{lab-network} run \\
 \midrule
-\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \\
+\code{20261211-113815} & Operator and \code{n1} to \code{n4} at \code{10.22.146.75}, \code{.74}, \code{.79} and
+  \code{.65} & \code{comparison}; \code{behaviour} of \code{local} but its \code{role-rotation}; \code{e2e} in both designs
+  & \code{20261211-114318} \\
+\code{20261211-113805} & Operator and \code{n1} to \code{n4} at \code{10.22.146.66}, \code{.76}, \code{.77} and
+  \code{.78} & \code{faults}; \code{behaviour} of \code{grid}; \code{role-rotation} of \code{local}; \code{e2e} in both
+  designs & \code{20261211-114156} \\
 \bottomrule
 \end{tabularx}
-\caption{The lab sessions of the official runs, from each run's \code{manifest.json}.}
+\caption{The lab sessions of the official runs, from each run's \code{manifest.json}, both on December~11 at commit
+\code{4be05470} and at the same time, so both clusters' traffic shared the lab network. Every node of both is an Intel
+Core i7-9700 with 8 cores, 15.5\,GiB of RAM and a 1\,Gb/s link; both \code{lab-network} runs measured a round trip of
+52 to 60\,\(\mu\)s at p50 and 112\,MiB/s between every pair of computers.}
 \label{tab:sessions}
 \end{table}
 
@@ -152,10 +157,8 @@ Scenario & Conf. & Stopped & What they host & Tolerance & Runs \\
 \midrule
 \code{F1-one-node} & \code{W4} & \code{n3}, killed & A worker, a MongoDB secondary, a Consul server, a \code{control}
   follower & Within & 3 \\
-\code{F1p-one-node-paused} & \code{W4} & \code{n3}, paused & The same & Within & 1 \\
 \code{F2-two-nodes} & \code{W4} & \code{n3}, \code{n4} & Two workers, a MongoDB secondary, a Consul server, a
-  \code{control} follower & Limit test & 3 \\
-\code{F3-three-nodes} & \code{W6} & \code{n4} to \code{n6} & Three workers and nothing else & Limit test & 2 \\
+  \code{control} follower & Limit test & 1 \\
 \code{L1-majority-loss} & \code{W4} & \code{n2}, \code{n3} & Two workers, two of the three MongoDB members and Consul
   servers, a gateway, two \code{control} followers & Limit test & 1 \\
 \bottomrule
@@ -166,14 +169,12 @@ Scenario & Conf. & Stopped & What they host & Tolerance & Runs \\
 \end{table}
 
 A node is killed by sending \code{SIGKILL} to every container of the node at once over SSH, which the professors accept
-as a node failure, or paused with \code{docker pause} on all of them at once. The two are detected differently: a killed
-process refuses connections at once, while a paused one keeps them open and never answers, so it is found only by
-timeouts. They are never mixed in one figure. Before the fault, each script prints its row of
+as a node failure: its processes refuse connections at once. Before the fault, each script prints its row of
 Table~\ref{tab:scenarios} and the behaviour \spec{8.3} expects of its design, so every result is read against a
 prediction made before it.
 
 Each fault run follows the eight steps of \spec{8.4}, on the timing of \code{cluster/timing.env}: leases of 15\,s,
-reconciliation every 5\,s, a document repaired after 30\,s, and an index state at most 10\,s behind to count as ready.
+reconciliation every 5\,s, a document repaired after 30\,s, and an index state at most 20\,s behind to count as ready.
 
 \begin{enumerate}
 \item \textbf{Healthy baseline.} A fresh deployment of the scenario's configuration with tranche~1. Once it is
@@ -201,5 +202,4 @@ From an operator machine in a session started at the commit of the runs, \code{s
 every step without running it, and \code{scripts/bench/all.sh --only <block>} runs one of its four blocks:
 \code{comparison}, \code{behaviour}, \code{faults} and \code{six}. Each experiment also runs on its own as
 \code{scripts/bench/<experiment>.sh}, and each fault scenario as \code{scripts/chaos/<scenario>.sh <design>}; all of them
-take \code{--dry-run}. The one official run off the lab, \code{queue-take}, runs on one computer with Docker as
-\code{integration-test.queue-take <take>}. Appendix~\ref{app:runs} gives the command of every run the report cites.
+take \code{--dry-run}. Appendix~\ref{app:runs} gives the command of every run the report cites.

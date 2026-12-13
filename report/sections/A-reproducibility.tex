@@ -8,14 +8,13 @@ and threads, the data placement and backups, the JVM flags and every \code{TARAN
 \code{log.txt}, with the hypotheses or expected behaviour printed before measuring, the logs of every process of every
 node, the raw data and \code{summary.csv}. A run is official only when it comes from a clean commit of \code{dev}, on
 the lab cluster, in a session started at that commit, and reached \code{dev} through its session's pull request; the
-two exceptions are \code{bench comparison}, which only reads official runs, and \code{queue-take} (\spec{9}).
+one exception is \code{bench comparison}, which only reads official runs.
 
 The official runs of 2026-12-11, whose \code{run_id} ends in \code{4be0547}, were operated with the shell scripts of
 commit \code{4be05470}: \code{cluster/session.sh}, \code{cluster/deploy.sh}, \code{scripts/bench/} and
 \code{scripts/chaos/}, the command each \code{manifest.json} records. They are at
 \url{https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd}. On \code{dev} the
-desktop service's Java operations replace those scripts; they pass continuous integration and the development stack,
-but have not run on the lab.
+desktop service's Java operations replace those scripts; they pass continuous integration.
 
 Table~\ref{tab:figures} is \code{benchmarks/figures.csv}: every table and figure of this report, the runs it comes from,
 the file it reads and the command that produced it. \code{bench figures} fails if a run or a file it names is not in
@@ -31,11 +30,59 @@ Item & Run & File & Command \\
 Item & Run & File & Command \\
 \midrule
 \endhead
-\pending{F6: one row per line of \code{benchmarks/figures.csv}} & & & \\
+Figure~\ref{fig:designs} & \code{20261212-211326-comparison-dffc4056} & \code{comparison.csv} & \code{bench comparison} over the three \code{design-comparison} and three \code{grid-backups} runs \\
+Table~\ref{tab:threads} & \code{20261211-115240-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:threads} & \code{20261211-115245-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:threads} & \code{20261211-120137-e2e-grid-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:threads} & \code{20261211-120139-e2e-grid-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh grid} \\
+Figure~\ref{fig:deployment-local} & \code{20261211-115245-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Figure~\ref{fig:deployment-grid} & \code{20261211-120137-e2e-grid-4be0547} & \code{placement} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:matrix} & \code{20261211-152744-role-rotation-local-4be0547} & \code{matrix.csv} & \code{scripts/bench/role-rotation.sh local} \\
+Table~\ref{tab:matrix} & \code{20261211-142905-role-rotation-grid-4be0547} & \code{matrix.csv} & \code{scripts/bench/role-rotation.sh grid} \\
+Table~\ref{tab:placement} & \code{20261211-115245-e2e-local-4be0547} & \code{placement} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:placement} & \code{20261211-120137-e2e-grid-4be0547} & \code{placement} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:sessions} & \code{20261211-114318-lab-network-4be0547} & \code{network.csv} & \code{cluster/session.sh start} \code{4be05470} and the four nodes' addresses \\
+Table~\ref{tab:sessions} & \code{20261211-114156-lab-network-4be0547} & \code{network.csv} & \code{cluster/session.sh start} \code{4be05470} and the four nodes' addresses \\
+Table~\ref{tab:routing} & \code{20261211-144123-routing-trace-local-4be0547} & \code{summary.csv} & \code{scripts/bench/routing-trace.sh local} \\
+Table~\ref{tab:routing} & \code{20261211-142501-routing-trace-grid-4be0547} & \code{summary.csv} & \code{scripts/bench/routing-trace.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-130459-F1-one-node-local-r2-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-131823-F1-one-node-local-r3-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-131227-F1-one-node-grid-r2-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-132546-F1-one-node-grid-r3-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:fault-summary} & \code{20261211-140345-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:fault-summary} & \code{20261211-140346-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:integrity} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-130459-F1-one-node-local-r2-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-131823-F1-one-node-local-r3-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-131227-F1-one-node-grid-r2-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-132546-F1-one-node-grid-r3-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:decision} & \code{20261212-211326-comparison-dffc4056} & \code{pairs.csv} & \code{bench comparison} over the three \code{design-comparison} and three \code{grid-backups} runs \\
+Table~\ref{tab:decision} & \code{20261211-140345-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:decision} & \code{20261211-140346-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:decision} & \code{20261211-143610-index-freshness-local-4be0547} & \code{freshness.csv} & \code{scripts/bench/index-freshness.sh local} \\
+Table~\ref{tab:decision} & \code{20261211-151804-index-freshness-grid-4be0547} & \code{freshness.csv} & \code{scripts/bench/index-freshness.sh grid} \\
 \bottomrule
 \end{longtable}
 
-To summarize a run again, delete its \code{summary.csv} and run its \code{bench} command on the run folder, for example
+To summarize a run again, delete its \code{summary.csv} and run its \code{bench} command on the run folder with the
+scripts of commit \code{4be05470}, for example
 \begin{lstlisting}
 cluster/bench.sh availability benchmarks/runs/<run_id>
 \end{lstlisting}
@@ -49,7 +96,7 @@ tectonic -X compile QueryTarantino_Stage3_Report.tex
 \label{app:endpoints}
 
 Table~\ref{tab:endpoints} lists every HTTP operation of \code{api/openapi.yaml} (\spec{6.1}). Besides the responses
-listed, every endpoint answers \code{500} with Problem Details to an unexpected exception. Port 80 rewrites
+listed, every endpoint answers \code{500} with Problem Details to an unexpected exception. Port 8080 rewrites
 \code{GET /documents/{words}} to \code{GET /search?q={words}}; \code{/health}, \code{/ready/query} and \code{/internal/}
 exist only on the ports of the workers and of \code{control}, which no gateway proxies.
 
@@ -64,10 +111,10 @@ Inventory & Process (port) & Gateway & Method and path & Consumer & Responses \\
 Inventory & Process (port) & Gateway & Method and path & Consumer & Responses \\
 \midrule
 \endhead
-Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /documents/{words}}, sent as \code{GET /search?q={words}} & Course load client, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
-Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /search} & Front-end, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
-Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /books/{book_id}} & Front-end, checks & \code{200}, \code{400}, \code{404}, \code{503} \\
-Public & \code{worker}, role \code{query} (7000) & 80 & \code{GET /search/filters} & Front-end, checks & \code{200}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 8080 & \code{GET /documents/{words}}, sent as \code{GET /search?q={words}} & Course load client, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 8080 & \code{GET /search} & Front-end, \code{bench}, checks & \code{200}, \code{400}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 8080 & \code{GET /books/{book_id}} & Front-end, checks & \code{200}, \code{400}, \code{404}, \code{503} \\
+Public & \code{worker}, role \code{query} (7000) & 8080 & \code{GET /search/filters} & Front-end, checks & \code{200}, \code{503} \\
 Operational & \code{worker}, any (7000) & 8081 & \code{POST /ingest/{book_id}} & Load and admin scripts & \code{202}, \code{200}, \code{400}, \code{503} \\
 Operational & \code{worker}, any (7000) & 8081 & \code{GET /ingest/status/{book_id}} & Whoever got a \code{202}; checks & \code{200}, \code{400}, \code{404}, \code{503} \\
 Operational & \code{worker}, any (7000) & 8081 & \code{GET /ingest/list} & Checks & \code{200}, \code{503} \\
@@ -107,8 +154,9 @@ values the official runs used, and each run's \code{manifest.json} records every
 \toprule
 Variable & Value & Meaning \\
 \midrule
-\code{TARANTINO_WORKER_HEAP} & \pending{F0} & Heap of every worker: a quarter of the RAM of the smallest node \\
-\code{TARANTINO_PUBLIC_PORT} & 80 & Public port of both gateways \\
+\code{TARANTINO_WORKER_HEAP} & 3g & Heap of every worker: a quarter of the RAM of the smallest node, 15.5\,GiB, rounded
+  down to a whole GiB \\
+\code{TARANTINO_PUBLIC_PORT} & 8080 & Public port of both gateways \\
 \code{TARANTINO_DOCUMENT_REPLICAS} & 2 & Nodes that hold each book \\
 \code{TARANTINO_GRID_BACKUPS} & 1 & Synchronous backups of each index partition, design \code{grid} \\
 \code{TARANTINO_INDEX_BATCH} & 250 & Books per batch, as the Stage~2 report chose \\
@@ -120,15 +168,15 @@ Variable & Value & Meaning \\
 \code{TARANTINO_REQUEUE_SECONDS} & 20 & Age before a waiting book without a message is enqueued again \\
 \code{TARANTINO_GC_SECONDS} & 150 & Wait before deleting what an abandoned batch wrote, or an old generation \\
 \code{TARANTINO_SNAPSHOT_SECONDS} & 2 & Period of a search instance's index state refresh \\
-\code{TARANTINO_READY_MAX_LAG_SECONDS} & 10 & Lag of the index state an instance may have and still be ready \\
+\code{TARANTINO_READY_MAX_LAG_SECONDS} & 20 & Lag of the index state an instance may have and still be ready \\
 \code{TARANTINO_REPAIR_SECONDS} & 30 & Time without heartbeats before a node is gone and its books are copied \\
 \code{TARANTINO_WORKER_TIMEOUT_SECONDS} & 10 & Age of a heartbeat after which a worker is not alive \\
 \code{TARANTINO_LEADER_LEASE_SECONDS} & 6 & Lease of the \code{control} leader \\
 \code{TARANTINO_HAZELCAST_FAILURE_SECONDS} & 10 & Silence after which Hazelcast removes a member \\
 \code{TARANTINO_CHECK_SECONDS} & 2 & Interval of the Consul checks \\
 \code{TARANTINO_PEER_TIMEOUT_SECONDS} & 5 & Timeout of a request to another worker \\
-\code{TARANTINO_CLIENTS_LIST} & 8 32 64 & Clients of each search phase \\
-\code{TARANTINO_WARMUP_SECONDS}, \code{TARANTINO_MEASUREMENT_SECONDS} & 30, 120 & Warm-up and window of each phase \\
+\code{TARANTINO_CLIENTS_LIST} & 8 32 & Clients of each search phase \\
+\code{TARANTINO_WARMUP_SECONDS}, \code{TARANTINO_MEASUREMENT_SECONDS} & 10, 30 & Warm-up and window of each phase \\
 \code{TARANTINO_REPETITIONS} & 3 & Repetitions of each configuration \\
 \code{TARANTINO_FAULT_RATE}, \code{TARANTINO_FAULT_SECONDS} & 50, 120 & Requests per second of the fault load, and the
   window the nodes stay stopped \\

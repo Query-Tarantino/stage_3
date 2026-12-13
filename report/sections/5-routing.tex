@@ -1,0 +1,70 @@
+\subsection{Readiness and rerouting}
+\label{sec:results-routing}
+
+\code{routing-trace} ran the four cases of \spec{12.4} once per design, on \code{W3} with the corpus published and an
+open-loop load through the gateway of \code{n1}: \code{n4-w1} joins, \code{n3-w1} is killed, \code{n3-w1} comes back,
+and \code{n2-w1} loses the role \code{query} and gets it back with its process running. Each figure below is therefore
+one measurement. Table~\ref{tab:routing} gives them.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{8.2cm}YY@{}}
+\toprule
+Measure & \code{local} & \code{grid} \\
+\midrule
+Join: \code{/ready/query} answers \code{200} (s) & 12.51 & 3.68 \\
+Join: in \code{query_ready} of the gateway (s) & 13.68 & 4.58 \\
+Leave of a killed instance: out of \code{query_ready} (s) & 2.95 & 1.66 \\
+Recovery: back in \code{query_ready} (s) & 12.61 & 3.84 \\
+Role moved: out of \code{query_ready}, and back after the role returns (s) & 1.75, 13.76 & 2.87, 6.87 \\
+Searches failed or timed out, in any case & 0 & 0 \\
+Searches the gateway retried: join, leave, recovery, role moved & 0, 2, 0, 1 & 0, 3, 0, 1 \\
+Rebalancing after a join, a recovery, a leave (s) & -- & 1.71, 1.64, up to 1.09 \\
+Search p95 while rebalancing, against the 30\,s before (ms) & -- & 154 to 178, against 12 to 65 \\
+\bottomrule
+\end{tabularx}
+\caption{The routing traces, seconds from each case's command. The role move's return is counted from its first
+command. Runs: \code{20261211-144123} (\code{local}) and \code{20261211-142501} (\code{grid}), \code{summary.csv} and
+\code{trace.csv}.}
+\label{tab:routing}
+\end{table}
+
+The four hypotheses printed before the first case held in both designs:
+
+\begin{itemize}
+\item \textbf{H1}, a join in \code{local} includes loading the whole index, and in \code{grid} stays under 5\,s: held.
+  \code{n4-w1} answered \code{200} on \code{/ready/query} 12.5\,s after it started in \code{local} and 3.7\,s in
+  \code{grid}, where its member only joins the cluster and takes its partitions, in a migration of 1.7\,s.
+\item \textbf{H2}, a killed instance leaves \code{query_ready} within one check interval, 2\,s, plus its 1\,s timeout
+  plus one render, and no search fails meanwhile: held. It left in 2.95 and 1.66\,s; meanwhile the gateway retried 2
+  and 3 searches, and none failed.
+\item \textbf{H3}, a recovery propagates like a join: held, 12.6\,s against 13.7 in \code{local} and 3.8 against 4.6
+  in \code{grid}.
+\item \textbf{H4}, a role move takes the instance out of \code{query_ready} and back without stopping its process: held.
+  Its readiness check failed as soon as the role stopped, and it passed again once the role was back and the state
+  loaded, with one search retried and none failed.
+\end{itemize}
+
+In \code{grid} each join and leave starts a migration of the partitions, of 1.1 to 1.7\,s. While it runs, the p95 of the
+searches rises to 154 to 178\,ms, against 12 to 65\,ms in the 30\,s before, and no search fails: that is the effect of
+rebalancing on this load.
+
+These two runs are not in the video, which shows the same behaviour elsewhere: between runs, the gateway spreading six
+searches over the four workers at minute 1:24, and a traced search computed on the member that owns its term at 3:15;
+in \code{F1-one-node} in \code{grid}, the gateway dropping \code{n3} and then routing only to \code{n1} while
+\code{n2-w1} and \code{n4-w1} were not ready, from 3:47 (Section~\ref{sec:results-faults}); and in
+\code{role-rotation} (\code{20261211-152744}), the gateway following the role \code{query} from round to round at
+4:38, then one \code{PUT} moving a role without a restart at 4:58.
+
+\subsubsection{The course's client}
+
+\code{course-client} ran the course's \code{load-test.jar} against the public port of \code{n1} for 15 minutes per
+design, past its whole ramp to 8 threads (\code{20261211-144843} for \code{local} and \code{20261211-143321} for
+\code{grid}); the video shows the first five minutes of the \code{grid} run from minute 1:05. It reported no exception
+in any minute of either run; in its last minute it sent 211,008 requests at 1.19\,ms on average to \code{local} and
+165,751 at 1.81\,ms to \code{grid}. The step after it, \code{checks documents},
+which asks every \code{/documents/} path of the gateway logs again at every ready instance, failed in both runs before it
+compared anything: it did not find the paths, because each collected log line starts with the container's prefix before
+its JSON. That was fixed after the official runs (\code{1d51c9b0}), but the gateway logs are not kept in the repository
+with the other raw files, so the check cannot be repeated on these runs.

@@ -2,6 +2,8 @@
 
 Run experiments from the desktop service's **Benchmark** page. Select a pack independently for cluster A and B, preview the destination and effective plan, then start only the group you chose. The interface observes the run without adding search traffic during a measured window. Every operation writes its original output under `benchmarks/runs/<run_id>/`.
 
+The official runs of 11 December 2026 were made on the lab with `scripts/bench/` of commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), not with this service; [Reproducing the lab runs](../README.md#reproducing-the-lab-runs) gives their commands.
+
 The same Java operations are available in a source checkout after building `services/front-end`:
 
 ```text
