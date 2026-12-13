@@ -1,0 +1,89 @@
+\subsection{Index placement, discovery and routing}
+\label{sec:deployment-routing}
+
+\subsubsection{Where each design keeps the index}
+
+In design \code{local} the index lives twice. Its source is MongoDB, \code{postings_g<n>} and \code{metadata_g<n>},
+written once per batch before the batch is published; its working copy is in every search instance, which loads each
+\code{PUBLISHED} batch into one immutable segment per batch, the books and term frequencies of each term as two
+\code{int[]}, and swaps the new state in only when the segment is complete (\spec{11.2}). A search never leaves the
+worker that received it.
+
+In design \code{grid} the index lives once, in the members: \code{postings-g<n>}, one entry per term and batch, and
+\code{metadata-g<n>}, one per book, in Hazelcast's 271 partitions, each owned by one member and with one synchronous
+backup on another (\spec{11.3}). Only the batch documents stay in MongoDB. A search sends one task per term to the member
+that owns it, with the batches of the instance's state, waits for all of them at most
+\code{TARANTINO_PEER_TIMEOUT_SECONDS} and answers \code{503} if one fails or is late, so it is never partial.
+
+Table~\ref{tab:placement} gives each worker's part in the official \code{W4} deployments, with the 2,000 books of
+tranche 1 published in 10 batches. Every \code{local} instance holds the same 12,239,468 postings; the four
+\code{grid} members own 67 or 68 partitions each, and their owned postings add up to the same 12,239,468, with as many
+entries again in their backups. Each node keeps about half of the 2,000 documents, because each book has two copies.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Worker & Heap used (MiB) & Documents & Partitions & Entries owned & Entries backup & Postings \\
+\midrule
+\multicolumn{7}{@{}l}{\code{local}, \code{20261211-115245}} \\
+\code{n1-w1} & 343.6 & 1,001 & -- & 1,462,088 & -- & 12,239,468 \\
+\code{n2-w1} & 346.0 & 994 & -- & 1,462,088 & -- & 12,239,468 \\
+\code{n3-w1} & 342.2 & 1,007 & -- & 1,462,088 & -- & 12,239,468 \\
+\code{n4-w1} & 345.1 & 998 & -- & 1,462,088 & -- & 12,239,468 \\
+\midrule
+\multicolumn{7}{@{}l}{\code{grid}, \code{20261211-120137}} \\
+\code{n1-w1} & 228.1 & 1,000 & 67 & 371,426 & 368,979 & 2,996,887 \\
+\code{n2-w1} & 231.8 & 995 & 68 & 375,265 & 372,947 & 3,080,829 \\
+\code{n3-w1} & 234.2 & 1,010 & 68 & 373,335 & 374,842 & 3,122,715 \\
+\code{n4-w1} & 233.9 & 995 & 68 & 372,338 & 375,596 & 3,039,037 \\
+\bottomrule
+\end{tabular}
+\caption{Index and documents of each worker in the official \code{W4} deployments, from \code{placement/} of each run,
+with tranche 1 published. In \code{local}, entries and postings are those of the instance's own copy; in \code{grid},
+those of the partitions the member owns.}
+\label{tab:placement}
+\end{table}
+
+\subsubsection{Discovery}
+
+No file lists the instances. Once MongoDB and Hazelcast answer, each worker registers two services with the Consul agent
+of its node: \code{tarantino-worker}, checked on \code{/health}, and \code{tarantino-query}, checked on
+\code{/ready/query}, every \code{TARANTINO_CHECK_SECONDS}, 2\,s, with a 1\,s timeout (\spec{12.1}). A worker without the
+role \code{query} is registered too: its readiness check fails, and it gets no search until the role is assigned. Every
+2\,s it registers again any of its services its agent no longer lists. A killed worker stays registered and critical; a
+stopped node is marked failed by the gossip of the other agents, between 4 and 24\,s after its first failed probe.
+
+\subsubsection{Routing}
+
+\code{/ready/query} answers \code{200} only when the role is active, the instance has an index state, no published batch
+has waited longer than \code{TARANTINO_READY_MAX_LAG_SECONDS} to become searchable on it and, in \code{grid}, its member
+is in the cluster and the index is not degraded (\spec{12.2}). Each gateway runs consul-template against its node's agent,
+renders the instances that pass into the upstream \code{query_ready}, reloads nginx and writes a \code{routing} line
+with the members, so each change of routing has its instant in the logs (\spec{12.3}). nginx balances round robin, keeps
+up to 32 idle connections per upstream in each of its worker processes, and on the public port retries a search that failed, timed out or answered
+\code{503} once on another instance.
+
+\subsubsection{Who takes over a search and a partition}
+
+Table~\ref{tab:search-ownership} completes Table~\ref{tab:ownership} with the two tasks it leaves to this section.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}L{2.7cm}L{4.6cm}Y@{}}
+\toprule
+Task & Owner & Takeover \\
+\midrule
+A search & Any instance in \code{query_ready} & nginx retries a refused or failed search once on another instance;
+  the instance leaves \code{query_ready} when its check fails, or when gossip marks its node failed \\
+A \code{grid} partition & One member, with one synchronous backup on another node & Hazelcast promotes the backup
+  when it removes the owner, within \code{TARANTINO_HAZELCAST_FAILURE_SECONDS}, 10\,s, and migrates partitions to keep
+  one backup each; with owner and backup both lost, every instance turns degraded and \code{control} rebuilds the
+  index from the documents into the next generation \\
+\bottomrule
+\end{tabularx}
+\caption{Ownership and takeover of searches and grid partitions (\spec{11.3}, \spec{12}).}
+\label{tab:search-ownership}
+\end{table}

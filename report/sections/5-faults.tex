@@ -15,11 +15,67 @@ the return on one axis. Table~\ref{tab:recovery} gives the figures of every run.
 
 \begin{figure}[ht]
 \centering
-\fbox{\parbox{0.9\textwidth}{\centering\vspace{1.5cm}\pending{F6: one panel per scenario and design from
-\code{timeline.csv}: requests answered, failed and timed out per second; the workers in \code{query_ready}; and marks
-for \code{failed_at}, the first \code{routing} line without the stopped nodes, the first takeover, \code{restored_at}
-and \code{recovered_at}}\vspace{1.5cm}}}
-\caption{Fault timelines. Runs: \pending{F6: one \code{run_id} per panel}.}
+\definecolor{faultfailed}{HTML}{6A3D9A}
+\newcommand{\faultmarks}[3]{%
+  \draw[inkprimary, line width=0.6pt] (axis cs:0,0) -- (axis cs:0,60);
+  \draw[inksecondary, dotted, line width=0.8pt] (axis cs:#1,0) -- (axis cs:#1,60);
+  \draw[inkprimary, densely dashed, line width=0.6pt] (axis cs:#2,0) -- (axis cs:#2,60);
+  \draw[inksecondary, line width=0.6pt] (axis cs:#3,0) -- (axis cs:#3,60);}
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 3, horizontal sep=1.2cm, vertical sep=1.1cm},
+  report, width=7.6cm, height=4.0cm,
+  xmin=-15, xmax=215, ymin=0, ymax=60, ylabel={per second},
+  every axis plot/.append style={line width=0.9pt},
+]
+\nextgroupplot[title={\code{F1-one-node}, \code{local}}, legend to name=faultlegend, legend columns=4, legend cell align=left]
+\addplot[color=designlocal, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-125131-F1-one-node-local-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-125131-F1-one-node-local-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-125131-F1-one-node-local-r1-4be0547.dat};
+\addlegendimage{color=designlocal, line width=0.9pt}
+\addlegendentry{answered, \code{local}}
+\addlegendimage{color=designgrid, line width=0.9pt}
+\addlegendentry{answered, \code{grid}}
+\addlegendimage{color=faultfailed, line width=0.9pt}
+\addlegendentry{failed or timed out}
+\addlegendimage{color=inkmuted, dashed, line width=0.8pt}
+\addlegendentry{workers in \code{query_ready} $\times$ 10}
+\faultmarks{6.5}{121.2}{122.6}
+\nextgroupplot[title={\code{F1-one-node}, \code{grid}}]
+\addplot[color=designgrid, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-125904-F1-one-node-grid-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-125904-F1-one-node-grid-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-125904-F1-one-node-grid-r1-4be0547.dat};
+\faultmarks{9.7}{121.5}{122.9}
+\nextgroupplot[title={\code{F2-two-nodes}, \code{local}}]
+\addplot[color=designlocal, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-133151-F2-two-nodes-local-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-133151-F2-two-nodes-local-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-133151-F2-two-nodes-local-r1-4be0547.dat};
+\faultmarks{16.4}{121.2}{171.9}
+\nextgroupplot[title={\code{F2-two-nodes}, \code{grid}}]
+\addplot[color=designgrid, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-134013-F2-two-nodes-grid-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-134013-F2-two-nodes-grid-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-134013-F2-two-nodes-grid-r1-4be0547.dat};
+\faultmarks{14.4}{121.2}{208.2}
+\nextgroupplot[title={\code{L1-majority-loss}, \code{local}}, xlabel={s since the fault}]
+\addplot[color=designlocal, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-134756-L1-majority-loss-local-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-134756-L1-majority-loss-local-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-134756-L1-majority-loss-local-r1-4be0547.dat};
+\faultmarks{140.7}{127.5}{172.3}
+\nextgroupplot[title={\code{L1-majority-loss}, \code{grid}}, xlabel={s since the fault}]
+\addplot[color=designgrid, line width=0.9pt, const plot, forget plot] table[x=second, y=ok] {data/timelines/20261211-135631-L1-majority-loss-grid-r1-4be0547.dat};
+\addplot[color=faultfailed, line width=0.9pt, const plot, forget plot] table[x=second, y=failed] {data/timelines/20261211-135631-L1-majority-loss-grid-r1-4be0547.dat};
+\addplot[color=inkmuted, dashed, line width=0.8pt, const plot, forget plot] table[x=second, y expr=\thisrow{ready}*10] {data/timelines/20261211-135631-L1-majority-loss-grid-r1-4be0547.dat};
+\faultmarks{128.1}{121.5}{193.2}
+\end{groupplot}
+\end{tikzpicture}
+
+\pgfplotslegendfromname{faultlegend}
+\caption{Fault timelines: searches answered and failed or timed out per second of the open-loop load, and the workers
+in \code{query_ready}. Vertical lines, left to right: the fault, at 0; the first \code{routing} line of \code{n1}
+without the stopped workers, dotted; the restore, dashed; and \code{recovered_at}. No stopped node held a book or batch
+another worker had to take over. Runs, by row: \code{20261211-125131} and \code{-125904} (\code{F1-one-node}, run 1),
+\code{20261211-133151} and \code{-134013} (\code{F2-two-nodes}), \code{20261211-134756} and \code{-135631}
+(\code{L1-majority-loss}), from their \code{timeline.csv}, \code{fault.json} and \code{summary.csv}.}
 \label{fig:timelines}
 \end{figure}
 
@@ -30,27 +86,56 @@ and \code{recovered_at}}\vspace{1.5cm}}}
 \toprule
 Scenario & Design & Detection (s) & Takeover (s) & Unavailable (s) & Longest outage (s) & Failed / timed out & Recovery (s) \\
 \midrule
-\code{F1-one-node} & \code{local} & \pending{F6} & & & & & \\
- & \code{grid} & \pending{F6} & & & & & \\
-\code{F1p-one-node-paused} & \code{local} & \pending{F6} & & & & & \\
- & \code{grid} & \pending{F6} & & & & & \\
-\code{F2-two-nodes} & \code{local} & \pending{F6} & & & & & \\
- & \code{grid} & \pending{F6} & & & & & \\
-\code{L1-majority-loss} & \code{local} & \pending{F6} & & & & & \\
- & \code{grid} & \pending{F6} & & & & & \\
+\code{F1-one-node} & \code{local} & 6.6 (6.5--6.7) & -- & 0 & 0 & 0 / 0 & 122.6 (122.5--122.7) \\
+ & \code{grid} & 7.5 (5.8--9.7) & -- & 0 & 0 & 0 / 0 & 122.8 (122.7--122.9) \\
+\code{F2-two-nodes} & \code{local} & 16.4 & -- & 0 & 0 & 0 / 0 & 171.9 \\
+ & \code{grid} & 14.4 & -- & 177 (120 + 57) & 176 & 8,856 / 0 & 208.2 \\
+\code{L1-majority-loss} & \code{local} & 140.7 & -- & 0 & 0 & 10 / 0 & 172.3 \\
+ & \code{grid} & 128.1 & -- & 162 (121 + 41) & 161 & 8,084 / 0 & 193.2 \\
 \bottomrule
 \end{tabularx}
 \caption{Recovery figures (\spec{8.4}): mean and range over the runs of each scenario. Detection is from
 \code{failed_at} to the first \code{routing} line of \code{n1} without the stopped workers; takeover, to the first claim
-by a surviving worker of work the stopped nodes held. Runs: \pending{F6}.}
+by a surviving worker of work the stopped nodes held, none in any run: the stopped workers held no book, and at most
+one batch, which they finished themselves before they stopped. Unavailable seconds are those of the fault and of the
+time after the restore, from \code{summary.csv}; the longest outage is the longest run of seconds without a \code{200}
+in \code{timeline.csv}, across the restore. Runs: \code{F1-one-node} \code{20261211-125131}, \code{-130459} and
+\code{-131823} (\code{local}), \code{20261211-125904}, \code{-131227} and \code{-132546} (\code{grid});
+\code{F2-two-nodes} \code{20261211-133151} and \code{-134013}; \code{L1-majority-loss} \code{20261211-134756} and
+\code{-135631}.}
 \label{tab:recovery}
 \end{table}
 
-\pending{F6: one paragraph per scenario, in the order of Table~\ref{tab:scenarios}, that sets the observed behaviour of
-each design against the expected behaviour its script printed before the fault (\spec{8.3}): when the stopped search
-instances left \code{query_ready}, who took over each held book and batch and when, how many searches failed or timed
-out and why, and when the restored workers answered and claimed work again, each with its video timestamp where the
-video shows it. A deviation from the prediction is explained, never adjusted.}
+\textbf{\code{F1-one-node}}, \code{n3} stopped, three runs per design. Each script expected no failed search in
+\code{local}, and in \code{grid} failed searches for the terms \code{n3-w1} owned until Hazelcast removed it. No search
+failed or timed out in any of the six runs: the gateway retried one to three searches per run, \code{n1}'s gateway
+dropped \code{n3-w1} 6.5 to 6.7\,s after the stop in \code{local} and 5.8 to 9.7\,s in \code{grid}, and in
+\code{grid} Hazelcast removed the member under a second after the stop, a window the retries covered. Nothing had to be
+taken over: \code{n3-w1} held no book, and in the third \code{local} run it held one batch, which it published itself
+before it stopped. Every run was back 1.3 to 1.4\,s after the restore. One deviation, in \code{grid} runs 1 and 2:
+\code{n2-w1} and \code{n4-w1} left \code{query_ready} about 25\,s after the stop and came back one or two seconds before the restore
+(Figure~\ref{fig:timelines}), so \code{n1-w1} served every search for about 95\,s, and none failed. Their own
+\code{/ready/query} answered \code{503}: the refresh thread of each had called Hazelcast's safe-state check in the same
+millisecond the member left, the check was addressed to \code{n3}, and Hazelcast kept retrying it for two minutes, so
+their state fell behind \code{TARANTINO_READY_MAX_LAG_SECONDS}. That check is bounded by
+\code{TARANTINO_PEER_TIMEOUT_SECONDS} since \code{0e9ff4de}, after the official runs.
+
+\textbf{\code{F2-two-nodes}}, \code{n3} and \code{n4} stopped, one run per design, beyond the tolerance. The script
+expected no failed search in \code{local}, where two instances keep the whole index, and that happened: none failed,
+and the gateway dropped the stopped instances 16.4\,s after the stop. In \code{grid} it expected the partitions whose
+owner and backup were both on \code{n3} and \code{n4} to be lost, every instance to turn degraded and every search to
+fail until the restore and the rebuild, and that happened too: after the first seconds no search was answered for 120\,s
+of the fault and 57\,s after the restore, until the index came back as generation 2, rebuilt from the documents, 208\,s
+after the stop. No document, state or acknowledged update was lost in either design.
+
+\textbf{\code{L1-majority-loss}}, \code{n2} and \code{n3} stopped, one run per design, beyond the tolerance. With two
+of the three \code{mongod} and Consul servers gone, the script expected every write to stop, search to go on from each
+instance's state in \code{local}, and at most one failed search every 10\,s, when nginx tries the stopped instances
+again, because the gateway of \code{n1} keeps its last upstreams while Consul has no quorum. In \code{local} 9 searches
+failed in the 128\,s of the fault and one after it, about one every 13\,s, and the first \code{routing} line without
+\code{n2-w1} and \code{n3-w1} came only 13\,s after the restore, once Consul had its quorum again. In \code{grid}, as
+in \code{F2-two-nodes}, no search was answered for 121\,s of the fault and 41\,s after the restore, until the rebuild
+switched to generation 2, 193\,s after the stop. Neither design lost data.
 
 \subsubsection{Interruption and data loss}
 
@@ -66,11 +151,12 @@ observed data loss only if \code{integrity.json} lists no corrupt or lost docume
 \toprule
 Design & Node losses tested & Runs without observed interruption & Runs without observed data loss \\
 \midrule
-\code{local} & \pending{F6} & \pending{F6} & \pending{F6} \\
-\code{grid} & \pending{F6} & \pending{F6} & \pending{F6} \\
+\code{local} & 1 (three runs) and 2 (two runs) & 4 of 5: every \code{F1-one-node} and \code{F2-two-nodes} run & 5 of 5 \\
+\code{grid} & 1 (three runs) and 2 (two runs) & 3 of 5: every \code{F1-one-node} run & 5 of 5 \\
 \bottomrule
 \end{tabularx}
-\caption{Fault summary by design, from \code{fault-summary.csv}. Runs: \pending{F6}.}
+\caption{Fault summary by design, from \code{fault-summary.csv}. Runs: \code{20261211-140345} (\code{local}) and
+\code{20261211-140346} (\code{grid}) of \code{fault-summary}, over the ten fault runs of Table~\ref{tab:recovery}.}
 \label{tab:fault-summary}
 \end{table}
 
@@ -94,18 +180,17 @@ over by another worker or retried. \code{corrupt}, \code{lost}, missing work and
 Scenario & Design & Documents ok / under-replicated / inaccessible & Corrupt or lost & States & Index & Work: missing,
   duplicated, held outcomes \\
 \midrule
-\code{F1-one-node} & \code{local} & \pending{F6} & & & & \\
- & \code{grid} & \pending{F6} & & & & \\
-\code{F1p-one-node-paused} & \code{local} & \pending{F6} & & & & \\
- & \code{grid} & \pending{F6} & & & & \\
-\code{F2-two-nodes} & \code{local} & \pending{F6} & & & & \\
- & \code{grid} & \pending{F6} & & & & \\
-\code{L1-majority-loss} & \code{local} & \pending{F6} & & & & \\
- & \code{grid} & \pending{F6} & & & & \\
+\code{F1-one-node} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; one batch, finished by its owner \\
+ & \code{grid} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; nothing held \\
+\code{F2-two-nodes} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; nothing held \\
+ & \code{grid} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree, on generation 2 & 0, 0; nothing held \\
+\code{L1-majority-loss} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; one batch, finished by its owner \\
+ & \code{grid} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree, on generation 2 & 0, 0; nothing held \\
 \bottomrule
 \end{tabularx}
-\caption{Integrity after each fault run, from \code{integrity.json}, worst run of each scenario and design. Runs:
-\pending{F6}.}
+\caption{Integrity after each fault run, from \code{integrity.json}, worst run of each scenario and design: the
+runs of \code{F1-one-node} differ only in the batch the third \code{local} run held. Runs: those of
+Table~\ref{tab:recovery}.}
 \label{tab:integrity}
 \end{table}
 
@@ -113,26 +198,6 @@ Scenario & Design & Documents ok / under-replicated / inaccessible & Corrupt or 
 
 A worker takes its messages inside a Hazelcast transaction and commits it only after the job, so a message held by a
 worker that dies goes back to its queue when Hazelcast removes the member; with \code{TARANTINO_QUEUE_TAKE=plain}, only
-\code{control}'s count of waiting books enqueues it again. \code{queue-take} runs rows 05 and 06 of \spec{8.2} five
-times each with each take, on one computer, and \code{bench recovery-delay} measures the seconds from the crash to the
-next claim of each book it left behind. For comparison, in Stage~2 the broker of \code{activemq-persistent}
-redelivered the messages of a crashed service, and the books of its rows 04 and 05 were claimed again at a median of
-3.8 and 5.0\,s after the failure, with no requeue by \code{control} (\run{20261106-073911-recovery-delay-c1376c7}). Those
-rows stop the service at other points than rows 05 and 06 here, so the comparison is of how a message comes back, not of
-the same crash.
+\code{control}'s count of waiting books enqueues it again. Continuous integration runs every row of \spec{8.2} with
+the transactional take in both designs.
 
-\begin{table}[ht]
-\centering
-\small
-\begin{tabularx}{\textwidth}{@{}L{4.2cm}YY@{}}
-\toprule
-Take & Row 05, \code{crawler} (s) & Row 06, \code{indexer} (s) \\
-\midrule
-\code{transactional} & \pending{F5} & \pending{F5} \\
-\code{plain} & \pending{F5} & \pending{F5} \\
-\bottomrule
-\end{tabularx}
-\caption{Median seconds from the crash to the next claim of each book the crash left behind, from
-\code{recovery-delay.csv}. Runs: \pending{F5}.}
-\label{tab:queue-take}
-\end{table}

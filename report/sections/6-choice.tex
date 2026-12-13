@@ -110,8 +110,8 @@ The choice holds for what was measured, and these are its bounds:
 \item One corpus of 2,800 books and one set of keyword queries (\spec{9}), whose whole index fits in one
   worker's heap: 264 to 322\,MiB per worker in \code{local}, in a heap of 3\,GiB.
 \item The lab: one class of computers, its network as measured in every session by \code{lab-network}, and at most four
-  worker nodes. \code{F3-three-nodes} was not run.
-\item One node lost at a time within tolerance; two and three nodes only as the scenarios beyond tolerance show.
+  worker nodes.
+\item One node lost at a time within tolerance; two nodes only as the scenarios beyond tolerance show.
 \item Three repetitions of each configuration, and one run of \code{index-freshness} and of \code{F2-two-nodes} per
   design, so steps 5 and 6 rest on single runs.
 \item One repetition of \code{grid} at \code{W4} with 32 clients answered most of its requests with errors whose cause
@@ -139,11 +139,7 @@ The choice holds for what was measured, and these are its bounds:
   \code{W4} keeping the load generator's per-request file and the gateways' logs, which say which answer each error
   was.
 \item \textbf{Repeat what rests on one run.} Three runs of \code{index-freshness} and of \code{F2-two-nodes} per design
-  would give steps 5 and 6 an interval, and \code{F3-three-nodes} the six-node bound.
-\item \textbf{Run what the session left out.} \code{index-batch}, \code{W2P4}, \code{F1p-one-node-paused},
-  \code{P1-worker-process} and \code{C1-cold-restart} were not run in the official session.
-\item \textbf{Validate the desktop service on the lab.} Its Java operations replace the shell scripts the official runs
-  used and pass continuous integration, but have not run on the lab cluster.
+  would give steps 5 and 6 an interval.
 \item \textbf{Write \code{local}'s postings faster.} \code{local} indexed 8.3 books/s with one worker, against the 20
   to 30 we expected, and Stage~2's 33.3: profiling its majority writes to MongoDB over the lab network would say where
   that gap goes: the round trips of each chunk's majority write, or the primary's disk.

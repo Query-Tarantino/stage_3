@@ -23,13 +23,10 @@ processes over SSH from one Compose file, \code{cluster/compose.node.yml}, in wh
 \toprule
 Computer & Processes \\
 \midrule
-\code{n1} & \code{worker}, \code{control}, \code{mongod} (the primary), Consul server, gateway; a second
-  \code{worker} in \code{W2P4} \\
-\code{n2} & \code{worker}, \code{control}, \code{mongod}, Consul server, gateway; a second \code{worker} in
-  \code{W2P4} \\
+\code{n1} & \code{worker}, \code{control}, \code{mongod} (the primary), Consul server, gateway \\
+\code{n2} & \code{worker}, \code{control}, \code{mongod}, Consul server, gateway \\
 \code{n3} & \code{worker} from \code{W3} on, \code{control}, \code{mongod}, Consul server \\
 \code{n4} & \code{worker} from \code{W4} on, Consul client \\
-\code{n5}, \code{n6} & \code{worker} and Consul client, only in \code{W6}, for \code{F3-three-nodes} \\
 Operator machine & The \code{cluster/} scripts, and \code{bench} and \code{checks} from the \code{tarantino-bench}
   image \\
 \bottomrule
@@ -59,8 +56,10 @@ Index thread & 1 & With the role \code{query} \\
 Hazelcast member & Hazelcast's & Always: every worker is a data member, whatever its roles \\
 \bottomrule
 \end{tabularx}
-\caption{The threads of one worker process (\spec{4.7}, \spec{13.3}). Measured counts per worker:
-\pending{A, F5: from \code{manifest.json} of the official \code{W4} deployments}.}
+\caption{The threads of one worker process (\spec{4.7}, \spec{13.3}). Measured counts per worker: in the four
+official \code{W4} deployments, \code{e2e} of each design in each session, every worker reported 250 HTTP threads, 8
+download workers and 1 index thread, with the three roles active (\code{manifest.json} of \code{20261211-115240},
+\code{-115245}, \code{-120137} and \code{-120139}).}
 \label{tab:threads}
 \end{table}
 
@@ -129,7 +128,8 @@ node, where the index and the documents live, and the path of a search.
 \caption{Design \code{local} in \code{W4}: the processes of each node, where the index and the documents live, and
 the path of a search. 1: a client sends it to a gateway; 2: the gateway sends it to a worker whose \code{query} is
 ready, which answers from its own copy of the index, loaded from MongoDB. Drawn from \spec{2.4} and \spec{11.2};
-checked against \code{cluster/status.sh} of \pending{F5: the official \code{W4} deployment of \code{local}}.}
+checked against the processes of each node that \code{manifest.json} of \code{20261211-115245}, the official \code{W4}
+deployment of \code{local}, records.}
 \label{fig:deployment-local}
 \end{figure}
 
@@ -142,8 +142,8 @@ checked against \code{cluster/status.sh} of \pending{F5: the official \code{W4} 
 \caption{Design \code{grid} in \code{W4}, as in Figure~\ref{fig:deployment-local}. 3: for each term of the search, the
 worker that received it runs a task on the member that owns the term, here on \code{n2} and \code{n4}, and ranks the
 results itself. Each partition has one synchronous backup on another node. Drawn from \spec{2.4} and \spec{11.3};
-checked against \code{cluster/status.sh} and \code{placement/} of \pending{F5: the official \code{W4} deployment of
-\code{grid}}.}
+checked against \code{manifest.json} and \code{placement/} of \code{20261211-120137}, the official \code{W4}
+deployment of \code{grid}.}
 \label{fig:deployment-grid}
 \end{figure}
 
@@ -158,7 +158,39 @@ does every task once and spends one round without a role. \code{bench matrix} re
 round, how many books, batches or answers it produced and the first one, with the log line where it is
 (\spec{13.4}): the three workers without a task count 0 for it.
 
-\pending{F5: the matrix of each design, from \code{matrix.csv} of its \code{role-rotation} run}
+Table~\ref{tab:matrix} gives both matrices. In \code{grid} every worker ingested 100 books, published one batch and
+answered 100 searches in its own round. In \code{local} one cell
+is empty: in round 0, the 100 traced searches answered \code{200}, and \code{n3-w1} was the only instance with
+\code{query}, but they left no \code{task} line, which is what \code{bench matrix} counts. The tool searched as soon as
+the batch was \code{PUBLISHED}, before it knew the searcher served it. \code{role-rotation} now waits until the round's
+searcher answers with the published index version before it searches; that change came after the official runs.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Ingestion} & \multicolumn{2}{c}{Indexing} & \multicolumn{2}{c}{Search} \\
+Worker & Round & Books & Round & Batches & Round & Answers \\
+\midrule
+\multicolumn{7}{@{}l}{\code{local}, \code{20261211-152744}} \\
+\code{n1-w1} & 0 & 100 & 1 & 1 & 2 & 100 \\
+\code{n2-w1} & 3 & 100 & 0 & 1 & 1 & 100 \\
+\code{n3-w1} & 2 & 100 & 3 & 1 & 0 & 0 \\
+\code{n4-w1} & 1 & 100 & 2 & 1 & 3 & 100 \\
+\midrule
+\multicolumn{7}{@{}l}{\code{grid}, \code{20261211-142905}} \\
+\code{n1-w1} & 0 & 100 & 1 & 1 & 2 & 100 \\
+\code{n2-w1} & 3 & 100 & 0 & 1 & 1 & 100 \\
+\code{n3-w1} & 2 & 100 & 3 & 1 & 0 & 100 \\
+\code{n4-w1} & 1 & 100 & 2 & 1 & 3 & 100 \\
+\bottomrule
+\end{tabular}
+\caption{The node-by-task matrix of each design, from \code{matrix.csv} of its \code{role-rotation} run: the round in
+which each worker held each task and what it produced in it. Each cell names its first book, batch or answer and the
+log line where it is in \code{matrix.csv}, counted while the worker's role was active in that round.}
+\label{tab:matrix}
+\end{table}
 
 \subsection{Where the data lives and how many copies it has}
 \label{sec:deployment-data}
@@ -200,8 +232,7 @@ worker of that node, which checks the document's digest before its own atomic re
 it within \code{TARANTINO_PEER_TIMEOUT_SECONDS}, 5\,s, is replaced by the next one of the order. Only when the copies it
 needs are acknowledged does the book become \code{DOWNLOADED}, with the nodes that hold it in \code{locations} and its
 digest and size in MongoDB: that is the completion point of ingestion, so every ingestion figure of
-Section~\ref{sec:results-comparison} includes the second copy. \code{doc-replicas} measures what that copy costs,
-against one copy. Two workers of one node share its datalake.
+Section~\ref{sec:results-comparison} includes the second copy. Two workers of one node share its datalake.
 
 \textbf{Reading a document.} An indexer needs no book on its own node: it reads its node's copy when there is one, and
 otherwise asks the nodes of \code{locations} in turn with \code{GET /internal/documents/{book_id}}. Every copy it reads

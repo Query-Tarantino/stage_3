@@ -1,1 +1,49 @@
 item,caption,run_id,file,command
+Figure fig:designs,The two designs from W1 to W4,20261212-211326-comparison-dffc4056,comparison.csv,bench comparison benchmarks/runs/20261211-120717-design-comparison-4be0547 benchmarks/runs/20261211-124946-grid-backups-4be0547 benchmarks/runs/20261211-125431-design-comparison-4be0547 benchmarks/runs/20261211-133636-grid-backups-4be0547 benchmarks/runs/20261211-134133-design-comparison-4be0547 benchmarks/runs/20261211-142411-grid-backups-4be0547
+Table tab:threads,The threads of one worker process,20261211-115240-e2e-local-4be0547,manifest.json,cluster/e2e.sh local
+Table tab:threads,The threads of one worker process,20261211-115245-e2e-local-4be0547,manifest.json,cluster/e2e.sh local
+Table tab:threads,The threads of one worker process,20261211-120137-e2e-grid-4be0547,manifest.json,cluster/e2e.sh grid
+Table tab:threads,The threads of one worker process,20261211-120139-e2e-grid-4be0547,manifest.json,cluster/e2e.sh grid
+Figure fig:deployment-local,Design local in W4,20261211-115245-e2e-local-4be0547,manifest.json,cluster/e2e.sh local
+Figure fig:deployment-grid,Design grid in W4,20261211-120137-e2e-grid-4be0547,placement,cluster/e2e.sh grid
+Table tab:matrix,The node-by-task matrix of each design,20261211-152744-role-rotation-local-4be0547,matrix.csv,scripts/bench/role-rotation.sh local
+Table tab:matrix,The node-by-task matrix of each design,20261211-142905-role-rotation-grid-4be0547,matrix.csv,scripts/bench/role-rotation.sh grid
+Table tab:placement,Index and documents of each worker,20261211-115245-e2e-local-4be0547,placement,cluster/e2e.sh local
+Table tab:placement,Index and documents of each worker,20261211-120137-e2e-grid-4be0547,placement,cluster/e2e.sh grid
+Table tab:sessions,The lab sessions of the official runs,20261211-114318-lab-network-4be0547,network.csv,cluster/session.sh start 4be05470bcb333b8830855457ccd71f4f69206fd 10.22.146.75 10.22.146.74 10.22.146.79 10.22.146.65
+Table tab:sessions,The lab sessions of the official runs,20261211-114156-lab-network-4be0547,network.csv,cluster/session.sh start 4be05470bcb333b8830855457ccd71f4f69206fd 10.22.146.66 10.22.146.76 10.22.146.77 10.22.146.78
+Table tab:routing,The routing traces,20261211-144123-routing-trace-local-4be0547,summary.csv,scripts/bench/routing-trace.sh local
+Table tab:routing,The routing traces,20261211-142501-routing-trace-grid-4be0547,summary.csv,scripts/bench/routing-trace.sh grid
+Figure fig:timelines,Fault timelines,20261211-125131-F1-one-node-local-r1-4be0547,timeline.csv,scripts/chaos/F1-one-node.sh local
+Figure fig:timelines,Fault timelines,20261211-125904-F1-one-node-grid-r1-4be0547,timeline.csv,scripts/chaos/F1-one-node.sh grid
+Figure fig:timelines,Fault timelines,20261211-133151-F2-two-nodes-local-r1-4be0547,timeline.csv,scripts/chaos/F2-two-nodes.sh local
+Figure fig:timelines,Fault timelines,20261211-134013-F2-two-nodes-grid-r1-4be0547,timeline.csv,scripts/chaos/F2-two-nodes.sh grid
+Figure fig:timelines,Fault timelines,20261211-134756-L1-majority-loss-local-r1-4be0547,timeline.csv,scripts/chaos/L1-majority-loss.sh local
+Figure fig:timelines,Fault timelines,20261211-135631-L1-majority-loss-grid-r1-4be0547,timeline.csv,scripts/chaos/L1-majority-loss.sh grid
+Table tab:recovery,Recovery figures,20261211-125131-F1-one-node-local-r1-4be0547,summary.csv,scripts/chaos/F1-one-node.sh local
+Table tab:recovery,Recovery figures,20261211-130459-F1-one-node-local-r2-4be0547,summary.csv,scripts/chaos/F1-one-node.sh local
+Table tab:recovery,Recovery figures,20261211-131823-F1-one-node-local-r3-4be0547,summary.csv,scripts/chaos/F1-one-node.sh local
+Table tab:recovery,Recovery figures,20261211-125904-F1-one-node-grid-r1-4be0547,summary.csv,scripts/chaos/F1-one-node.sh grid
+Table tab:recovery,Recovery figures,20261211-131227-F1-one-node-grid-r2-4be0547,summary.csv,scripts/chaos/F1-one-node.sh grid
+Table tab:recovery,Recovery figures,20261211-132546-F1-one-node-grid-r3-4be0547,summary.csv,scripts/chaos/F1-one-node.sh grid
+Table tab:recovery,Recovery figures,20261211-133151-F2-two-nodes-local-r1-4be0547,summary.csv,scripts/chaos/F2-two-nodes.sh local
+Table tab:recovery,Recovery figures,20261211-134013-F2-two-nodes-grid-r1-4be0547,summary.csv,scripts/chaos/F2-two-nodes.sh grid
+Table tab:recovery,Recovery figures,20261211-134756-L1-majority-loss-local-r1-4be0547,summary.csv,scripts/chaos/L1-majority-loss.sh local
+Table tab:recovery,Recovery figures,20261211-135631-L1-majority-loss-grid-r1-4be0547,summary.csv,scripts/chaos/L1-majority-loss.sh grid
+Table tab:fault-summary,Fault summary by design,20261211-140345-fault-summary-4be0547,fault-summary.csv,bench fault-summary benchmarks/runs/20261211-125131-F1-one-node-local-r1-4be0547 benchmarks/runs/20261211-130459-F1-one-node-local-r2-4be0547 benchmarks/runs/20261211-131823-F1-one-node-local-r3-4be0547 benchmarks/runs/20261211-133151-F2-two-nodes-local-r1-4be0547 benchmarks/runs/20261211-134756-L1-majority-loss-local-r1-4be0547
+Table tab:fault-summary,Fault summary by design,20261211-140346-fault-summary-4be0547,fault-summary.csv,bench fault-summary benchmarks/runs/20261211-125904-F1-one-node-grid-r1-4be0547 benchmarks/runs/20261211-131227-F1-one-node-grid-r2-4be0547 benchmarks/runs/20261211-132546-F1-one-node-grid-r3-4be0547 benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547 benchmarks/runs/20261211-135631-L1-majority-loss-grid-r1-4be0547
+Table tab:integrity,Integrity after each fault run,20261211-125131-F1-one-node-local-r1-4be0547,integrity.json,scripts/chaos/F1-one-node.sh local
+Table tab:integrity,Integrity after each fault run,20261211-130459-F1-one-node-local-r2-4be0547,integrity.json,scripts/chaos/F1-one-node.sh local
+Table tab:integrity,Integrity after each fault run,20261211-131823-F1-one-node-local-r3-4be0547,integrity.json,scripts/chaos/F1-one-node.sh local
+Table tab:integrity,Integrity after each fault run,20261211-125904-F1-one-node-grid-r1-4be0547,integrity.json,scripts/chaos/F1-one-node.sh grid
+Table tab:integrity,Integrity after each fault run,20261211-131227-F1-one-node-grid-r2-4be0547,integrity.json,scripts/chaos/F1-one-node.sh grid
+Table tab:integrity,Integrity after each fault run,20261211-132546-F1-one-node-grid-r3-4be0547,integrity.json,scripts/chaos/F1-one-node.sh grid
+Table tab:integrity,Integrity after each fault run,20261211-133151-F2-two-nodes-local-r1-4be0547,integrity.json,scripts/chaos/F2-two-nodes.sh local
+Table tab:integrity,Integrity after each fault run,20261211-134013-F2-two-nodes-grid-r1-4be0547,integrity.json,scripts/chaos/F2-two-nodes.sh grid
+Table tab:integrity,Integrity after each fault run,20261211-134756-L1-majority-loss-local-r1-4be0547,integrity.json,scripts/chaos/L1-majority-loss.sh local
+Table tab:integrity,Integrity after each fault run,20261211-135631-L1-majority-loss-grid-r1-4be0547,integrity.json,scripts/chaos/L1-majority-loss.sh grid
+Table tab:decision,The decision rule applied to the official runs,20261212-211326-comparison-dffc4056,pairs.csv,bench comparison benchmarks/runs/20261211-120717-design-comparison-4be0547 benchmarks/runs/20261211-124946-grid-backups-4be0547 benchmarks/runs/20261211-125431-design-comparison-4be0547 benchmarks/runs/20261211-133636-grid-backups-4be0547 benchmarks/runs/20261211-134133-design-comparison-4be0547 benchmarks/runs/20261211-142411-grid-backups-4be0547
+Table tab:decision,The decision rule applied to the official runs,20261211-140345-fault-summary-4be0547,fault-summary.csv,bench fault-summary benchmarks/runs/20261211-125131-F1-one-node-local-r1-4be0547 benchmarks/runs/20261211-130459-F1-one-node-local-r2-4be0547 benchmarks/runs/20261211-131823-F1-one-node-local-r3-4be0547 benchmarks/runs/20261211-133151-F2-two-nodes-local-r1-4be0547 benchmarks/runs/20261211-134756-L1-majority-loss-local-r1-4be0547
+Table tab:decision,The decision rule applied to the official runs,20261211-140346-fault-summary-4be0547,fault-summary.csv,bench fault-summary benchmarks/runs/20261211-125904-F1-one-node-grid-r1-4be0547 benchmarks/runs/20261211-131227-F1-one-node-grid-r2-4be0547 benchmarks/runs/20261211-132546-F1-one-node-grid-r3-4be0547 benchmarks/runs/20261211-134013-F2-two-nodes-grid-r1-4be0547 benchmarks/runs/20261211-135631-L1-majority-loss-grid-r1-4be0547
+Table tab:decision,The decision rule applied to the official runs,20261211-143610-index-freshness-local-4be0547,freshness.csv,scripts/bench/index-freshness.sh local
+Table tab:decision,The decision rule applied to the official runs,20261211-151804-index-freshness-grid-4be0547,freshness.csv,scripts/bench/index-freshness.sh grid
