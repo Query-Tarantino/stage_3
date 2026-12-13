@@ -2,7 +2,7 @@
 
 Distributed search engine over [Project Gutenberg](https://www.gutenberg.org/) books in Java 25, with Javalin and Jackson, on a cluster of lab computers. One `worker` process per node can ingest, index and search: its roles `crawler`, `indexer` and `query` are assigned at run time. The workers coordinate through Hazelcast, the source of truth is a MongoDB replica set, and Consul with nginx sends each search to an instance that is ready to answer it. Two index designs are deployed and compared: `local`, a complete index copy in every search instance, and `grid`, one index partitioned in the memory of the workers.
 
-**Demonstration video:** to be linked here when it is uploaded, `[Stage 3] Search Engine Project – Query Tarantino (ULPGC)`.
+**Demonstration video:** [`[Stage 3] Search Engine Project – Query Tarantino (ULPGC)`](https://youtu.be/PlEThWG-huU), unlisted on YouTube. [docs/video.md](docs/video.md) gives the minute and the `run_id` of each scene.
 
 ## Documentation
 
