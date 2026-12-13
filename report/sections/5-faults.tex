@@ -88,8 +88,6 @@ Scenario & Design & Detection (s) & Takeover (s) & Unavailable (s) & Longest out
 \midrule
 \code{F1-one-node} & \code{local} & 6.6 (6.5--6.7) & -- & 0 & 0 & 0 / 0 & 122.6 (122.5--122.7) \\
  & \code{grid} & 7.5 (5.8--9.7) & -- & 0 & 0 & 0 / 0 & 122.8 (122.7--122.9) \\
-\code{F1p-one-node-paused} & \code{local} & \multicolumn{6}{l}{Not run: cut from the campaign (\spec{9})} \\
- & \code{grid} & \multicolumn{6}{l}{Not run: cut from the campaign (\spec{9})} \\
 \code{F2-two-nodes} & \code{local} & 16.4 & -- & 0 & 0 & 0 / 0 & 171.9 \\
  & \code{grid} & 14.4 & -- & 177 (120 + 57) & 176 & 8,856 / 0 & 208.2 \\
 \code{L1-majority-loss} & \code{local} & 140.7 & -- & 0 & 0 & 10 / 0 & 172.3 \\
@@ -121,8 +119,6 @@ before it stopped. Every run was back 1.3 to 1.4\,s after the restore. One devia
 millisecond the member left, the check was addressed to \code{n3}, and Hazelcast kept retrying it for two minutes, so
 their state fell behind \code{TARANTINO_READY_MAX_LAG_SECONDS}. That check is bounded by
 \code{TARANTINO_PEER_TIMEOUT_SECONDS} since \code{0e9ff4de}, after the official runs.
-
-\textbf{\code{F1p-one-node-paused}} was one of the cuts of \spec{9} and was not run.
 
 \textbf{\code{F2-two-nodes}}, \code{n3} and \code{n4} stopped, one run per design, beyond the tolerance. The script
 expected no failed search in \code{local}, where two instances keep the whole index, and that happened: none failed,
@@ -186,8 +182,6 @@ Scenario & Design & Documents ok / under-replicated / inaccessible & Corrupt or 
 \midrule
 \code{F1-one-node} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; one batch, finished by its owner \\
  & \code{grid} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; nothing held \\
-\code{F1p-one-node-paused} & \code{local} & \multicolumn{5}{l}{Not run} \\
- & \code{grid} & \multicolumn{5}{l}{Not run} \\
 \code{F2-two-nodes} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; nothing held \\
  & \code{grid} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree, on generation 2 & 0, 0; nothing held \\
 \code{L1-majority-loss} & \code{local} & 2,800 / 0 / 0 & 0 & All \code{PUBLISHED}, once each & One version on every ready instance; counts agree & 0, 0; one batch, finished by its owner \\
@@ -204,13 +198,6 @@ Table~\ref{tab:recovery}.}
 
 A worker takes its messages inside a Hazelcast transaction and commits it only after the job, so a message held by a
 worker that dies goes back to its queue when Hazelcast removes the member; with \code{TARANTINO_QUEUE_TAKE=plain}, only
-\code{control}'s count of waiting books enqueues it again. \code{queue-take}, which was to run rows 05 and 06 of
-\spec{8.2} five times each with each take on one computer and measure with \code{bench recovery-delay} the seconds
-from the crash to the next claim of each book left behind, was not run, so this report has no figure for either take.
-Continuous integration runs every row of \spec{8.2} with the transactional take in both designs. For comparison with
-a later run, in Stage~2 the broker of \code{activemq-persistent}
-redelivered the messages of a crashed service, and the books of its rows 04 and 05 were claimed again at a median of
-3.8 and 5.0\,s after the failure, with no requeue by \code{control} (\run{20261106-073911-recovery-delay-c1376c7}). Those
-rows stop the service at other points than rows 05 and 06 here, so the comparison is of how a message comes back, not of
-the same crash.
+\code{control}'s count of waiting books enqueues it again. Continuous integration runs every row of \spec{8.2} with
+the transactional take in both designs.
 

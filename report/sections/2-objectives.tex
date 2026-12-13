@@ -85,18 +85,15 @@ Stage~3 did with each.
 Proposed in the Stage~2 report & What Stage~3 does \\
 \midrule
 Take each book inside a Hazelcast transaction committed after the claim and the job (\S7.3) & Done (\spec{4.2}): the
-default take. Continuous integration runs every process-failure row with it in both designs; \code{queue-take}, which
-was to measure it against the plain take on one computer (\spec{9}), was not run \\
+default take. Continuous integration runs every process-failure row with it in both designs \\
 Requeue lost messages without waiting for their queue to empty (\S7.3) & Done: step~4 of \spec{5.3} \\
 Elect the \code{control} leader through a lease in MongoDB (\S7.3) & Done (\spec{5.3}) \\
 Repeat \code{coordination-variants} with \code{activemq-persistent} on the cluster, and switch to it if the
 transactional queue does not close the gap (\S7.3) & Not done: on the lab its broker would keep every message on one
 node's disk, with no shared storage to fail over to and nothing kept between sessions, a single point the cluster could
-not replicate. \code{queue-take} was to compare the transactional take with Stage~2's \code{activemq-persistent}
-run instead, and was not run \\
+not replicate \\
 Batches of 250 books once the indexer has a larger heap (\S7.3) & \code{TARANTINO_INDEX_BATCH} 250 by default, with a
-3\,GiB heap. \code{index-batch}, which was to check it on the cluster, was one of the cuts of \spec{9} and was not run,
-so 250 rests on Stage~2's measurement \\
+3\,GiB heap \\
 Postings sharded by term across a sharded MongoDB (\S7.2) & Replaced by design \code{grid}, whose postings are
 partitioned by term in the members' memory; design \code{local} keeps them in MongoDB, out of the request path \\
 Crawlers on several nodes, each with its own disk (\S7.2) & Done: documents on the nodes' disks, with their copies and

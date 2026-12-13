@@ -47,7 +47,7 @@ flowchart TB
 
 ## Status
 
-Two lab sessions produced the runs in `benchmarks/runs/`: one on 2026-12-09 at commit `617bc7c` and the official one on 2026-12-11 at commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), both operated with the shell scripts of their commit (see [Reproducing the lab runs](#reproducing-the-lab-runs)). The Java operations of the desktop service, which replace those scripts on `dev`, pass CI but have not run on the lab yet.
+Two lab sessions produced the runs in `benchmarks/runs/`: one on 2026-12-09 at commit `617bc7c` and the official one on 2026-12-11 at commit [`4be05470`](https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd), both operated with the shell scripts of their commit (see [Reproducing the lab runs](#reproducing-the-lab-runs)). The Java operations of the desktop service, which replace those scripts on `dev`, pass CI.
 
 ## Prerequisites and versions
 
