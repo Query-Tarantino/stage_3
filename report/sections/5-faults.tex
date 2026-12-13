@@ -118,7 +118,8 @@ before it stopped. Every run was back 1.3 to 1.4\,s after the restore. One devia
 \code{/ready/query} answered \code{503}: the refresh thread of each had called Hazelcast's safe-state check in the same
 millisecond the member left, the check was addressed to \code{n3}, and Hazelcast kept retrying it for two minutes, so
 their state fell behind \code{TARANTINO_READY_MAX_LAG_SECONDS}. That check is bounded by
-\code{TARANTINO_PEER_TIMEOUT_SECONDS} since \code{0e9ff4de}, after the official runs.
+\code{TARANTINO_PEER_TIMEOUT_SECONDS} since \code{0e9ff4de}, after the official runs. The video shows run~1 of each
+design, \code{local} from minute 1:41 and \code{grid} from 3:32, with this deviation at 3:52.
 
 \textbf{\code{F2-two-nodes}}, \code{n3} and \code{n4} stopped, one run per design, beyond the tolerance. The script
 expected no failed search in \code{local}, where two instances keep the whole index, and that happened: none failed,
