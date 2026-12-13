@@ -127,10 +127,18 @@ pull request. Table~\ref{tab:sessions} lists the sessions.
 \toprule
 Session & Computers & Blocks run & \code{lab-network} run \\
 \midrule
-\pending{F4} & \pending{F4} & \pending{F4} & \pending{F4} \\
+\code{20261211-113815} & Operator and \code{n1} to \code{n4} at \code{10.22.146.75}, \code{.74}, \code{.79} and
+  \code{.65} & \code{comparison}; \code{behaviour} of \code{local} but its \code{role-rotation}; \code{e2e} in both designs
+  & \code{20261211-114318} \\
+\code{20261211-113805} & Operator and \code{n1} to \code{n4} at \code{10.22.146.66}, \code{.76}, \code{.77} and
+  \code{.78} & \code{faults}; \code{behaviour} of \code{grid}; \code{role-rotation} of \code{local}; \code{e2e} in both
+  designs & \code{20261211-114156} \\
 \bottomrule
 \end{tabularx}
-\caption{The lab sessions of the official runs, from each run's \code{manifest.json}.}
+\caption{The lab sessions of the official runs, from each run's \code{manifest.json}, both on December~11 at commit
+\code{4be05470} and at the same time, so both clusters' traffic shared the lab network. Every node of both is an Intel
+Core i7-9700 with 8 cores, 15.5\,GiB of RAM and a 1\,Gb/s link; both \code{lab-network} runs measured a round trip of
+51 to 60\,\(\mu\)s at p50 and 112\,MiB/s between every pair of computers.}
 \label{tab:sessions}
 \end{table}
 
