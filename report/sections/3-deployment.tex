@@ -92,7 +92,7 @@ node, where the index and the documents live, and the path of a search.
     \node[font=\small\bfseries, anchor=north west] at (\x + 0.1, -0.05) {\code{\host}};
   }
   \foreach \host/\x in {n1/1.9, n2/6.0} {
-    \node[deployproc] (gateway-\host) at (\x, -0.75) {gateway :80, :8081};
+    \node[deployproc] (gateway-\host) at (\x, -0.75) {gateway :8080, :8081};
   }
   \foreach \host/\x in {n1/1.9, n2/6.0, n3/10.1, n4/14.2} {
     \node[deployproc, draw=#1, line width=0.9pt, minimum height=1.15cm] (worker-\host) at (\x, -1.75)
@@ -301,5 +301,5 @@ The cluster also trusts the lab network (\spec{1}). MongoDB, Hazelcast and Consu
 workers' internal routes, the operational port 8081 and joining a desktop group ask for none; and a node runs a node
 operation for the address that holds its group's operator seat. Any computer of the lab could therefore overwrite a
 node's copy of a document, which readers then reject by its digest, so that replica is lost, or reassign roles and tear
-a node down. Port 80 serves only searches. Authenticating those paths is beyond a cluster that lives for one lab
+a node down. Port 8080 serves only searches. Authenticating those paths is beyond a cluster that lives for one lab
 session, and it would be the first change on any other network.
