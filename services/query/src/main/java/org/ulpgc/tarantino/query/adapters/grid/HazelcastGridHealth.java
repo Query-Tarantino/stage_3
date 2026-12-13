@@ -7,10 +7,15 @@ import org.ulpgc.tarantino.common.grid.GridContracts;
 import org.ulpgc.tarantino.common.grid.GridPartitionLosses;
 import org.ulpgc.tarantino.query.ports.GridHealth;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
@@ -19,14 +24,19 @@ import java.util.function.Supplier;
  */
 public class HazelcastGridHealth implements GridHealth {
 
+    private static final String SAFETY_CHECK_THREAD = "cluster-safe-check";
+
     private final Supplier<HazelcastInstance> hazelcast;
+    private final Duration safetyCheckTimeout;
     private final Set<Integer> watchedGenerations = ConcurrentHashMap.newKeySet();
     private final Set<Integer> lostGenerations = ConcurrentHashMap.newKeySet();
     private final Map<String, UUID> listenerIds = new ConcurrentHashMap<>();
     private final MapPartitionLostListener listener = this::onPartitionLost;
+    private FutureTask<Boolean> safetyCheck;
 
-    public HazelcastGridHealth(Supplier<HazelcastInstance> hazelcast) {
+    public HazelcastGridHealth(Supplier<HazelcastInstance> hazelcast, Duration safetyCheckTimeout) {
         this.hazelcast = hazelcast;
+        this.safetyCheckTimeout = safetyCheckTimeout;
     }
 
     @Override
@@ -45,11 +55,20 @@ public class HazelcastGridHealth implements GridHealth {
         }
     }
 
+    /**
+     * Whether no migration runs and every backup is in sync, waiting at most {@code TARANTINO_PEER_TIMEOUT_SECONDS}.
+     * Hazelcast keeps retrying a check addressed to a member that has just left for about two minutes, so a check
+     * that has not answered counts as not safe and the refresh goes on with the state it has, while that same check
+     * stays the only one in flight until it answers (SPEC §11.3 and §12.2).
+     */
     @Override
     public boolean clusterSafe() {
         try {
-            return hazelcast.get().getPartitionService().isClusterSafe();
-        } catch (RuntimeException unavailable) {
+            return startedSafetyCheck().get(safetyCheckTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | TimeoutException | RuntimeException unknown) {
             return false;
         }
     }
@@ -77,6 +96,7 @@ public class HazelcastGridHealth implements GridHealth {
 
     @Override
     public void close() {
+        cancelSafetyCheck();
         Map<String, UUID> registered = Map.copyOf(listenerIds);
         listenerIds.clear();
         watchedGenerations.clear();
@@ -100,6 +120,23 @@ public class HazelcastGridHealth implements GridHealth {
 
     int activeListenerCount() {
         return listenerIds.size();
+    }
+
+    private synchronized FutureTask<Boolean> startedSafetyCheck() {
+        if (safetyCheck != null && !safetyCheck.isDone()) {
+            return safetyCheck;
+        }
+        safetyCheck = new FutureTask<>(() -> hazelcast.get().getPartitionService().isClusterSafe());
+        Thread.ofVirtual().name(SAFETY_CHECK_THREAD).start(safetyCheck);
+        return safetyCheck;
+    }
+
+    private synchronized void cancelSafetyCheck() {
+        if (safetyCheck == null) {
+            return;
+        }
+        safetyCheck.cancel(true);
+        safetyCheck = null;
     }
 
     private void watch(int generation) {

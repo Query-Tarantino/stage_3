@@ -52,7 +52,7 @@ public final class QueryFactory {
         SnapshotLog snapshotLog = new SnapshotLog(config.identity());
         if (config.indexDesign() == IndexDesign.GRID) {
             GridMetadataReader metadata = new GridMetadataReader(connections.hazelcast(), config.peerTimeout());
-            GridHealth health = new HazelcastGridHealth(connections.hazelcast());
+            GridHealth health = new HazelcastGridHealth(connections.hazelcast(), config.peerTimeout());
             SnapshotRefresher snapshots = new SnapshotRefresher(
                     published, metadata, health, snapshotLog, Clock.systemUTC());
             PostingsReader postings = new GridPostingsReader(

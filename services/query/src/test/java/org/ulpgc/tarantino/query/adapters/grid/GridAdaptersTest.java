@@ -64,7 +64,7 @@ class GridAdaptersTest {
 
             GridPostingsReader postingsReader = new GridPostingsReader(members::first, Duration.ofSeconds(5));
             GridMetadataReader metadataReader = new GridMetadataReader(members::first, Duration.ofSeconds(5));
-            HazelcastGridHealth health = new HazelcastGridHealth(members::first);
+            HazelcastGridHealth health = new HazelcastGridHealth(members::first, Duration.ofSeconds(5));
 
             PostingsFetch fetched = postingsReader.fetch(
                     1, List.of("pride", "prejudice"), List.of(PUBLISHED_BATCH), new SearchContext("req-1", true));
@@ -244,7 +244,7 @@ class GridAdaptersTest {
                     1342, "Pride and Prejudice", "Jane Austen", List.of("jane", "austen"),
                     List.of("en"), List.of("English"), 1998, 1813));
             GridMetadataReader metadataReader = new GridMetadataReader(members::first, Duration.ofSeconds(5));
-            HazelcastGridHealth health = new HazelcastGridHealth(members::first);
+            HazelcastGridHealth health = new HazelcastGridHealth(members::first, Duration.ofSeconds(5));
 
             assertEquals(1, metadataReader.results(1, List.of(1342)).size());
             assertEquals(1, metadataReader.filters(1, List.of(1342)).size());
@@ -268,11 +268,11 @@ class GridAdaptersTest {
     @Test
     void aLossTheMemberRecordedIsStillSeenWhenTheRoleStartsAgain() throws IOException {
         try (TwoMembers members = TwoMembers.start(Map.of("TARANTINO_INDEX_DESIGN", "grid"))) {
-            HazelcastGridHealth firstStart = new HazelcastGridHealth(members::first);
+            HazelcastGridHealth firstStart = new HazelcastGridHealth(members::first, Duration.ofSeconds(5));
             GridPartitionLosses.of(members.first()).record(1);
             firstStart.close();
 
-            HazelcastGridHealth secondStart = new HazelcastGridHealth(members::first);
+            HazelcastGridHealth secondStart = new HazelcastGridHealth(members::first, Duration.ofSeconds(5));
 
             assertTrue(secondStart.partitionLost(1));
             assertFalse(secondStart.partitionLost(2));
