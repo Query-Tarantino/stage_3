@@ -36,7 +36,7 @@ flowchart TB
     MG[("mongod<br/>n1 to n3")]
     DL[("datalake of the node")]
   end
-  CL -->|":80 /documents, /search"| GW
+  CL -->|":8080 /documents, /search"| GW
   GW -->|"instances that are ready"| WK
   CS -. "readiness checks" .-> WK
   WK --> DL
@@ -70,7 +70,7 @@ The operator workflow uses the Java desktop service and does not require Bash, S
 | MongoDB | 7.0 | Source of truth; replica set `tarantino-rs` on `n1` to `n3` | `cluster/compose.node.yml`, `cluster/mongo/init-replica-set.js` |
 | Consul | Pinned in `cluster/compose.node.yml` | Discovery and readiness checks; servers on `n1` to `n3` | `cluster/consul/` |
 | consul-template | Pinned in `cluster/gateway/Dockerfile` | Renders the nginx upstreams from Consul | `cluster/gateway/upstreams.ctmpl` |
-| nginx | Pinned in `cluster/gateway/Dockerfile` | The gateways on `n1` and `n2`: port 80 public, port 8081 operations | `cluster/gateway/nginx.conf` |
+| nginx | Pinned in `cluster/gateway/Dockerfile` | The gateways on `n1` and `n2`: port 8080 public (`TARANTINO_PUBLIC_PORT`), port 8081 operations | `cluster/gateway/nginx.conf` |
 | Docker Compose | Installed with Docker Desktop or Docker Engine | The Java desktop service coordinates each node | `cluster/compose.node.yml`, `cluster/designs/`, `cluster/configurations/`, `cluster/timing.env` and `cluster/resources.env` |
 | Docker Hub | Public repositories of `querytarantino` | Brings the images of each commit to the lab | `.github/workflows/images.yml` and `corpus.yml` |
 
