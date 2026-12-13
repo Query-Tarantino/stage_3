@@ -1,15 +1,31 @@
 # Install the desktop application
 
-The GitHub release contains a `jpackage` application image for Windows x64, Linux x64 and arm64, and macOS x64 and arm64. It also contains native `.msi` (Windows x64), `.deb` (Linux) and `.pkg` (macOS) installers. Every artifact includes the Java 25 runtime, web service, cluster files and workload files; launching it needs no Maven, Java, Git, Bash, WSL or terminal.
+The GitHub release contains a `jpackage` application image for Windows x64, Linux x64 and arm64, and macOS x64 and arm64. It also contains native `.msi` (Windows x64), `.deb` (Linux) and `.pkg` (macOS) installers. Every artifact includes the Java 25 runtime, web service, cluster files and workload files; launching it needs no Maven, Java, Git, Bash or WSL, and on Windows and Linux no terminal either.
 
 ## Download and open
 
 1. Open the repository's [Releases](https://github.com/Query-Tarantino/stage_3/releases) and choose the `desktop-<commit>` prerelease for the build you want.
 2. Download `SHA256SUMS` and the installer matching this computer when available. Choose the `.pkg`, `.deb` or `.msi` installer for your operating system, or the matching `.zip` / `.tar.gz` application image. Verify the downloaded file against its checksum.
 3. Open the installer and follow the operating system's prompts. For an application image, extract it to a folder that can remain in place.
-4. Open **Query Tarantino** from the installed applications or extracted folder. It opens the local web page in the default browser. If the browser does not open, use `http://127.0.0.1:7070/`.
+4. On Windows and Linux, open **Query Tarantino** from the installed applications or the extracted folder (`bin/query-tarantino` on Linux). On macOS, launch it from Terminal, as the next section shows. It opens the local web page in the default browser. If the browser does not open, use `http://127.0.0.1:7070/`.
 
-The first launch may show the operating system's warning for an unsigned application or installer. On macOS, use Finder's **Open** action from the context menu once. Windows SmartScreen may ask whether to run the installer. `SHA256SUMS` covers the native installer and the portable archive.
+The first launch may show the operating system's warning for an unsigned application or installer. Windows SmartScreen may ask whether to run the installer. `SHA256SUMS` covers the native installer and the portable archive.
+
+## Launch on macOS
+
+An application opened from Finder or the Dock gets only `/usr/bin:/bin:/usr/sbin:/sbin` as its `PATH`, so it does not find `docker`, which Docker Desktop installs in `/usr/local/bin` or `~/.docker/bin` and Homebrew in `/opt/homebrew/bin`, and the three Docker checks fail. Launched from Terminal, it inherits the shell's `PATH` and Docker settings:
+
+```bash
+"/Applications/Query Tarantino.app/Contents/MacOS/Query Tarantino"
+```
+
+for the `.pkg`, or `"<folder>/Query Tarantino.app/Contents/MacOS/Query Tarantino"` for the extracted `.zip`. Ctrl-C in that Terminal stops it. If macOS refuses the unsigned application the first time, open it once with Finder's **Open** action from the context menu, quit it, and launch it from Terminal from then on.
+
+The application keeps its identity, group, seat and jobs in `~/Library/Application Support/QueryTarantino`. To try the first enrollment again from nothing, quit it and start it with an empty folder of its own:
+
+```bash
+TARANTINO_HOME="$HOME/tarantino-trial" "/Applications/Query Tarantino.app/Contents/MacOS/Query Tarantino"
+```
 
 ## Configure the first computer
 
