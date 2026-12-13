@@ -14,7 +14,7 @@ The official runs of 2026-12-11, whose \code{run_id} ends in \code{4be0547}, wer
 commit \code{4be05470}: \code{cluster/session.sh}, \code{cluster/deploy.sh}, \code{scripts/bench/} and
 \code{scripts/chaos/}, the command each \code{manifest.json} records. They are at
 \url{https://github.com/Query-Tarantino/stage_3/tree/4be05470bcb333b8830855457ccd71f4f69206fd}. On \code{dev} the
-desktop service's Java operations replace those scripts; they pass continuous integration and the development stack,
+desktop service's Java operations replace those scripts; they pass continuous integration,
 but have not run on the lab.
 
 Table~\ref{tab:figures} is \code{benchmarks/figures.csv}: every table and figure of this report, the runs it comes from,
@@ -31,7 +31,54 @@ Item & Run & File & Command \\
 Item & Run & File & Command \\
 \midrule
 \endhead
-\pending{F6: one row per line of \code{benchmarks/figures.csv}} & & & \\
+Figure~\ref{fig:designs} & \code{20261212-211326-comparison-dffc4056} & \code{comparison.csv} & \code{bench comparison} over the three \code{design-comparison} and three \code{grid-backups} runs \\
+Table~\ref{tab:threads} & \code{20261211-115240-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:threads} & \code{20261211-115245-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:threads} & \code{20261211-120137-e2e-grid-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:threads} & \code{20261211-120139-e2e-grid-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh grid} \\
+Figure~\ref{fig:deployment-local} & \code{20261211-115245-e2e-local-4be0547} & \code{manifest.json} & \code{cluster/e2e.sh local} \\
+Figure~\ref{fig:deployment-grid} & \code{20261211-120137-e2e-grid-4be0547} & \code{placement} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:matrix} & \code{20261211-152744-role-rotation-local-4be0547} & \code{matrix.csv} & \code{scripts/bench/role-rotation.sh local} \\
+Table~\ref{tab:matrix} & \code{20261211-142905-role-rotation-grid-4be0547} & \code{matrix.csv} & \code{scripts/bench/role-rotation.sh grid} \\
+Table~\ref{tab:placement} & \code{20261211-115245-e2e-local-4be0547} & \code{placement} & \code{cluster/e2e.sh local} \\
+Table~\ref{tab:placement} & \code{20261211-120137-e2e-grid-4be0547} & \code{placement} & \code{cluster/e2e.sh grid} \\
+Table~\ref{tab:sessions} & \code{20261211-114318-lab-network-4be0547} & \code{network.csv} & \code{cluster/session.sh start} \code{4be05470} and the four nodes' addresses \\
+Table~\ref{tab:sessions} & \code{20261211-114156-lab-network-4be0547} & \code{network.csv} & \code{cluster/session.sh start} \code{4be05470} and the four nodes' addresses \\
+Table~\ref{tab:routing} & \code{20261211-144123-routing-trace-local-4be0547} & \code{summary.csv} & \code{scripts/bench/routing-trace.sh local} \\
+Table~\ref{tab:routing} & \code{20261211-142501-routing-trace-grid-4be0547} & \code{summary.csv} & \code{scripts/bench/routing-trace.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Figure~\ref{fig:timelines} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Figure~\ref{fig:timelines} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{timeline.csv} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-130459-F1-one-node-local-r2-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-131823-F1-one-node-local-r3-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-131227-F1-one-node-grid-r2-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-132546-F1-one-node-grid-r3-4be0547} & \code{summary.csv} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Table~\ref{tab:recovery} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Table~\ref{tab:recovery} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{summary.csv} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:fault-summary} & \code{20261211-140345-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:fault-summary} & \code{20261211-140346-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:integrity} & \code{20261211-125131-F1-one-node-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-130459-F1-one-node-local-r2-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-131823-F1-one-node-local-r3-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-125904-F1-one-node-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-131227-F1-one-node-grid-r2-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-132546-F1-one-node-grid-r3-4be0547} & \code{integrity.json} & \code{scripts/chaos/F1-one-node.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-133151-F2-two-nodes-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F2-two-nodes.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-134013-F2-two-nodes-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/F2-two-nodes.sh grid} \\
+Table~\ref{tab:integrity} & \code{20261211-134756-L1-majority-loss-local-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/L1-majority-loss.sh local} \\
+Table~\ref{tab:integrity} & \code{20261211-135631-L1-majority-loss-grid-r1-4be0547} & \code{integrity.json} & \code{scripts/chaos/L1-majority-loss.sh grid} \\
+Table~\ref{tab:decision} & \code{20261212-211326-comparison-dffc4056} & \code{pairs.csv} & \code{bench comparison} over the three \code{design-comparison} and three \code{grid-backups} runs \\
+Table~\ref{tab:decision} & \code{20261211-140345-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:decision} & \code{20261211-140346-fault-summary-4be0547} & \code{fault-summary.csv} & \code{bench fault-summary} over the five fault runs of the design \\
+Table~\ref{tab:decision} & \code{20261211-143610-index-freshness-local-4be0547} & \code{freshness.csv} & \code{scripts/bench/index-freshness.sh local} \\
+Table~\ref{tab:decision} & \code{20261211-151804-index-freshness-grid-4be0547} & \code{freshness.csv} & \code{scripts/bench/index-freshness.sh grid} \\
 \bottomrule
 \end{longtable}
 
@@ -107,8 +154,9 @@ values the official runs used, and each run's \code{manifest.json} records every
 \toprule
 Variable & Value & Meaning \\
 \midrule
-\code{TARANTINO_WORKER_HEAP} & \pending{F0} & Heap of every worker: a quarter of the RAM of the smallest node \\
-\code{TARANTINO_PUBLIC_PORT} & 80 & Public port of both gateways \\
+\code{TARANTINO_WORKER_HEAP} & 3g & Heap of every worker: a quarter of the RAM of the smallest node, 15.5\,GiB, rounded
+  down to a whole GiB \\
+\code{TARANTINO_PUBLIC_PORT} & 8080 & Public port of both gateways \\
 \code{TARANTINO_DOCUMENT_REPLICAS} & 2 & Nodes that hold each book \\
 \code{TARANTINO_GRID_BACKUPS} & 1 & Synchronous backups of each index partition, design \code{grid} \\
 \code{TARANTINO_INDEX_BATCH} & 250 & Books per batch, as the Stage~2 report chose \\
